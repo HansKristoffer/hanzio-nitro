@@ -4,6 +4,7 @@ export interface KVStore {
   getString(key: string): string | undefined;
   set(key: string, value: string): void;
   remove(key: string): void;
+  getAllKeys(): string[];
 }
 
 const memoryStores = new Map<string, Map<string, string>>();
@@ -23,6 +24,7 @@ export function createKVStore(id: string): KVStore {
         remove: (key) => {
           mmkv.remove(key);
         },
+        getAllKeys: () => mmkv.getAllKeys(),
       };
     } catch {
       /* fall back to in-memory store when nitro-mmkv is unavailable */
@@ -43,6 +45,7 @@ export function createKVStore(id: string): KVStore {
     remove: (key) => {
       backing.delete(key);
     },
+    getAllKeys: () => Array.from(backing.keys()),
   };
 }
 

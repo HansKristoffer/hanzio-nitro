@@ -101,7 +101,7 @@ export function mergeSetCookie(header: string, prevRaw: string | undefined, now 
 
   parsed.forEach((attrs, name) => {
     const maxAge = attrs['max-age'];
-    if (maxAge !== undefined && Number(maxAge) <= 0) {
+    if (attrs.value === '' || (maxAge !== undefined && Number(maxAge) <= 0)) {
       delete jar[name];
       return;
     }
@@ -190,10 +190,53 @@ interface BetterAuthStoreLike {
   };
 }
 
+export interface NitroFetchInitOptions {
+  baseURL?: string;
+  credentials?: 'include' | 'omit' | 'same-origin';
+  body?: unknown;
+  headers?: unknown;
+  [key: string]: unknown;
+}
+
+export interface NitroFetchSuccessContext {
+  request: { url: string | URL };
+  response: { headers: { get(name: string): string | null } };
+  data?: unknown;
+}
+
+function normalizeHeadersRecord(headers: unknown): Record<string, string> {
+  if (!headers || typeof headers !== 'object') return {};
+  if (Array.isArray(headers)) {
+    const out: Record<string, string> = {};
+    for (const entry of headers) {
+      if (Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string') {
+        out[entry[0]] = entry[1];
+      }
+    }
+    return out;
+  }
+  if (typeof (headers as { forEach?: unknown }).forEach === 'function') {
+    const out: Record<string, string> = {};
+    (headers as { forEach(cb: (value: string, key: string) => void): void }).forEach((v, k) => {
+      out[k] = v;
+    });
+    return out;
+  }
+  return { ...(headers as Record<string, string>) };
+}
+
+export interface NitroCookiePluginActions {
+  getCookie: () => Promise<string>;
+  setCookie: (header: string) => Promise<void>;
+  clearCookie: () => Promise<void>;
+}
+
 /**
  * Generic Better Auth client plugin for NitroUI.
  * Persists cookies in secure storage, attaches `cookie` + origin headers on
  * outgoing requests with `credentials: 'omit'`, and captures `set-cookie` responses.
+ * Compatible with `better-auth`'s `createAuthClient({ plugins: [...] })` without
+ * requiring DOM lib types or overriding built-in endpoints.
  */
 export function createNitroCookiePlugin(options: NitroCookiePluginOptions) {
   const cookieKey = `${options.storagePrefix}_cookie`;
@@ -226,8 +269,8 @@ export function createNitroCookiePlugin(options: NitroCookiePluginOptions) {
   };
 
   return {
-    id: 'nitro-cookie-jar',
-    getActions(_fetch: unknown, $store: unknown) {
+    id: 'nitro-cookie-jar' as const,
+    getActions(_fetch: unknown, $store: unknown): NitroCookiePluginActions {
       storeRef = $store as BetterAuthStoreLike | null;
       return {
         getCookie: async (): Promise<string> => formatCookieHeader(options.storage.getItem(cookieKey)),
@@ -244,13 +287,11 @@ export function createNitroCookiePlugin(options: NitroCookiePluginOptions) {
         id: 'nitro-cookie-jar',
         name: 'Nitro Cookie Jar',
         hooks: {
-          async onSuccess(context: {
-            request: { url: string };
-            response: { headers: { get(name: string): string | null } };
-            data?: unknown;
-          }) {
-            const { pathname } = new URL(context.request.url);
-            const setCookie = context.response.headers.get('set-cookie');
+          async onSuccess(context: NitroFetchSuccessContext) {
+            const { pathname } = new URL(String(context.request.url));
+            const setCookie =
+              context.response.headers.get('set-auth-cookie') ??
+              context.response.headers.get('set-cookie');
             if (setCookie) applySetCookie(setCookie);
 
             if (pathname.endsWith('/get-session')) {
@@ -261,16 +302,11 @@ export function createNitroCookiePlugin(options: NitroCookiePluginOptions) {
             }
           },
         },
-        async init(
-          url: string,
-          initOptions?: {
-            baseURL?: string;
-            credentials?: RequestCredentials;
-            body?: unknown;
-            headers?: Record<string, string>;
-          },
-        ) {
-          const nextOptions = { ...initOptions };
+        async init<TOptions extends NitroFetchInitOptions>(url: string, initOptions?: TOptions) {
+          const nextOptions = { ...initOptions } as TOptions & {
+            credentials: 'omit';
+            headers: Record<string, string>;
+          };
           const { pathname } = new URL(url, nextOptions.baseURL);
           nextOptions.credentials = 'omit';
 
@@ -283,7 +319,7 @@ export function createNitroCookiePlugin(options: NitroCookiePluginOptions) {
               : '';
 
           nextOptions.headers = {
-            ...nextOptions.headers,
+            ...normalizeHeadersRecord(nextOptions.headers),
             ...(cookie ? { cookie } : {}),
             ...(!isIdTokenAuth || isLinkSocial ? { [originHeader]: options.origin } : {}),
             'x-skip-oauth-proxy': 'true',

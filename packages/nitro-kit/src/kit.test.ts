@@ -31,14 +31,18 @@ describe('@hanskristoffer/nitro-kit core', () => {
     expect(imageCacheKey('https://cdn.example.com/a.jpg')).toBe('https://cdn.example.com/a.jpg');
   });
 
-  test('createKVStore isolates namespaces in memory fallback', () => {
+  test('createKVStore isolates namespaces and supports getAllKeys in memory fallback', () => {
     const a = createKVStore('store-a');
     const b = createKVStore('store-b');
     a.set('k', '1');
+    a.set('m', '2');
     expect(a.getString('k')).toBe('1');
+    expect(a.getAllKeys().sort()).toEqual(['k', 'm']);
     expect(b.getString('k')).toBeUndefined();
+    expect(b.getAllKeys()).toEqual([]);
     a.remove('k');
     expect(a.getString('k')).toBeUndefined();
+    expect(a.getAllKeys()).toEqual(['m']);
   });
 });
 
@@ -87,6 +91,48 @@ describe('@hanskristoffer/nitro-kit/auth cookie jar', () => {
 
     const jar2 = mergeSetCookie('myapp.session_token=; Max-Age=0', jar1, now + 10_000);
     expect(formatCookieHeader(jar2, now + 10_000)).toBe('');
+
+    const jar3 = mergeSetCookie('myapp.session_token=; Path=/', jar1, now + 10_000);
+    expect(formatCookieHeader(jar3, now + 10_000)).toBe('');
+  });
+
+  test('plugin captures set-auth-cookie with URL request objects and preserves Headers instances', async () => {
+    const store = new Map<string, string>();
+    const plugin = createNitroCookiePlugin({
+      storage: {
+        getItem: (k) => store.get(k),
+        setItem: (k, v) => {
+          store.set(k, v);
+        },
+        deleteItem: (k) => {
+          store.delete(k);
+        },
+      },
+      storagePrefix: 'demo',
+      cookiePrefix: 'platform',
+      origin: 'geysierapp://',
+    });
+
+    const fetchPlugin = plugin.fetchPlugins[0]!;
+    await fetchPlugin.hooks.onSuccess({
+      request: { url: new URL('https://api.example.com/api/auth/sign-in/email') },
+      response: {
+        headers: new Headers({
+          'set-auth-cookie': '__Secure-platform.session_token=tok_abc; Path=/; Max-Age=3600',
+        }),
+      },
+    });
+
+    const actions = plugin.getActions(null, null);
+    expect(await actions.getCookie()).toBe('__Secure-platform.session_token=tok_abc');
+
+    const prepared = await fetchPlugin.init('/get-session', {
+      baseURL: 'https://api.example.com/api/auth',
+      headers: new Headers({ 'x-custom': '1' }),
+    });
+    expect(prepared.options.headers['x-custom']).toBe('1');
+    expect(prepared.options.headers.cookie).toBe('__Secure-platform.session_token=tok_abc');
+    expect(prepared.options.headers['expo-origin']).toBe('geysierapp://');
   });
 
   test('plugin persists prefixed cookies, sends origin/cookie headers, and clears on sign-out', async () => {
