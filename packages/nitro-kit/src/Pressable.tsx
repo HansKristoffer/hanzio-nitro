@@ -28,7 +28,8 @@ export function Pressable({
   onPress,
   onLongPress,
   longPressDurationMs = 420,
-  isDisabled = false,
+  isDisabled,
+  disabled,
   activeClassName,
   disabledClassName = 'opacity-50',
   className,
@@ -36,14 +37,15 @@ export function Pressable({
   children,
   ...rest
 }: PressableProps) {
+  const effectiveDisabled = Boolean(isDisabled ?? disabled);
   const onPressRef = useRef(onPress);
   const onLongPressRef = useRef(onLongPress);
-  const disabledRef = useRef(isDisabled);
+  const disabledRef = useRef(effectiveDisabled);
 
   useEffect(() => {
     onPressRef.current = onPress;
     onLongPressRef.current = onLongPress;
-    disabledRef.current = isDisabled;
+    disabledRef.current = effectiveDisabled;
   });
 
   const hasTap = Boolean(onPress);
@@ -87,9 +89,13 @@ export function Pressable({
   return (
     <View
       ref={ref}
-      className={cn(!isDisabled && activeClassName, isDisabled && disabledClassName, className)}
-      disabled={isDisabled}
-      isUserInteractionEnabled={!isDisabled}
+      className={cn(
+        !effectiveDisabled && activeClassName,
+        effectiveDisabled && disabledClassName,
+        className,
+      )}
+      disabled={effectiveDisabled}
+      isUserInteractionEnabled={!effectiveDisabled}
       gestureRecognizers={recognizers}
       aria-label={accessibilityLabel}
       {...rest}

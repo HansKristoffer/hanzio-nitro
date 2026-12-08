@@ -101,7 +101,7 @@ export function mergeSetCookie(header: string, prevRaw: string | undefined, now 
 
   parsed.forEach((attrs, name) => {
     const maxAge = attrs['max-age'];
-    if (maxAge !== undefined && Number(maxAge) <= 0) {
+    if (attrs.value === '' || (maxAge !== undefined && Number(maxAge) <= 0)) {
       delete jar[name];
       return;
     }
@@ -199,9 +199,30 @@ export interface NitroFetchInitOptions {
 }
 
 export interface NitroFetchSuccessContext {
-  request: { url: string };
+  request: { url: string | URL };
   response: { headers: { get(name: string): string | null } };
   data?: unknown;
+}
+
+function normalizeHeadersRecord(headers: unknown): Record<string, string> {
+  if (!headers || typeof headers !== 'object') return {};
+  if (Array.isArray(headers)) {
+    const out: Record<string, string> = {};
+    for (const entry of headers) {
+      if (Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string') {
+        out[entry[0]] = entry[1];
+      }
+    }
+    return out;
+  }
+  if (typeof (headers as { forEach?: unknown }).forEach === 'function') {
+    const out: Record<string, string> = {};
+    (headers as { forEach(cb: (value: string, key: string) => void): void }).forEach((v, k) => {
+      out[k] = v;
+    });
+    return out;
+  }
+  return { ...(headers as Record<string, string>) };
 }
 
 export interface NitroCookiePluginActions {
@@ -267,8 +288,10 @@ export function createNitroCookiePlugin(options: NitroCookiePluginOptions) {
         name: 'Nitro Cookie Jar',
         hooks: {
           async onSuccess(context: NitroFetchSuccessContext) {
-            const { pathname } = new URL(context.request.url);
-            const setCookie = context.response.headers.get('set-cookie');
+            const { pathname } = new URL(String(context.request.url));
+            const setCookie =
+              context.response.headers.get('set-auth-cookie') ??
+              context.response.headers.get('set-cookie');
             if (setCookie) applySetCookie(setCookie);
 
             if (pathname.endsWith('/get-session')) {
@@ -295,13 +318,8 @@ export function createNitroCookiePlugin(options: NitroCookiePluginOptions) {
               ? formatCookieHeader(options.storage.getItem(cookieKey))
               : '';
 
-          const existingHeaders =
-            nextOptions.headers && typeof nextOptions.headers === 'object'
-              ? (nextOptions.headers as Record<string, string>)
-              : {};
-
           nextOptions.headers = {
-            ...existingHeaders,
+            ...normalizeHeadersRecord(nextOptions.headers),
             ...(cookie ? { cookie } : {}),
             ...(!isIdTokenAuth || isLinkSocial ? { [originHeader]: options.origin } : {}),
             'x-skip-oauth-proxy': 'true',
