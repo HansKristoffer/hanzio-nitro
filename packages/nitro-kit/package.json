@@ -40,10 +40,20 @@
     "rolldown": ">=1.0.0-rc.1"
   },
   "peerDependenciesMeta": {
-    "@nucss/core": { "optional": true },
-    "nitro-mmkv": { "optional": true },
-    "nitro-ui-renderer": { "optional": true },
-    "react": { "optional": true },
-    "rolldown": { "optional": true }
+    "@nucss/core": {
+      "optional": true
+    },
+    "nitro-mmkv": {
+      "optional": true
+    },
+    "nitro-ui-renderer": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "rolldown": {
+      "optional": true
+    }
   }
 }
