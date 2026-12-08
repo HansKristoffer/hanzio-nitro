@@ -90,6 +90,7 @@ namespace margelo::nitro::hanzio::device {
     jni::local_ref<JTypedPromise<void>> openInAppBrowser(const jni::local_ref<jni::JString>& url, const jni::local_ref<jni::JString>& barTintHex, const jni::local_ref<jni::JString>& controlTintHex);
     jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> showAlert(const jni::local_ref<jni::JString>& title, const jni::local_ref<jni::JString>& message, const jni::local_ref<jni::JArrayClass<jni::JString>>& buttons, jdouble destructiveIndex, jdouble cancelIndex);
     jni::local_ref<JTypedPromise<void>> shareTextFile(const jni::local_ref<jni::JString>& filename, const jni::local_ref<jni::JString>& content, const jni::local_ref<jni::JString>& mimeType);
+    jni::local_ref<JTypedPromise<void>> requestAppReview();
     jni::local_ref<JTypedPromise<jni::local_ref<jni::JString>>> requestPushPermission();
     jni::local_ref<JTypedPromise<jni::local_ref<jni::JString>>> getPushPermissionStatus();
     jni::local_ref<JTypedPromise<jni::local_ref<JOptional<jni::JString>>>> getDevicePushToken();

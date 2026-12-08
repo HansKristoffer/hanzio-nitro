@@ -3,6 +3,7 @@ internal import Foundation
 internal import NitroModules
 internal import SafariServices
 internal import Security
+internal import StoreKit
 internal import UIKit
 internal import UserNotifications
 
@@ -296,6 +297,19 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
         guard let top = Self.topViewController() else { return }
         let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         top.present(activity, animated: true)
+      }
+    }
+  }
+
+  func requestAppReview() throws -> any Promise<Void> {
+    Promise.async {
+      await MainActor.run {
+        guard let scene = UIApplication.shared.connectedScenes
+          .compactMap({ $0 as? UIWindowScene })
+          .first(where: { $0.activationState == .foregroundActive }) else {
+          return
+        }
+        SKStoreReviewController.requestReview(in: scene)
       }
     }
   }

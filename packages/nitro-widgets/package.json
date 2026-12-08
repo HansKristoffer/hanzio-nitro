@@ -1,0 +1,39 @@
+{
+  "name": "@hanskristoffer/nitro-widgets",
+  "version": "0.1.0",
+  "description": "iOS WidgetKit App Group data bridge and generic ActivityKit Live Activities / Dynamic Island bindings for NitroUI.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Kristoffer Hansen",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HansKristoffer/hanzio-nitro.git",
+    "directory": "packages/nitro-widgets"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
+  },
+  "files": [
+    "src",
+    "Package.swift",
+    "ios",
+    "ios-shared",
+    "android",
+    "nitrogen/generated",
+    "nitro.json",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "nitro-core": ">=1.0.0-alpha.nightly.137"
+  }
+}

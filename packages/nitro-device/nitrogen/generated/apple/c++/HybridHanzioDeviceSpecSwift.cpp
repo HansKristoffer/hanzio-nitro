@@ -112,6 +112,16 @@ namespace margelo::nitro::hanzio::device {
     return std::move(__result.value());
   }
 
+  Promise<void> HybridHanzioDeviceSpecSwift::requestAppReview() {
+    auto __result = withCxxResult<Promise<void>>([&](void* __outResult) {
+      return _swiftPart.requestAppReview(__outResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
   Promise<swift::String> HybridHanzioDeviceSpecSwift::requestPushPermission() {
     auto __result = withCxxResult<Promise<swift::String>>([&](void* __outResult) {
       return _swiftPart.requestPushPermission(__outResult);
@@ -270,6 +280,7 @@ namespace margelo::nitro::hanzio::device {
       clazz.registerHybridMethod("openInAppBrowser", &HybridHanzioDeviceSpecSwift::openInAppBrowser);
       clazz.registerHybridMethod("showAlert", &HybridHanzioDeviceSpecSwift::showAlert);
       clazz.registerHybridMethod("shareTextFile", &HybridHanzioDeviceSpecSwift::shareTextFile);
+      clazz.registerHybridMethod("requestAppReview", &HybridHanzioDeviceSpecSwift::requestAppReview);
       clazz.registerHybridMethod("requestPushPermission", &HybridHanzioDeviceSpecSwift::requestPushPermission);
       clazz.registerHybridMethod("getPushPermissionStatus", &HybridHanzioDeviceSpecSwift::getPushPermissionStatus);
       clazz.registerHybridMethod("getDevicePushToken", &HybridHanzioDeviceSpecSwift::getDevicePushToken);

@@ -35,6 +35,11 @@
         },
         {
           "type": "json",
+          "path": "packages/nitro-widgets/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
           "path": "packages/nitro-kit/package.json",
           "jsonpath": "$.version"
         }

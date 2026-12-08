@@ -78,6 +78,10 @@ abstract class HybridHanzioDeviceSpec: HybridObject() {
 
   @DoNotStrip
   @Keep
+  abstract fun requestAppReview(): Promise<Unit>
+
+  @DoNotStrip
+  @Keep
   abstract fun requestPushPermission(): Promise<String>
 
   @DoNotStrip

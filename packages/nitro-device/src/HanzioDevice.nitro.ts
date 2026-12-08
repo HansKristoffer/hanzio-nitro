@@ -37,6 +37,7 @@ export declare class HanzioDevice extends HybridObject {
     cancelIndex: number,
   ): Promise<number>;
   shareTextFile(filename: string, content: string, mimeType: string): Promise<void>;
+  requestAppReview(): Promise<void>;
 
   // Push notifications
   requestPushPermission(): Promise<string>;

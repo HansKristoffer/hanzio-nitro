@@ -68,6 +68,7 @@ namespace margelo::nitro::hanzio::device {
     Promise<void> openInAppBrowser(const swift::String& url, const swift::String& barTintHex, const swift::String& controlTintHex);
     Promise<double> showAlert(const swift::String& title, const swift::String& message, const swift::Array<swift::String>& buttons, double destructiveIndex, double cancelIndex);
     Promise<void> shareTextFile(const swift::String& filename, const swift::String& content, const swift::String& mimeType);
+    Promise<void> requestAppReview();
     Promise<swift::String> requestPushPermission();
     Promise<swift::String> getPushPermissionStatus();
     Promise<swift::Optional<swift::String>> getDevicePushToken();

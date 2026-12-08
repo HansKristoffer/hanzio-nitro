@@ -43,6 +43,7 @@ export interface DeviceAdapter {
   alert(title: string, message?: string, okLabel?: string): Promise<void>;
   confirm(options: ConfirmOptions): Promise<boolean>;
   shareTextFile(filename: string, content: string, mimeType: string): Promise<void>;
+  requestAppReview(): Promise<void>;
   requestPushPermission(): Promise<PushPermissionStatus>;
   getPushPermissionStatus(): Promise<PushPermissionStatus>;
   getDevicePushToken(): Promise<string | undefined>;
@@ -92,6 +93,7 @@ function createMemoryFallback(): DeviceAdapter {
     alert: async () => {},
     confirm: async () => true,
     shareTextFile: async () => {},
+    requestAppReview: async () => {},
     requestPushPermission: async () => 'denied',
     getPushPermissionStatus: async () => 'undetermined',
     getDevicePushToken: async () => undefined,
@@ -144,6 +146,7 @@ function wrapNativeDevice(native: HanzioDevice): DeviceAdapter {
       return idx === 1;
     },
     shareTextFile: (filename, content, mimeType) => native.shareTextFile(filename, content, mimeType),
+    requestAppReview: () => native.requestAppReview(),
     requestPushPermission: async () => normalizePushStatus(await native.requestPushPermission()),
     getPushPermissionStatus: async () => normalizePushStatus(await native.getPushPermissionStatus()),
     getDevicePushToken: () => native.getDevicePushToken(),
@@ -253,6 +256,7 @@ export const device: DeviceAdapter = {
   alert: (title, message, okLabel) => getDevice().alert(title, message, okLabel),
   confirm: (options) => getDevice().confirm(options),
   shareTextFile: (filename, content, mimeType) => getDevice().shareTextFile(filename, content, mimeType),
+  requestAppReview: () => getDevice().requestAppReview(),
   requestPushPermission: () => getDevice().requestPushPermission(),
   getPushPermissionStatus: () => getDevice().getPushPermissionStatus(),
   getDevicePushToken: () => getDevice().getDevicePushToken(),

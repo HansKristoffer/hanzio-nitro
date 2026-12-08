@@ -77,6 +77,13 @@
         "react": ">=19.0.0",
       },
     },
+    "packages/nitro-widgets": {
+      "name": "@hanskristoffer/nitro-widgets",
+      "version": "0.1.0",
+      "peerDependencies": {
+        "nitro-core": ">=1.0.0-alpha.nightly.137",
+      },
+    },
   },
   "packages": {
     "@emnapi/core": ["@emnapi/core@1.9.2", "", { "dependencies": { "@emnapi/wasi-threads": "1.2.1", "tslib": "^2.4.0" } }, "sha512-UC+ZhH3XtczQYfOlu3lNEkdW/p4dsJ1r/bP7H8+rhao3TTTMO1ATq/4DdIi23XuGoFY+Cz0JmCbdVl0hz9jZcA=="],
@@ -96,6 +103,8 @@
     "@hanskristoffer/nitro-video": ["@hanskristoffer/nitro-video@workspace:packages/nitro-video"],
 
     "@hanskristoffer/nitro-webview": ["@hanskristoffer/nitro-webview@workspace:packages/nitro-webview"],
+
+    "@hanskristoffer/nitro-widgets": ["@hanskristoffer/nitro-widgets@workspace:packages/nitro-widgets"],
 
     "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.1.0", "", {}, "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="],
 

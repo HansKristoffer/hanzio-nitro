@@ -236,6 +236,16 @@ public final class HybridHanzioDeviceSpec_cxx {
     }
   }
 
+  public final func requestAppReview(__outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+    do {
+      let value = try __implementation.requestAppReview()
+      __outResult.initializeMemory(as: margelo.nitro.hanzio.device.swift_bridge.Promise_void.self, repeating: value.toCpp(), count: 1)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
   public final func requestPushPermission(__outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
     do {
       let value = try __implementation.requestPushPermission()

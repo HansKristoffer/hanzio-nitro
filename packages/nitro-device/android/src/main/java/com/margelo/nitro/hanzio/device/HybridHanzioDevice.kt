@@ -157,6 +157,8 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
       ctx.startActivity(Intent.createChooser(intent, filename).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+  override fun requestAppReview(): Promise<Unit> = Promise.async {}
+
   override fun requestPushPermission(): Promise<String> = getPushPermissionStatus()
 
   override fun getPushPermissionStatus(): Promise<String> = Promise.async {

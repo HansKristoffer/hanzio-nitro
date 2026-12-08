@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "classes": {
+    "HanzioWidgets": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioWidgets"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioWidgets"
+        },
+        "language": "swift"
+      }
+    }
+  }
+}

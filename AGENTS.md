@@ -6,7 +6,7 @@ Shared NitroUI native modules and `@nucss/core` utilities. Thin layer over Nitro
 
 1. **Zero domain code.** No app-specific themes, colors, bundle IDs, routes, auth flows, or feature flags. Everything visual or behavioral is parameterized by the caller.
 2. **Small, opt-in packages.** Keep Apple/Android framework links separated by package (`WebKit`, `AVFoundation`, `PhotosUI`, `AuthenticationServices`) so apps never pay for unused frameworks and can drop a package when official NitroUI modules replace it.
-3. **Unique Nitro namespaces.** Every native package owns a unique `cxxNamespace`, `apple.moduleName`, and `android.cxxLibName` (`HanzioDevice`, `HanzioWebView`, `HanzioVideo`, `HanzioPhotos`, `HanzioAppleAuth`).
+3. **Unique Nitro namespaces.** Every native package owns a unique `cxxNamespace`, `apple.moduleName`, and `android.cxxLibName` (`HanzioDevice`, `HanzioWebView`, `HanzioVideo`, `HanzioPhotos`, `HanzioAppleAuth`, `HanzioWidgets`).
 4. **Bun-test safe.** Never top-level import `nitro-core`, `nitro-ui-renderer` constructors, or `#nitro/*` bindings unconditionally. Guard runtime native access behind `'NitroModulesProxy' in globalThis`.
 5. **Commit generated Nitrogen bindings.** Published NitroUI modules ship `nitrogen/generated` in the npm tarball (matching `nitro-ui-glass` and `nitro-mmkv`). Run `bun run codegen` after changing any `.nitro.ts` spec.
 

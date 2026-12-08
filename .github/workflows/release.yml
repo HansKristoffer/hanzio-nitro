@@ -36,7 +36,7 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Publish workspace packages
         run: |
-          for dir in packages/nitro-device packages/nitro-webview packages/nitro-video packages/nitro-photos packages/nitro-apple-auth packages/nitro-kit; do
+          for dir in packages/nitro-device packages/nitro-webview packages/nitro-video packages/nitro-photos packages/nitro-apple-auth packages/nitro-widgets packages/nitro-kit; do
             cp LICENSE "$dir/LICENSE"
             name=$(node -p "require('./$dir/package.json').name")
             version=$(node -p "require('./$dir/package.json').version")

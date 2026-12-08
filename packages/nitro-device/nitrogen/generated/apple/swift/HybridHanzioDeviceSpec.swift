@@ -27,6 +27,7 @@ public protocol HybridHanzioDeviceSpec_protocol: HybridHanzioDeviceSpec_base, Hy
   func openInAppBrowser(url: String, barTintHex: String, controlTintHex: String) throws -> any Promise<Void>
   func showAlert(title: String, message: String, buttons: [String], destructiveIndex: Double, cancelIndex: Double) throws -> any Promise<Double>
   func shareTextFile(filename: String, content: String, mimeType: String) throws -> any Promise<Void>
+  func requestAppReview() throws -> any Promise<Void>
   func requestPushPermission() throws -> any Promise<String>
   func getPushPermissionStatus() throws -> any Promise<String>
   func getDevicePushToken() throws -> any Promise<String?>

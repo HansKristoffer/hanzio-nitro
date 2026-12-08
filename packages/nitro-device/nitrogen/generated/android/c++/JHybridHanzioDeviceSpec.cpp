@@ -45,6 +45,7 @@ namespace margelo::nitro::hanzio::device {
       clazz.registerHybridMethod("openInAppBrowser", &JHybridHanzioDeviceSpec::openInAppBrowser);
       clazz.registerHybridMethod("showAlert", &JHybridHanzioDeviceSpec::showAlert);
       clazz.registerHybridMethod("shareTextFile", &JHybridHanzioDeviceSpec::shareTextFile);
+      clazz.registerHybridMethod("requestAppReview", &JHybridHanzioDeviceSpec::requestAppReview);
       clazz.registerHybridMethod("requestPushPermission", &JHybridHanzioDeviceSpec::requestPushPermission);
       clazz.registerHybridMethod("getPushPermissionStatus", &JHybridHanzioDeviceSpec::getPushPermissionStatus);
       clazz.registerHybridMethod("getDevicePushToken", &JHybridHanzioDeviceSpec::getDevicePushToken);
@@ -149,6 +150,11 @@ namespace margelo::nitro::hanzio::device {
   jni::local_ref<JTypedPromise<void>> JHybridHanzioDeviceSpec::shareTextFile(const jni::local_ref<jni::JString>& filename, const jni::local_ref<jni::JString>& content, const jni::local_ref<jni::JString>& mimeType) {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JTypedPromise<void>>(jni::alias_ref<jni::JString> /* filename */, jni::alias_ref<jni::JString> /* content */, jni::alias_ref<jni::JString> /* mimeType */)>("shareTextFile");
     auto __result = __method(_javaPart, CxxPart::getClass(), filename, content, mimeType);
+    return __result;
+  }
+  jni::local_ref<JTypedPromise<void>> JHybridHanzioDeviceSpec::requestAppReview() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JTypedPromise<void>>()>("requestAppReview");
+    auto __result = __method(_javaPart, CxxPart::getClass());
     return __result;
   }
   jni::local_ref<JTypedPromise<jni::local_ref<jni::JString>>> JHybridHanzioDeviceSpec::requestPushPermission() {
