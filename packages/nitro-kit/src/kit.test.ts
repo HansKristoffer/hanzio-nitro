@@ -31,14 +31,18 @@ describe('@hanskristoffer/nitro-kit core', () => {
     expect(imageCacheKey('https://cdn.example.com/a.jpg')).toBe('https://cdn.example.com/a.jpg');
   });
 
-  test('createKVStore isolates namespaces in memory fallback', () => {
+  test('createKVStore isolates namespaces and supports getAllKeys in memory fallback', () => {
     const a = createKVStore('store-a');
     const b = createKVStore('store-b');
     a.set('k', '1');
+    a.set('m', '2');
     expect(a.getString('k')).toBe('1');
+    expect(a.getAllKeys().sort()).toEqual(['k', 'm']);
     expect(b.getString('k')).toBeUndefined();
+    expect(b.getAllKeys()).toEqual([]);
     a.remove('k');
     expect(a.getString('k')).toBeUndefined();
+    expect(a.getAllKeys()).toEqual(['m']);
   });
 });
 

@@ -74,3 +74,33 @@ export function workspaceAliasesPlugin(entries: WorkspaceAliasEntry[]): Plugin {
     },
   };
 }
+
+export interface HanzioBundlerPluginOptions {
+  name?: string;
+  aliases?: WorkspaceAliasEntry[];
+  /** Rewrite `@orpc/client` syntax incompatible with `hermesc` (default true). */
+  orpcHermes?: boolean;
+}
+
+/**
+ * Single combined Rolldown plugin for NitroUI's `app.json` combining workspace
+ * source aliases with the `@orpc/client` Hermes bytecode transform.
+ */
+export function hanzioNitroBundlerPlugin(options: HanzioBundlerPluginOptions = {}): Plugin {
+  const aliases = options.aliases ?? [];
+  const enableOrpc = options.orpcHermes ?? true;
+  const aliasPlugin = workspaceAliasesPlugin(aliases);
+
+  return {
+    name: options.name ?? 'hanzio-nitro-bundler',
+    resolveId: aliases.length > 0 ? aliasPlugin.resolveId : undefined,
+    transform: enableOrpc
+      ? (code, id) => {
+          if (id.includes('@orpc/client') && code.includes('...[')) {
+            return rewriteOrpcRestDestructuring(code);
+          }
+          return null;
+        }
+      : undefined,
+  };
+}

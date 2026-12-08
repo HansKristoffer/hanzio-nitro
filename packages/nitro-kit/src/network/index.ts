@@ -3,6 +3,9 @@ export interface TimeoutSignal {
   clear(): void;
 }
 
+export type FetchInput = Parameters<typeof fetch>[0];
+export type FetchInit = NonNullable<Parameters<typeof fetch>[1]>;
+
 /**
  * Combines an optional caller `AbortSignal` with a millisecond deadline.
  * Works on Hermes where `AbortSignal.timeout` and `AbortSignal.any` are unavailable.
@@ -29,7 +32,7 @@ export function abortAfter(signal: AbortSignal | null | undefined, ms: number): 
   };
 }
 
-export interface FetchWithTimeoutInit extends RequestInit {
+export interface FetchWithTimeoutInit extends FetchInit {
   timeoutMs?: number;
 }
 
@@ -38,7 +41,7 @@ export interface FetchWithTimeoutInit extends RequestInit {
  * caller-supplied `AbortSignal`.
  */
 export function fetchWithTimeout(
-  input: RequestInfo | URL,
+  input: FetchInput,
   init: FetchWithTimeoutInit = {},
 ): Promise<Response> {
   const { timeoutMs, signal, ...rest } = init;
