@@ -1,0 +1,269 @@
+package com.margelo.nitro.hanzio.device
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Debug
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import androidx.core.app.NotificationManagerCompat
+import com.margelo.nitro.core.Callback
+import com.margelo.nitro.core.Promise
+import java.io.File
+import java.lang.ref.WeakReference
+import java.util.Locale
+
+class HybridHanzioDevice : HybridHanzioDeviceSpec() {
+  private val prefs by lazy {
+    val pkg = appContext?.packageName ?: "com.hanzio.nitro"
+    appContext?.getSharedPreferences("$pkg.secure", Context.MODE_PRIVATE)
+  }
+
+  private fun vibrate(durationMs: Long, amplitude: Int) {
+    val ctx = currentActivity ?: appContext ?: return
+    val vibrator =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val manager = ctx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+        manager?.defaultVibrator
+      } else {
+        @Suppress("DEPRECATION")
+        ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+      } ?: return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      vibrator.vibrate(VibrationEffect.createOneShot(durationMs, amplitude))
+    } else {
+      @Suppress("DEPRECATION")
+      vibrator.vibrate(durationMs)
+    }
+  }
+
+  override fun getSecureItem(key: String): String? = prefs?.getString(key, null)
+
+  override fun setSecureItem(key: String, value: String) {
+    prefs?.edit()?.putString(key, value)?.apply()
+  }
+
+  override fun deleteSecureItem(key: String) {
+    prefs?.edit()?.remove(key)?.apply()
+  }
+
+  override fun impact(style: String) {
+    val (ms, amp) =
+      when (style) {
+        "light" -> 12L to 80
+        "heavy" -> 28L to 220
+        else -> 18L to 140
+      }
+    mainHandler.post { vibrate(ms, amp) }
+  }
+
+  override fun selection() {
+    mainHandler.post { vibrate(8L, 60) }
+  }
+
+  override fun notification(kind: String) {
+    val (ms, amp) =
+      when (kind) {
+        "error" -> 35L to 240
+        "warning" -> 22L to 160
+        else -> 16L to 130
+      }
+    mainHandler.post { vibrate(ms, amp) }
+  }
+
+  override fun copyToClipboard(text: String) {
+    val ctx = appContext ?: return
+    val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    clipboard?.setPrimaryClip(ClipData.newPlainText("Copied Text", text))
+  }
+
+  override fun openExternalUrl(url: String): Promise<Boolean> = Promise.async {
+    val ctx = appContext ?: return@async false
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+      ctx.startActivity(intent)
+      true
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
+  override fun openInAppBrowser(
+    url: String,
+    barTintHex: String,
+    controlTintHex: String,
+  ): Promise<Unit> = Promise.async {
+    openExternalUrl(url).await()
+  }
+
+  override fun showAlert(
+    title: String,
+    message: String,
+    buttons: Array<String>,
+    destructiveIndex: Double,
+    cancelIndex: Double,
+  ): Promise<Double> {
+    val promise = Promise<Double>()
+    mainHandler.post {
+      val act = currentActivity
+      if (act == null) {
+        promise.resolve(-1.0)
+        return@post
+      }
+      val builder = AlertDialog.Builder(act)
+        .setTitle(title)
+        .setMessage(message.ifEmpty { null })
+      val cancelIdx = cancelIndex.toInt()
+      if (buttons.isEmpty()) {
+        builder.setPositiveButton("OK") { _, _ -> promise.resolve(0.0) }
+      } else {
+        buttons.forEachIndexed { idx, label ->
+          if (idx == cancelIdx) {
+            builder.setNegativeButton(label) { _, _ -> promise.resolve(idx.toDouble()) }
+          } else if (idx == buttons.lastIndex) {
+            builder.setPositiveButton(label) { _, _ -> promise.resolve(idx.toDouble()) }
+          } else {
+            builder.setNeutralButton(label) { _, _ -> promise.resolve(idx.toDouble()) }
+          }
+        }
+      }
+      builder.setOnCancelListener { promise.resolve(cancelIdx.toDouble()) }
+      builder.show()
+    }
+    return promise
+  }
+
+  override fun shareTextFile(filename: String, content: String, mimeType: String): Promise<Unit> =
+    Promise.async {
+      val ctx = appContext ?: return@async
+      val file = File(ctx.cacheDir, filename)
+      file.writeText(content)
+      val intent = Intent(Intent.ACTION_SEND).apply {
+        type = mimeType
+        putExtra(Intent.EXTRA_TEXT, content)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      ctx.startActivity(Intent.createChooser(intent, filename).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+  override fun requestPushPermission(): Promise<String> = getPushPermissionStatus()
+
+  override fun getPushPermissionStatus(): Promise<String> = Promise.async {
+    val ctx = currentActivity ?: appContext ?: return@async "undetermined"
+    if (NotificationManagerCompat.from(ctx).areNotificationsEnabled()) "granted" else "denied"
+  }
+
+  override fun getDevicePushToken(): Promise<String?> = Promise.async { null }
+
+  override fun getPlatform(): String = "android"
+
+  override fun getAppVersion(): String {
+    val ctx = appContext ?: return "0.0.0"
+    return try {
+      ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "0.0.0"
+    } catch (_: Throwable) {
+      "0.0.0"
+    }
+  }
+
+  override fun getBuildNumber(): String {
+    val ctx = appContext ?: return "1"
+    return try {
+      val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        info.longVersionCode.toString()
+      } else {
+        @Suppress("DEPRECATION")
+        info.versionCode.toString()
+      }
+    } catch (_: Throwable) {
+      "1"
+    }
+  }
+
+  override fun isPhysicalDevice(): Boolean {
+    val fingerprint = Build.FINGERPRINT
+    val model = Build.MODEL
+    return !(fingerprint.startsWith("generic")
+      || fingerprint.startsWith("unknown")
+      || model.contains("Emulator")
+      || model.contains("Android SDK built for"))
+  }
+
+  override fun getSystemLocale(): String = Locale.getDefault().toLanguageTag()
+
+  override fun getWindowMetrics(): WindowMetrics {
+    val metrics = appContext?.resources?.displayMetrics
+    val density = metrics?.density ?: 3.0f
+    return WindowMetrics(
+      width = ((metrics?.widthPixels ?: 1170) / density).toDouble(),
+      height = ((metrics?.heightPixels ?: 2532) / density).toDouble(),
+      scale = density.toDouble(),
+    )
+  }
+
+  override fun getMemoryUsageBytes(): Double {
+    val runtime = Runtime.getRuntime()
+    val jvmUsed = runtime.totalMemory() - runtime.freeMemory()
+    val nativeUsed = Debug.getNativeHeapAllocatedSize()
+    return (jvmUsed + nativeUsed).toDouble()
+  }
+
+  override fun getProcessUptimeMs(): Double {
+    return (SystemClock.elapsedRealtime() - HanzioDeviceInitializer.launchElapsedMs).toDouble()
+  }
+
+  override fun getInitialUrl(): String? {
+    val value = pendingInitialUrl
+    pendingInitialUrl = null
+    return value
+  }
+
+  override fun setStatusBarStyle(style: String) {}
+
+  override fun setAppStateListener(callback: Callback<(state: String) -> Unit>?) {
+    appStateCallback = callback
+  }
+
+  override fun setIncomingUrlListener(callback: Callback<(url: String) -> Unit>?) {
+    incomingUrlCallback = callback
+  }
+
+  companion object : HybridHanzioDeviceSpec.Companion {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile var appContext: Context? = null
+    @Volatile private var activityRef: WeakReference<Activity>? = null
+    @Volatile var pendingInitialUrl: String? = null
+    @Volatile var appStateCallback: Callback<(state: String) -> Unit>? = null
+    @Volatile var incomingUrlCallback: Callback<(url: String) -> Unit>? = null
+
+    val currentActivity: Activity?
+      get() = activityRef?.get()
+
+    fun attachActivity(activity: Activity) {
+      appContext = activity.applicationContext
+      activityRef = WeakReference(activity)
+      activity.intent?.dataString?.let { url ->
+        pendingInitialUrl = url
+        incomingUrlCallback?.callOnUI(url)
+      }
+    }
+
+    fun emitAppState(state: String) {
+      appStateCallback?.callOnUI(state)
+    }
+
+    override fun constructor() = HybridHanzioDevice()
+  }
+}

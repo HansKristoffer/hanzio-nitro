@@ -1,0 +1,433 @@
+internal import Darwin
+internal import Foundation
+internal import NitroModules
+internal import SafariServices
+internal import Security
+internal import UIKit
+internal import UserNotifications
+
+/// Shared process-wide bridge so host `AppDelegate` and `SceneDelegate` can forward
+/// incoming URLs, universal links, and APNs device tokens to the active HybridObject.
+public enum HanzioDeviceEvents {
+  private static let lock = NSLock()
+  private static let initialUrlDefaultsKey = "hanzio.nitro.initial.url"
+  private static let apnsTokenDefaultsKey = "hanzio.nitro.apns.token"
+  private static var initialUrl: String?
+  private static var apnsToken: String?
+  private static var urlListeners: [ObjectIdentifier: (String) -> Void] = [:]
+
+  public static func handleIncomingUrl(_ url: URL) {
+    let value = url.absoluteString
+    lock.lock()
+    if initialUrl == nil {
+      initialUrl = value
+    }
+    let callbacks = Array(urlListeners.values)
+    lock.unlock()
+    UserDefaults.standard.set(value, forKey: initialUrlDefaultsKey)
+    for callback in callbacks {
+      callback(value)
+    }
+  }
+
+  public static func consumeInitialUrl() -> String? {
+    lock.lock()
+    defer { lock.unlock() }
+    let value = initialUrl ?? UserDefaults.standard.string(forKey: initialUrlDefaultsKey)
+    initialUrl = nil
+    UserDefaults.standard.removeObject(forKey: initialUrlDefaultsKey)
+    return value
+  }
+
+  public static func setDevicePushToken(_ tokenData: Data) {
+    let hex = tokenData.map { String(format: "%02x", $0) }.joined()
+    lock.lock()
+    apnsToken = hex
+    lock.unlock()
+    UserDefaults.standard.set(hex, forKey: apnsTokenDefaultsKey)
+  }
+
+  public static func getDevicePushToken() -> String? {
+    lock.lock()
+    defer { lock.unlock() }
+    return apnsToken ?? UserDefaults.standard.string(forKey: apnsTokenDefaultsKey)
+  }
+
+  internal static func registerUrlListener(id: ObjectIdentifier, callback: ((String) -> Void)?) {
+    lock.lock()
+    defer { lock.unlock() }
+    if let callback {
+      urlListeners[id] = callback
+    } else {
+      urlListeners.removeValue(forKey: id)
+    }
+  }
+}
+
+final class HybridHanzioDevice: HybridHanzioDeviceSpec {
+  private static let launchUptime = ProcessInfo.processInfo.systemUptime
+  private static let processStartEpoch: TimeInterval? = {
+    var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+    var info = kinfo_proc()
+    var size = MemoryLayout<kinfo_proc>.stride
+    let result = mib.withUnsafeMutableBufferPointer { buf in
+      sysctl(buf.baseAddress, u_int(buf.count), &info, &size, nil, 0)
+    }
+    guard result == 0 else { return nil }
+    let tv = info.kp_proc.p_starttime
+    return TimeInterval(tv.tv_sec) + TimeInterval(tv.tv_usec) / 1_000_000.0
+  }()
+
+  private let keychainService: String =
+    Bundle.main.bundleIdentifier ?? "com.hanzio.nitro"
+  private var appStateCallback: (any Callback<(String), Void>)?
+  private var incomingUrlCallback: (any Callback<(String), Void>)?
+  private var lifecycleObservers: [NSObjectProtocol] = []
+
+  override init() throws {
+    try super.init()
+    installLifecycleObservers()
+  }
+
+  deinit {
+    for observer in lifecycleObservers {
+      NotificationCenter.default.removeObserver(observer)
+    }
+    HanzioDeviceEvents.registerUrlListener(id: ObjectIdentifier(self), callback: nil)
+  }
+
+  private func installLifecycleObservers() {
+    let center = NotificationCenter.default
+    let activeObs = center.addObserver(
+      forName: UIApplication.didBecomeActiveNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      self?.appStateCallback?.callAndForget("active")
+    }
+    let backgroundObs = center.addObserver(
+      forName: UIApplication.didEnterBackgroundNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      self?.appStateCallback?.callAndForget("background")
+    }
+    lifecycleObservers = [activeObs, backgroundObs]
+  }
+
+  // MARK: - Keychain Secure Storage
+
+  func getSecureItem(key: String) throws -> String? {
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: keychainService,
+      kSecAttrAccount as String: key,
+      kSecReturnData as String: true,
+      kSecMatchLimit as String: kSecMatchLimitOne,
+    ]
+    var item: CFTypeRef?
+    let status = SecItemCopyMatching(query as CFDictionary, &item)
+    guard status == errSecSuccess, let data = item as? Data else {
+      return nil
+    }
+    return String(data: data, encoding: .utf8)
+  }
+
+  func setSecureItem(key: String, value: String) throws {
+    let data = Data(value.utf8)
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: keychainService,
+      kSecAttrAccount as String: key,
+    ]
+    SecItemDelete(query as CFDictionary)
+    var addQuery = query
+    addQuery[kSecValueData as String] = data
+    addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+    SecItemAdd(addQuery as CFDictionary, nil)
+  }
+
+  func deleteSecureItem(key: String) throws {
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: keychainService,
+      kSecAttrAccount as String: key,
+    ]
+    SecItemDelete(query as CFDictionary)
+  }
+
+  // MARK: - Haptics
+
+  func impact(style: String) throws {
+    let feedbackStyle: UIImpactFeedbackGenerator.FeedbackStyle
+    switch style {
+    case "light": feedbackStyle = .light
+    case "heavy": feedbackStyle = .heavy
+    default: feedbackStyle = .medium
+    }
+    DispatchQueue.main.async {
+      let generator = UIImpactFeedbackGenerator(style: feedbackStyle)
+      generator.prepare()
+      generator.impactOccurred()
+    }
+  }
+
+  func selection() throws {
+    DispatchQueue.main.async {
+      let generator = UISelectionFeedbackGenerator()
+      generator.prepare()
+      generator.selectionChanged()
+    }
+  }
+
+  func notification(kind: String) throws {
+    let feedbackType: UINotificationFeedbackGenerator.FeedbackType
+    switch kind {
+    case "warning": feedbackType = .warning
+    case "error": feedbackType = .error
+    default: feedbackType = .success
+    }
+    DispatchQueue.main.async {
+      let generator = UINotificationFeedbackGenerator()
+      generator.prepare()
+      generator.notificationOccurred(feedbackType)
+    }
+  }
+
+  // MARK: - Clipboard & URLs
+
+  func copyToClipboard(text: String) throws {
+    DispatchQueue.main.async {
+      UIPasteboard.general.string = text
+    }
+  }
+
+  func openExternalUrl(url: String) throws -> any Promise<Bool> {
+    Promise.async {
+      guard let parsed = URL(string: url) else { return false }
+      return await MainActor.run {
+        guard UIApplication.shared.canOpenURL(parsed) else { return false }
+        UIApplication.shared.open(parsed, options: [:], completionHandler: nil)
+        return true
+      }
+    }
+  }
+
+  func openInAppBrowser(
+    url: String,
+    barTintHex: String,
+    controlTintHex: String
+  ) throws -> any Promise<Void> {
+    Promise.async {
+      guard let parsed = URL(string: url) else { return }
+      await MainActor.run {
+        guard let top = Self.topViewController() else {
+          UIApplication.shared.open(parsed)
+          return
+        }
+        let safari = SFSafariViewController(url: parsed)
+        if let barColor = Self.parseHexColor(barTintHex) {
+          safari.preferredBarTintColor = barColor
+        }
+        if let controlColor = Self.parseHexColor(controlTintHex) {
+          safari.preferredControlTintColor = controlColor
+        }
+        top.present(safari, animated: true)
+      }
+    }
+  }
+
+  // MARK: - Native Dialogs & Share Sheet
+
+  func showAlert(
+    title: String,
+    message: String,
+    buttons: [String],
+    destructiveIndex: Double,
+    cancelIndex: Double
+  ) throws -> any Promise<Double> {
+    let promise: any Promise<Double> = .pending()
+    DispatchQueue.main.async {
+      guard let presenter = Self.topViewController() else {
+        promise.resolve(result: -1.0)
+        return
+      }
+      let alert = UIAlertController(
+        title: title,
+        message: message.isEmpty ? nil : message,
+        preferredStyle: .alert
+      )
+      let destructiveIdx = Int(destructiveIndex)
+      let cancelIdx = Int(cancelIndex)
+      if buttons.isEmpty {
+        alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in
+          promise.resolve(result: 0.0)
+        })
+      } else {
+        for (idx, label) in buttons.enumerated() {
+          let style: UIAlertAction.Style
+          if idx == destructiveIdx {
+            style = .destructive
+          } else if idx == cancelIdx {
+            style = .cancel
+          } else {
+            style = .default
+          }
+          alert.addAction(UIAlertAction(title: label, style: style) { _ in
+            promise.resolve(result: Double(idx))
+          })
+        }
+      }
+      presenter.present(alert, animated: true)
+    }
+    return promise
+  }
+
+  func shareTextFile(
+    filename: String,
+    content: String,
+    mimeType: String
+  ) throws -> any Promise<Void> {
+    _ = mimeType
+    return Promise.async {
+      let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+      try content.write(to: url, atomically: true, encoding: .utf8)
+      await MainActor.run {
+        guard let top = Self.topViewController() else { return }
+        let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        top.present(activity, animated: true)
+      }
+    }
+  }
+
+  // MARK: - Push Notifications
+
+  func requestPushPermission() throws -> any Promise<String> {
+    Promise.async {
+      let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(
+        options: [.alert, .badge, .sound]
+      )) ?? false
+      if granted {
+        await MainActor.run { UIApplication.shared.registerForRemoteNotifications() }
+        return "granted"
+      }
+      return "denied"
+    }
+  }
+
+  func getPushPermissionStatus() throws -> any Promise<String> {
+    Promise.async {
+      let settings = await UNUserNotificationCenter.current().notificationSettings()
+      switch settings.authorizationStatus {
+      case .authorized, .provisional, .ephemeral: return "granted"
+      case .denied: return "denied"
+      default: return "undetermined"
+      }
+    }
+  }
+
+  func getDevicePushToken() throws -> any Promise<String?> {
+    Promise.async {
+      HanzioDeviceEvents.getDevicePushToken()
+    }
+  }
+
+  // MARK: - App, Device & Diagnostics
+
+  func getPlatform() throws -> String { "ios" }
+
+  func getAppVersion() throws -> String {
+    Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
+  }
+
+  func getBuildNumber() throws -> String {
+    Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+  }
+
+  func isPhysicalDevice() throws -> Bool {
+    #if targetEnvironment(simulator)
+      return false
+    #else
+      return true
+    #endif
+  }
+
+  func getSystemLocale() throws -> String {
+    Locale.preferredLanguages.first ?? Locale.current.identifier
+  }
+
+  func getWindowMetrics() throws -> WindowMetrics {
+    let bounds = UIScreen.main.bounds
+    return WindowMetrics(
+      width: Double(bounds.width),
+      height: Double(bounds.height),
+      scale: Double(UIScreen.main.scale)
+    )
+  }
+
+  func getMemoryUsageBytes() throws -> Double {
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size) / 4
+    let result = withUnsafeMutablePointer(to: &info) {
+      $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+        task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+      }
+    }
+    return result == KERN_SUCCESS ? Double(info.phys_footprint) : 0.0
+  }
+
+  func getProcessUptimeMs() throws -> Double {
+    if let start = Self.processStartEpoch {
+      return max(0.0, (Date().timeIntervalSince1970 - start) * 1000.0)
+    }
+    return (ProcessInfo.processInfo.systemUptime - Self.launchUptime) * 1000.0
+  }
+
+  func getInitialUrl() throws -> String? {
+    HanzioDeviceEvents.consumeInitialUrl()
+  }
+
+  func setStatusBarStyle(style: String) throws {
+    _ = style
+  }
+
+  // MARK: - Lifecycle & Deep-Link Listeners
+
+  func setAppStateListener(callback: (any Callback<(String), Void>)?) throws {
+    appStateCallback = callback
+  }
+
+  func setIncomingUrlListener(callback: (any Callback<(String), Void>)?) throws {
+    incomingUrlCallback = callback
+    if let callback {
+      HanzioDeviceEvents.registerUrlListener(id: ObjectIdentifier(self)) { url in
+        callback.callAndForget(url)
+      }
+    } else {
+      HanzioDeviceEvents.registerUrlListener(id: ObjectIdentifier(self), callback: nil)
+    }
+  }
+
+  private static func topViewController() -> UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let root = scenes.first(where: { $0.activationState == .foregroundActive })?
+      .windows.first(where: { $0.isKeyWindow })?.rootViewController
+      ?? scenes.first?.windows.first?.rootViewController
+    var current = root
+    while let presented = current?.presentedViewController {
+      current = presented
+    }
+    return current
+  }
+
+  private static func parseHexColor(_ raw: String) -> UIColor? {
+    let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(
+      in: CharacterSet(charactersIn: "#")
+    )
+    guard cleaned.count == 6, let value = UInt64(cleaned, radix: 16) else { return nil }
+    let r = CGFloat((value >> 16) & 0xFF) / 255.0
+    let g = CGFloat((value >> 8) & 0xFF) / 255.0
+    let b = CGFloat(value & 0xFF) / 255.0
+    return UIColor(red: r, green: g, blue: b, alpha: 1.0)
+  }
+}

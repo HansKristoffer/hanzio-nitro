@@ -1,0 +1,45 @@
+{
+  "name": "@hanskristoffer/nitro-kit",
+  "version": "0.1.0",
+  "description": "Reusable NitroUI + @nucss/core primitives: interactive PanGestureRecognizer Sheet, native Pressable, cached RemoteImage, MMKV KV store & TanStack Query persister, Better Auth cookie-jar plugin, and Rolldown hermesc bundler plugins.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Kristoffer Hansen",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HansKristoffer/hanzio-nitro.git",
+    "directory": "packages/nitro-kit"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./sheet": "./src/sheet/index.ts",
+    "./auth": "./src/auth/index.ts",
+    "./query": "./src/query/index.ts",
+    "./bundler": "./src/bundler/index.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@nucss/core": ">=0.1.0",
+    "nitro-mmkv": ">=0.4.0",
+    "nitro-ui-renderer": ">=0.4.0",
+    "react": ">=19.0.0",
+    "rolldown": ">=1.0.0-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "@nucss/core": { "optional": true },
+    "nitro-mmkv": { "optional": true },
+    "nitro-ui-renderer": { "optional": true },
+    "react": { "optional": true },
+    "rolldown": { "optional": true }
+  }
+}

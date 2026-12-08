@@ -1,0 +1,38 @@
+{
+  "name": "@hanskristoffer/nitro-photos",
+  "version": "0.1.0",
+  "description": "Native photo picker (PHPickerViewController on iOS) for NitroUI.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Kristoffer Hansen",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HansKristoffer/hanzio-nitro.git",
+    "directory": "packages/nitro-photos"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
+  },
+  "files": [
+    "src",
+    "Package.swift",
+    "ios",
+    "android",
+    "nitrogen/generated",
+    "nitro.json",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "nitro-core": ">=1.0.0-alpha.nightly.137"
+  }
+}

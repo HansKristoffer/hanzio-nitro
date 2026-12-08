@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "classes": {
+    "HanzioAppleAuth": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioAppleAuth"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioAppleAuth"
+        },
+        "language": "swift"
+      }
+    }
+  }
+}

@@ -1,0 +1,165 @@
+import { afterEach, describe, expect, test } from 'bun:test';
+import {
+  createNitroCookiePlugin,
+  formatCookieHeader,
+  mergeSetCookie,
+  parseSetCookie,
+  stripSecureCookiePrefix,
+} from './auth';
+import { orpcHermesPlugin, rewriteOrpcRestDestructuring } from './bundler';
+import { clearMemoryKVStores, cn, createKVStore, imageCacheKey, isNitroRuntimeAvailable } from './index';
+import { createMMKVPersister } from './query';
+import { backdropOpacityForDrag, rubberBandOffset, shouldDismissSheet } from './sheet';
+
+afterEach(() => {
+  clearMemoryKVStores();
+});
+
+describe('@hanskristoffer/nitro-kit core', () => {
+  test('cn filters falsy entries', () => {
+    expect(cn('a', false, null, undefined, 'b')).toBe('a b');
+  });
+
+  test('isNitroRuntimeAvailable is false in Bun tests', () => {
+    expect(isNitroRuntimeAvailable()).toBe(false);
+  });
+
+  test('imageCacheKey strips rotating query strings', () => {
+    expect(imageCacheKey('https://cdn.example.com/a.jpg?X-Amz-Signature=123')).toBe(
+      'https://cdn.example.com/a.jpg',
+    );
+    expect(imageCacheKey('https://cdn.example.com/a.jpg')).toBe('https://cdn.example.com/a.jpg');
+  });
+
+  test('createKVStore isolates namespaces in memory fallback', () => {
+    const a = createKVStore('store-a');
+    const b = createKVStore('store-b');
+    a.set('k', '1');
+    expect(a.getString('k')).toBe('1');
+    expect(b.getString('k')).toBeUndefined();
+    a.remove('k');
+    expect(a.getString('k')).toBeUndefined();
+  });
+});
+
+describe('@hanskristoffer/nitro-kit/sheet physics', () => {
+  test('tracks downward 1:1 and applies upward rubber-band cap', () => {
+    expect(rubberBandOffset(0)).toBe(0);
+    expect(rubberBandOffset(64)).toBe(64);
+    expect(rubberBandOffset(-100)).toBeLessThan(0);
+    expect(rubberBandOffset(-100)).toBeGreaterThan(-48);
+    expect(rubberBandOffset(-10_000)).toBe(-48);
+  });
+
+  test('fades backdrop smoothly and stays within [0.08, 1]', () => {
+    expect(backdropOpacityForDrag(-20, 400)).toBe(1);
+    expect(backdropOpacityForDrag(0, 400)).toBe(1);
+    const mid = backdropOpacityForDrag(200, 400);
+    expect(mid).toBeGreaterThan(0.5);
+    expect(mid).toBeLessThan(0.6);
+    expect(backdropOpacityForDrag(999, 400)).toBeCloseTo(0.08, 4);
+  });
+
+  test('dismisses on fast downward flick or distance threshold', () => {
+    expect(shouldDismissSheet(-10, 900, 500)).toBe(false);
+    expect(shouldDismissSheet(24, 700, 500)).toBe(true);
+    expect(shouldDismissSheet(10, 700, 500)).toBe(false);
+    expect(shouldDismissSheet(125, 0, 500)).toBe(true);
+    expect(shouldDismissSheet(60, 0, 500)).toBe(false);
+  });
+});
+
+describe('@hanskristoffer/nitro-kit/auth cookie jar', () => {
+  test('parses multi-cookie Set-Cookie header containing Expires commas', () => {
+    const header =
+      '__Secure-myapp.session_token=tok1; Path=/; Expires=Wed, 21 Oct 2037 07:28:00 GMT; HttpOnly, myapp.theme=dark; Max-Age=3600';
+    const parsed = parseSetCookie(header);
+    expect(parsed.get('__Secure-myapp.session_token')?.value).toBe('tok1');
+    expect(parsed.get('myapp.theme')?.value).toBe('dark');
+    expect(stripSecureCookiePrefix('__Secure-myapp.session_token')).toBe('myapp.session_token');
+  });
+
+  test('merges, expires, and formats cookies cleanly', () => {
+    const now = Date.UTC(2026, 5, 1, 12, 0, 0);
+    const jar1 = mergeSetCookie('myapp.session_token=abc; Max-Age=60', undefined, now);
+    expect(formatCookieHeader(jar1, now + 10_000)).toBe('myapp.session_token=abc');
+    expect(formatCookieHeader(jar1, now + 120_000)).toBe('');
+
+    const jar2 = mergeSetCookie('myapp.session_token=; Max-Age=0', jar1, now + 10_000);
+    expect(formatCookieHeader(jar2, now + 10_000)).toBe('');
+  });
+
+  test('plugin persists prefixed cookies, sends origin/cookie headers, and clears on sign-out', async () => {
+    const store = new Map<string, string>();
+    const notified: string[] = [];
+    const plugin = createNitroCookiePlugin({
+      storage: {
+        getItem: (k) => store.get(k),
+        setItem: (k, v) => {
+          store.set(k, v);
+        },
+        deleteItem: (k) => {
+          store.delete(k);
+        },
+      },
+      storagePrefix: 'demo',
+      cookiePrefix: 'myapp',
+      origin: 'myapp://',
+    });
+
+    const actions = plugin.getActions(null, {
+      notify: (sig: string) => notified.push(sig),
+    });
+
+    await actions.setCookie('other.cookie=ignored; Path=/');
+    expect(await actions.getCookie()).toBe('');
+
+    await actions.setCookie('__Secure-myapp.session_token=secret123; Max-Age=3600');
+    expect(await actions.getCookie()).toBe('__Secure-myapp.session_token=secret123');
+    expect(notified).toEqual(['$sessionSignal']);
+
+    const fetchPlugin = plugin.fetchPlugins[0]!;
+    const prepared = await fetchPlugin.init('/get-session', {
+      baseURL: 'https://api.example.com/auth',
+      headers: {},
+    });
+    expect(prepared.options.credentials).toBe('omit');
+    expect(prepared.options.headers?.cookie).toBe('__Secure-myapp.session_token=secret123');
+    expect(prepared.options.headers?.['expo-origin']).toBe('myapp://');
+
+    await fetchPlugin.init('/sign-out', {
+      baseURL: 'https://api.example.com/auth',
+      headers: {},
+    });
+    expect(await actions.getCookie()).toBe('');
+  });
+});
+
+describe('@hanskristoffer/nitro-kit/query persister', () => {
+  test('persists, revives dates, and removes cached clients', () => {
+    const persister = createMMKVPersister<{ timestamp: number; startsAt: Date }>({
+      id: 'test.query-cache',
+      reviver: (k, v) => (k === 'startsAt' && typeof v === 'string' ? new Date(v) : v),
+    });
+
+    const sample = { timestamp: 123, startsAt: new Date('2026-12-08T10:00:00.000Z') };
+    persister.persistClient(sample);
+
+    const restored = persister.restoreClient();
+    expect(restored?.timestamp).toBe(123);
+    expect(restored?.startsAt).toBeInstanceOf(Date);
+    expect(restored?.startsAt.toISOString()).toBe('2026-12-08T10:00:00.000Z');
+
+    persister.removeClient();
+    expect(persister.restoreClient()).toBeUndefined();
+  });
+});
+
+describe('@hanskristoffer/nitro-kit/bundler', () => {
+  test('rewrites @orpc/client rest-array destructuring for hermesc', () => {
+    const input = 'const fn = async (...[input, options2 = {}]) => { return input; };';
+    const output = rewriteOrpcRestDestructuring(input);
+    expect(output).toBe('const fn = async (input, options2 = {}) => { return input; };');
+    expect(orpcHermesPlugin().name).toBe('hanzio-orpc-hermes');
+  });
+});

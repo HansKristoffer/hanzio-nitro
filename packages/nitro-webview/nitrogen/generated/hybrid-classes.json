@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "classes": {
+    "HanzioWebView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioWebView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioWebView"
+        },
+        "language": "swift"
+      }
+    }
+  }
+}

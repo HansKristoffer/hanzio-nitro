@@ -1,0 +1,100 @@
+import type { ViewProps } from '@nucss/core';
+import type { ViewRef } from 'nitro-ui-renderer';
+import { useEffect, useMemo, useRef, type Ref } from 'react';
+import { cn, isNitroRuntimeAvailable } from './runtime';
+
+type GestureRecognizerItem = NonNullable<ViewProps['gestureRecognizers']>[number];
+
+export interface PressableProps extends Omit<ViewProps, 'gestureRecognizers'> {
+  ref?: Ref<ViewRef>;
+  onPress?: () => void;
+  onLongPress?: () => void;
+  longPressDurationMs?: number;
+  isDisabled?: boolean;
+  /** Optional CSS class added when enabled (e.g. a `:active` scale/opacity transition class). */
+  activeClassName?: string;
+  /** Optional CSS class added when disabled (defaults to `'opacity-50'`). */
+  disabledClassName?: string;
+  accessibilityLabel?: string;
+}
+
+/**
+ * Native gesture-backed Pressable for NitroUI + `@nucss/core`.
+ * Attaches UIKit/Android `TapGestureRecognizer` and `LongPressGestureRecognizer`
+ * directly to the native view so tap feedback requires zero React re-renders.
+ */
+export function Pressable({
+  ref,
+  onPress,
+  onLongPress,
+  longPressDurationMs = 420,
+  isDisabled = false,
+  activeClassName,
+  disabledClassName = 'opacity-50',
+  className,
+  accessibilityLabel,
+  children,
+  ...rest
+}: PressableProps) {
+  const onPressRef = useRef(onPress);
+  const onLongPressRef = useRef(onLongPress);
+  const disabledRef = useRef(isDisabled);
+
+  useEffect(() => {
+    onPressRef.current = onPress;
+    onLongPressRef.current = onLongPress;
+    disabledRef.current = isDisabled;
+  });
+
+  const hasTap = Boolean(onPress);
+  const hasLong = Boolean(onLongPress);
+
+  const recognizers = useMemo<GestureRecognizerItem[] | undefined>(() => {
+    if (!hasTap && !hasLong) return undefined;
+    if (!isNitroRuntimeAvailable()) return undefined;
+
+    const {
+      GestureRecognizerState,
+      LongPressGestureRecognizer,
+      TapGestureRecognizer,
+    } = require('nitro-ui-renderer') as typeof import('nitro-ui-renderer');
+
+    const list: GestureRecognizerItem[] = [];
+    if (hasTap) {
+      const tap = new TapGestureRecognizer();
+      tap.onTap = () => {
+        if (!disabledRef.current) onPressRef.current?.();
+      };
+      list.push(tap);
+    }
+    if (hasLong) {
+      const lp = new LongPressGestureRecognizer();
+      lp.minimumPressDuration = longPressDurationMs / 1000;
+      lp.onLongPress = ({ state }) => {
+        if (!disabledRef.current && state === GestureRecognizerState.Began) {
+          onLongPressRef.current?.();
+        }
+      };
+      list.push(lp);
+    }
+    return list;
+  }, [hasTap, hasLong, longPressDurationMs]);
+
+  if (!isNitroRuntimeAvailable()) return null;
+
+  const { View } = require('@nucss/core') as typeof import('@nucss/core');
+
+  return (
+    <View
+      ref={ref}
+      className={cn(!isDisabled && activeClassName, isDisabled && disabledClassName, className)}
+      disabled={isDisabled}
+      isUserInteractionEnabled={!isDisabled}
+      gestureRecognizers={recognizers}
+      aria-label={accessibilityLabel}
+      {...rest}
+    >
+      {children}
+    </View>
+  );
+}

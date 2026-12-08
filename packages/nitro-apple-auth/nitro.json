@@ -1,0 +1,13 @@
+{
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "environment": "bare",
+  "cxxNamespace": ["hanzio", "appleauth"],
+  "apple": {
+    "moduleName": "HanzioAppleAuth"
+  },
+  "android": {
+    "namespace": ["hanzio", "appleauth"],
+    "cxxLibName": "HanzioAppleAuth"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}

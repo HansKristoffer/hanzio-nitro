@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "classes": {
+    "HanzioVideoView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioVideoView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioVideoView"
+        },
+        "language": "swift"
+      }
+    }
+  }
+}
