@@ -50,11 +50,19 @@ namespace margelo::nitro::hanzio::video {
     return _swiftPart.setLoop(loop);
   }
 
-  swift::Optional<Callback<void()>> HybridHanzioVideoViewSpecSwift::getOnReady() {
+  bool HybridHanzioVideoViewSpecSwift::getShowsControls() {
+    return _swiftPart.getShowsControls();
+  }
+
+  void HybridHanzioVideoViewSpecSwift::setShowsControls(bool showsControls) {
+    return _swiftPart.setShowsControls(showsControls);
+  }
+
+  swift::Optional<Callback<void(double, double, double)>> HybridHanzioVideoViewSpecSwift::getOnReady() {
     return _swiftPart.getOnReady();
   }
 
-  void HybridHanzioVideoViewSpecSwift::setOnReady(const swift::Optional<Callback<void()>>& onReady) {
+  void HybridHanzioVideoViewSpecSwift::setOnReady(const swift::Optional<Callback<void(double, double, double)>>& onReady) {
     return _swiftPart.setOnReady(onReady);
   }
 
@@ -76,6 +84,20 @@ namespace margelo::nitro::hanzio::video {
 
   // Methods
 
+  void HybridHanzioVideoViewSpecSwift::play() {
+    auto __result = _swiftPart.play();
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
+  void HybridHanzioVideoViewSpecSwift::pause() {
+    auto __result = _swiftPart.pause();
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
   // Constructor
 
   ::HanzioVideo::HybridHanzioVideoViewSpec_cxx HybridHanzioVideoViewSpecSwift::constructor() {
@@ -92,9 +114,12 @@ namespace margelo::nitro::hanzio::video {
       clazz.registerHybridProperty("paused", &HybridHanzioVideoViewSpecSwift::getPaused, &HybridHanzioVideoViewSpecSwift::setPaused);
       clazz.registerHybridProperty("muted", &HybridHanzioVideoViewSpecSwift::getMuted, &HybridHanzioVideoViewSpecSwift::setMuted);
       clazz.registerHybridProperty("loop", &HybridHanzioVideoViewSpecSwift::getLoop, &HybridHanzioVideoViewSpecSwift::setLoop);
+      clazz.registerHybridProperty("showsControls", &HybridHanzioVideoViewSpecSwift::getShowsControls, &HybridHanzioVideoViewSpecSwift::setShowsControls);
       clazz.registerHybridProperty("onReady", &HybridHanzioVideoViewSpecSwift::getOnReady, &HybridHanzioVideoViewSpecSwift::setOnReady);
       clazz.registerHybridProperty("onLoadError", &HybridHanzioVideoViewSpecSwift::getOnLoadError, &HybridHanzioVideoViewSpecSwift::setOnLoadError);
       clazz.registerHybridProperty("onEnded", &HybridHanzioVideoViewSpecSwift::getOnEnded, &HybridHanzioVideoViewSpecSwift::setOnEnded);
+      clazz.registerHybridMethod("play", &HybridHanzioVideoViewSpecSwift::play);
+      clazz.registerHybridMethod("pause", &HybridHanzioVideoViewSpecSwift::pause);
       clazz.registerHybridConstructor(&HybridHanzioVideoViewSpecSwift::constructor);
     });
     return hybridClass;

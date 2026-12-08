@@ -19,6 +19,8 @@ public protocol HybridHanzioDeviceSpec_protocol: HybridHanzioDeviceSpec_base, Hy
   func getSecureItem(key: String) throws -> String?
   func setSecureItem(key: String, value: String) throws -> Void
   func deleteSecureItem(key: String) throws -> Void
+  func randomBytes(length: Double) throws -> ArrayBuffer
+  func digest(algorithm: String, data: ArrayBuffer) throws -> ArrayBuffer
   func impact(style: String) throws -> Void
   func selection() throws -> Void
   func notification(kind: String) throws -> Void
@@ -31,6 +33,12 @@ public protocol HybridHanzioDeviceSpec_protocol: HybridHanzioDeviceSpec_base, Hy
   func requestPushPermission() throws -> any Promise<String>
   func getPushPermissionStatus() throws -> any Promise<String>
   func getDevicePushToken() throws -> any Promise<String?>
+  func getApsEnvironment() throws -> String
+  func setNotificationResponseListener(callback: (any Callback<(/* bodyJson */ String), Void>)?) throws -> Void
+  func setAppShortcuts(items: [AppShortcutItem]) throws -> Void
+  func setAppShortcutListener(callback: (any Callback<(/* href */ String), Void>)?) throws -> Void
+  func getNetworkPath() throws -> NetworkPath
+  func setNetworkPathListener(callback: (any Callback<(/* path */ NetworkPath), Void>)?) throws -> Void
   func getPlatform() throws -> String
   func getAppVersion() throws -> String
   func getBuildNumber() throws -> String

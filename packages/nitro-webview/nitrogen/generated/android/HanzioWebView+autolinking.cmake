@@ -15,6 +15,7 @@ target_sources(HanzioWebView PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/HanzioWebViewOnLoad.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_bool_std__string.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void_double_std__string.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void_std__string.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridHanzioWebViewSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HanzioWebViewCxxModule.cpp"

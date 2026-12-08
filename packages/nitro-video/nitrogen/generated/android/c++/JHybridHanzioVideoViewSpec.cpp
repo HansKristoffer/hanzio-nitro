@@ -10,11 +10,12 @@
 #include <NitroModules/JSIConverter+JString.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
-#include <HanzioVideo/private/JCallback_void.hpp>
+#include <HanzioVideo/private/JCallback_void_double_double_double.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
 #include <HanzioVideo/private/JCallback_void_std__string.hpp>
+#include <HanzioVideo/private/JCallback_void.hpp>
 #include <memory>
 #include <NitroModules/JNIConverter+HybridObject.hpp>
 
@@ -34,9 +35,12 @@ namespace margelo::nitro::hanzio::video {
       clazz.registerHybridProperty("paused", &JHybridHanzioVideoViewSpec::getPaused, &JHybridHanzioVideoViewSpec::setPaused);
       clazz.registerHybridProperty("muted", &JHybridHanzioVideoViewSpec::getMuted, &JHybridHanzioVideoViewSpec::setMuted);
       clazz.registerHybridProperty("loop", &JHybridHanzioVideoViewSpec::getLoop, &JHybridHanzioVideoViewSpec::setLoop);
+      clazz.registerHybridProperty("showsControls", &JHybridHanzioVideoViewSpec::getShowsControls, &JHybridHanzioVideoViewSpec::setShowsControls);
       clazz.registerHybridProperty("onReady", &JHybridHanzioVideoViewSpec::getOnReady, &JHybridHanzioVideoViewSpec::setOnReady);
       clazz.registerHybridProperty("onLoadError", &JHybridHanzioVideoViewSpec::getOnLoadError, &JHybridHanzioVideoViewSpec::setOnLoadError);
       clazz.registerHybridProperty("onEnded", &JHybridHanzioVideoViewSpec::getOnEnded, &JHybridHanzioVideoViewSpec::setOnEnded);
+      clazz.registerHybridMethod("play", &JHybridHanzioVideoViewSpec::play);
+      clazz.registerHybridMethod("pause", &JHybridHanzioVideoViewSpec::pause);
       clazz.registerHybridConstructor(&JHybridHanzioVideoViewSpec::constructor);
     });
     return hybridClass;
@@ -112,13 +116,22 @@ namespace margelo::nitro::hanzio::video {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jboolean /* loop */)>("setLoop");
     __method(_javaPart, CxxPart::getClass(), loop);
   }
-  jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void::JavaPart>>> JHybridHanzioVideoViewSpec::getOnReady() {
-    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void::JavaPart>>>()>("getOnReady");
+  jboolean JHybridHanzioVideoViewSpec::getShowsControls() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jboolean()>("getShowsControls");
     auto __result = __method(_javaPart, CxxPart::getClass());
     return __result;
   }
-  void JHybridHanzioVideoViewSpec::setOnReady(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void::JavaPart>>>& onReady) {
-    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void::JavaPart>>> /* onReady */)>("setOnReady");
+  void JHybridHanzioVideoViewSpec::setShowsControls(jboolean showsControls) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jboolean /* showsControls */)>("setShowsControls");
+    __method(_javaPart, CxxPart::getClass(), showsControls);
+  }
+  jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void_double_double_double::JavaPart>>> JHybridHanzioVideoViewSpec::getOnReady() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void_double_double_double::JavaPart>>>()>("getOnReady");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioVideoViewSpec::setOnReady(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void_double_double_double::JavaPart>>>& onReady) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void_double_double_double::JavaPart>>> /* onReady */)>("setOnReady");
     __method(_javaPart, CxxPart::getClass(), onReady);
   }
   jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void_std__string::JavaPart>>> JHybridHanzioVideoViewSpec::getOnLoadError() {
@@ -141,6 +154,13 @@ namespace margelo::nitro::hanzio::video {
   }
 
   // Methods
-
+  void JHybridHanzioVideoViewSpec::play() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void()>("play");
+    __method(_javaPart, CxxPart::getClass());
+  }
+  void JHybridHanzioVideoViewSpec::pause() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void()>("pause");
+    __method(_javaPart, CxxPart::getClass());
+  }
 
 } // namespace margelo::nitro::hanzio::video

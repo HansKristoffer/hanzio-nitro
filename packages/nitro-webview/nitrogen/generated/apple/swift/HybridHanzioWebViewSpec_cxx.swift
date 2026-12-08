@@ -143,6 +143,60 @@ public final class HybridHanzioWebViewSpec_cxx: HybridViewSpec_cxx {
     __implementation.uri = uri
   }
 
+  public final func getHtml() -> String {
+    let value = __implementation.html
+    return value
+  }
+
+  public final func setHtml(html: String) -> Void {
+    __implementation.html = html
+  }
+
+  public final func getBaseUrl() -> String {
+    let value = __implementation.baseUrl
+    return value
+  }
+
+  public final func setBaseUrl(baseUrl: String) -> Void {
+    __implementation.baseUrl = baseUrl
+  }
+
+  public final func getInjectedScript() -> String {
+    let value = __implementation.injectedScript
+    return value
+  }
+
+  public final func setInjectedScript(injectedScript: String) -> Void {
+    __implementation.injectedScript = injectedScript
+  }
+
+  public final func getScrollEnabled() -> Bool {
+    let value = __implementation.scrollEnabled
+    return value
+  }
+
+  public final func setScrollEnabled(scrollEnabled: Bool) -> Void {
+    __implementation.scrollEnabled = scrollEnabled
+  }
+
+  public final func getNested() -> Bool {
+    let value = __implementation.nested
+    return value
+  }
+
+  public final func setNested(nested: Bool) -> Void {
+    __implementation.nested = nested
+  }
+
+  public final func getOpensLinksExternally() -> Bool {
+    let value = __implementation.opensLinksExternally
+    return value
+  }
+
+  public final func setOpensLinksExternally(opensLinksExternally: Bool) -> Void {
+    __implementation.opensLinksExternally = opensLinksExternally
+  }
+
   public final func getOnMessage() -> (margelo.nitro.hanzio.webview.swift_bridge.Callback_void_swift__String)? {
     let value = __implementation.onMessage
     return value.map { $0.toCpp() }
@@ -161,25 +215,52 @@ public final class HybridHanzioWebViewSpec_cxx: HybridViewSpec_cxx {
     __implementation.onNavigationUrl = onNavigationUrl.map { $0 }
   }
 
-  public final func getOnLoadEnd() -> (margelo.nitro.hanzio.webview.swift_bridge.Callback_void)? {
+  public final func getOnLoadEnd() -> (margelo.nitro.hanzio.webview.swift_bridge.Callback_void_swift__String)? {
     let value = __implementation.onLoadEnd
     return value.map { $0.toCpp() }
   }
 
-  public final func setOnLoadEnd(onLoadEnd: (margelo.nitro.hanzio.webview.swift_bridge.Callback_void)?) -> Void {
+  public final func setOnLoadEnd(onLoadEnd: (margelo.nitro.hanzio.webview.swift_bridge.Callback_void_swift__String)?) -> Void {
     __implementation.onLoadEnd = onLoadEnd.map { $0 }
   }
 
-  public final func getOnLoadError() -> (margelo.nitro.hanzio.webview.swift_bridge.Callback_void_swift__String)? {
+  public final func getOnLoadError() -> (margelo.nitro.hanzio.webview.swift_bridge.Callback_void_double_swift__String)? {
     let value = __implementation.onLoadError
     return value.map { $0.toCpp() }
   }
 
-  public final func setOnLoadError(onLoadError: (margelo.nitro.hanzio.webview.swift_bridge.Callback_void_swift__String)?) -> Void {
+  public final func setOnLoadError(onLoadError: (margelo.nitro.hanzio.webview.swift_bridge.Callback_void_double_swift__String)?) -> Void {
     __implementation.onLoadError = onLoadError.map { $0 }
   }
 
+  public final func getOnTerminate() -> (margelo.nitro.hanzio.webview.swift_bridge.Callback_void)? {
+    let value = __implementation.onTerminate
+    return value.map { $0.toCpp() }
+  }
+
+  public final func setOnTerminate(onTerminate: (margelo.nitro.hanzio.webview.swift_bridge.Callback_void)?) -> Void {
+    __implementation.onTerminate = onTerminate.map { $0 }
+  }
+
   // Methods
+
+  public final func postToPage(json: String) -> bridge.Result_void {
+    do {
+      try __implementation.postToPage(json: json)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func runScript(source: String) -> bridge.Result_void {
+    do {
+      try __implementation.runScript(source: source)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
 
   // Constructor
 

@@ -16,15 +16,21 @@
 #include <NitroModules/JSIConverter+JString.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
+#include <NitroModules/ArrayBuffer.hpp>
+#include <NitroModules/JNIConverter+ArrayBuffer.hpp>
+#include <NitroModules/JSIConverter+JArrayBuffer.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <NitroModules/JNIConverter+Promise.hpp>
 #include <NitroModules/JSIConverter+JTypedPromise.hpp>
+#include <HanzioDevice/private/JNetworkPath.hpp>
 #include <HanzioDevice/private/JWindowMetrics.hpp>
 #include <NitroModules/JNIConverter+Array.hpp>
 #include <NitroModules/JSIConverter+JArrayClass.hpp>
 #include <HanzioDevice/private/JCallback_void_std__string.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
+#include <HanzioDevice/private/JAppShortcutItem.hpp>
+#include <HanzioDevice/private/JCallback_void_NetworkPath.hpp>
 #include <HanzioDevice/private/JHybridHanzioDeviceSpec.hpp>
 #include <memory>
 #include <NitroModules/JNIConverter+HybridObject.hpp>
@@ -82,6 +88,8 @@ namespace margelo::nitro::hanzio::device {
     jni::local_ref<JOptional<jni::JString>> getSecureItem(const jni::local_ref<jni::JString>& key);
     void setSecureItem(const jni::local_ref<jni::JString>& key, const jni::local_ref<jni::JString>& value);
     void deleteSecureItem(const jni::local_ref<jni::JString>& key);
+    jni::local_ref<JArrayBuffer::JavaPart> randomBytes(jdouble length);
+    jni::local_ref<JArrayBuffer::JavaPart> digest(const jni::local_ref<jni::JString>& algorithm, const jni::local_ref<JArrayBuffer::JavaPart>& data);
     void impact(const jni::local_ref<jni::JString>& style);
     void selection();
     void notification(const jni::local_ref<jni::JString>& kind);
@@ -94,6 +102,12 @@ namespace margelo::nitro::hanzio::device {
     jni::local_ref<JTypedPromise<jni::local_ref<jni::JString>>> requestPushPermission();
     jni::local_ref<JTypedPromise<jni::local_ref<jni::JString>>> getPushPermissionStatus();
     jni::local_ref<JTypedPromise<jni::local_ref<JOptional<jni::JString>>>> getDevicePushToken();
+    jni::local_ref<jni::JString> getApsEnvironment();
+    void setNotificationResponseListener(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::device::JCallback_void_std__string::JavaPart>>>& callback);
+    void setAppShortcuts(const jni::local_ref<jni::JArrayClass<JAppShortcutItem>>& items);
+    void setAppShortcutListener(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::device::JCallback_void_std__string::JavaPart>>>& callback);
+    jni::local_ref<JNetworkPath> getNetworkPath();
+    void setNetworkPathListener(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::device::JCallback_void_NetworkPath::JavaPart>>>& callback);
     jni::local_ref<jni::JString> getPlatform();
     jni::local_ref<jni::JString> getAppVersion();
     jni::local_ref<jni::JString> getBuildNumber();

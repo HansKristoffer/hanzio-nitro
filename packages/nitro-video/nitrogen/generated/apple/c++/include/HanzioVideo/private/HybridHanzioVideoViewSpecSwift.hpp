@@ -64,13 +64,17 @@ namespace margelo::nitro::hanzio::video {
     void setMuted(bool muted);
     bool getLoop();
     void setLoop(bool loop);
-    swift::Optional<Callback<void()>> getOnReady();
-    void setOnReady(const swift::Optional<Callback<void()>>& onReady);
+    bool getShowsControls();
+    void setShowsControls(bool showsControls);
+    swift::Optional<Callback<void(double, double, double)>> getOnReady();
+    void setOnReady(const swift::Optional<Callback<void(double, double, double)>>& onReady);
     swift::Optional<Callback<void(const swift::String&)>> getOnLoadError();
     void setOnLoadError(const swift::Optional<Callback<void(const swift::String&)>>& onLoadError);
     swift::Optional<Callback<void()>> getOnEnded();
     void setOnEnded(const swift::Optional<Callback<void()>>& onEnded);
     // Methods
+    void play();
+    void pause();
     // Constructor
     static ::HanzioVideo::HybridHanzioVideoViewSpec_cxx constructor();
 

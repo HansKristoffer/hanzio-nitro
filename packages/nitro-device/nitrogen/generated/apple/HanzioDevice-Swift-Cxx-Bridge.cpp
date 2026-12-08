@@ -13,6 +13,8 @@
 #include <NitroModules/Callback.hpp>
 #include <NitroModules/SwiftResult.hpp>
 
+#include <HanzioDevice/private/NetworkPath-Swift.hpp>
+
 namespace margelo::nitro::hanzio::device::swift_bridge {
   std__shared_ptr_margelo__nitro__hanzio__device__HybridHanzioDeviceSpec_ create_std__shared_ptr_margelo__nitro__hanzio__device__HybridHanzioDeviceSpec_(void* NON_NULL pointer) {
     return std::make_shared<margelo::nitro::hanzio::device::HybridHanzioDeviceSpecSwift>(::HanzioDevice::HybridHanzioDeviceSpec_cxx::fromUnsafe(pointer));
@@ -79,6 +81,34 @@ namespace margelo::nitro::hanzio::device::swift_bridge {
 
   Callback_void_swift__String create_Callback_void_swift__String(std::function<Result<void, margelo::nitro::hanzio::device::swift_bridge::ResultTag>(const void* NON_NULL param0)> closure) {
     return Callback_void_swift__String::make([closure = std::move(closure)](const swift::String& param0) -> void {
+      auto __result = borrowSwiftValue(param0, [&](const void* param0) {
+        return closure(param0);
+      });
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    });
+  }
+
+  Result<void, margelo::nitro::hanzio::device::swift_bridge::ResultTag> callSync_Callback_void___HanzioDevice__NetworkPath(const Callback_void___HanzioDevice__NetworkPath& callback, const void* NON_NULL param0) noexcept {
+    try {
+      callback.callSync(NitroModules::copySwiftValue<::HanzioDevice::NetworkPath>(param0));
+      return Result<void, margelo::nitro::hanzio::device::swift_bridge::ResultTag>::withValue();
+    } catch (...) {
+      return Result<void, margelo::nitro::hanzio::device::swift_bridge::ResultTag>::withError(std::current_exception());
+    }
+  }
+
+  Promise<void> callAsync_Callback_void___HanzioDevice__NetworkPath(const Callback_void___HanzioDevice__NetworkPath& callback, const void* NON_NULL param0) {
+    return callback.callAsync(NitroModules::copySwiftValue<::HanzioDevice::NetworkPath>(param0));
+  }
+
+  void callAndForget_Callback_void___HanzioDevice__NetworkPath(const Callback_void___HanzioDevice__NetworkPath& callback, const void* NON_NULL param0) {
+    callback.callAndForget(NitroModules::copySwiftValue<::HanzioDevice::NetworkPath>(param0));
+  }
+
+  Callback_void___HanzioDevice__NetworkPath create_Callback_void___HanzioDevice__NetworkPath(std::function<Result<void, margelo::nitro::hanzio::device::swift_bridge::ResultTag>(const void* NON_NULL param0)> closure) {
+    return Callback_void___HanzioDevice__NetworkPath::make([closure = std::move(closure)](const ::HanzioDevice::NetworkPath& param0) -> void {
       auto __result = borrowSwiftValue(param0, [&](const void* param0) {
         return closure(param0);
       });

@@ -21,6 +21,12 @@ class HybridHanzioWidgets : HybridHanzioWidgetsSpec() {
 
   override fun reloadTimelines(ofKind: String) {}
 
+  override fun publishWidgetSnapshot(suiteName: String, key: String, kind: String, json: String) {
+    memoryStore["$suiteName::$key"] = json
+  }
+
+  override fun hasInstalledWidget(kind: String): Promise<Boolean> = Promise.async { false }
+
   override fun isLiveActivitySupported(): Boolean = false
 
   override fun startLiveActivity(input: StartLiveActivityInput): Promise<LiveActivityHandle> =
@@ -33,6 +39,10 @@ class HybridHanzioWidgets : HybridHanzioWidgetsSpec() {
 
   override fun endLiveActivity(activityId: String, dismissalPolicy: String): Promise<Boolean> =
     Promise.async { false }
+
+  override fun endAllLiveActivities(): Promise<Unit> = Promise.async {}
+
+  override fun dismissEndedLiveActivities() {}
 
   override fun listActiveLiveActivityIds(): Array<String> = emptyArray()
 

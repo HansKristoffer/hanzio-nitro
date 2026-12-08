@@ -7,16 +7,21 @@
 
 #include <HanzioVideo/private/HanzioVideoOnLoad.hpp>
 #include <NitroModules/HybridClassRegistry.hpp>
+#include <HanzioVideo/private/JHybridHanzioVideoToolsSpec.hpp>
 #include <HanzioVideo/private/JHybridHanzioVideoViewSpec.hpp>
-#include <HanzioVideo/private/JCallback_void.hpp>
+#include <HanzioVideo/private/JCallback_void_double_double_double.hpp>
 #include <HanzioVideo/private/JCallback_void_std__string.hpp>
+#include <HanzioVideo/private/JCallback_void.hpp>
 
 namespace margelo::nitro::hanzio::video {
   void registerAllNatives() {
+    margelo::nitro::hanzio::video::JHybridHanzioVideoToolsSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::video::JHybridHanzioVideoViewSpec::CxxPart::registerNatives();
-    margelo::nitro::hanzio::video::JCallback_void::registerNatives();
+    margelo::nitro::hanzio::video::JCallback_void_double_double_double::registerNatives();
     margelo::nitro::hanzio::video::JCallback_void_std__string::registerNatives();
+    margelo::nitro::hanzio::video::JCallback_void::registerNatives();
 
+    HybridClassRegistry::registerHybridClass("hanzio.video.HanzioVideoTools", JHybridHanzioVideoToolsSpec::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.video.HanzioVideoView", JHybridHanzioVideoViewSpec::Class::get());
   }
 }

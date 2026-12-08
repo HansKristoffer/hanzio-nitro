@@ -4,32 +4,40 @@ import Foundation
 import ActivityKit
 
 /// Generic Live Activity attributes shared between the host NitroUI app and its
-/// iOS Widget Extension. Link the `HanzioWidgetModels` SwiftPM product into your
-/// Widget Extension target and switch on `context.attributes.kind` in SwiftUI.
+/// iOS Widget Extension. Timestamps are stored as Unix epoch milliseconds (`Double?`)
+/// rather than Swift `Date` so remote APNs JSON pushes avoid Swift's 2001 reference-date trap.
 @available(iOS 16.2, *)
 public struct HanzioLiveActivityAttributes: ActivityAttributes {
-  public struct ContentState: Codable, Hashable {
+  public struct ContentState: Codable, Hashable, Sendable {
     public var subtitle: String
     public var status: String
-    public var startsAt: Date?
-    public var endsAt: Date?
+    public var startsAtEpochMs: Double?
+    public var endsAtEpochMs: Double?
     public var progress: Double?
     public var payloadJson: String
 
     public init(
       subtitle: String = "",
       status: String = "",
-      startsAt: Date? = nil,
-      endsAt: Date? = nil,
+      startsAtEpochMs: Double? = nil,
+      endsAtEpochMs: Double? = nil,
       progress: Double? = nil,
       payloadJson: String = "{}"
     ) {
       self.subtitle = subtitle
       self.status = status
-      self.startsAt = startsAt
-      self.endsAt = endsAt
+      self.startsAtEpochMs = startsAtEpochMs
+      self.endsAtEpochMs = endsAtEpochMs
       self.progress = progress
       self.payloadJson = payloadJson
+    }
+
+    public var startsAtDate: Date? {
+      startsAtEpochMs.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1000.0) : nil }
+    }
+
+    public var endsAtDate: Date? {
+      endsAtEpochMs.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1000.0) : nil }
     }
 
     /// Decodes `payloadJson` into an app-defined `Decodable` struct inside SwiftUI widgets.

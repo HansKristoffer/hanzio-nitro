@@ -6,11 +6,18 @@ import type { HanzioWebView } from './HanzioWebView.nitro';
 export type { HanzioWebView };
 
 interface NativeWebViewHostProps extends SharedViewProps {
-  uri: string;
+  uri?: string;
+  html?: string;
+  baseUrl?: string;
+  injectedScript?: string;
+  scrollEnabled?: boolean;
+  nested?: boolean;
+  opensLinksExternally?: boolean;
   onMessage?: (data: string) => void;
   onNavigationUrl?: (url: string) => boolean;
-  onLoadEnd?: () => void;
-  onLoadError?: (message: string) => void;
+  onLoadEnd?: (url: string) => void;
+  onLoadError?: (statusCode: number, message: string) => void;
+  onTerminate?: () => void;
 }
 
 declare module 'nitro-ui-renderer' {
@@ -41,6 +48,24 @@ export function getWebViewHost(): ComponentType<NativeWebViewHostProps> | null {
     uri: (view, uri) => {
       view.uri = uri ?? '';
     },
+    html: (view, html) => {
+      view.html = html ?? '';
+    },
+    baseUrl: (view, baseUrl) => {
+      view.baseUrl = baseUrl ?? '';
+    },
+    injectedScript: (view, script) => {
+      view.injectedScript = script ?? '';
+    },
+    scrollEnabled: (view, enabled) => {
+      view.scrollEnabled = enabled ?? true;
+    },
+    nested: (view, nested) => {
+      view.nested = Boolean(nested);
+    },
+    opensLinksExternally: (view, open) => {
+      view.opensLinksExternally = Boolean(open);
+    },
     onMessage: (view, cb) => {
       view.onMessage = cb;
     },
@@ -53,26 +78,43 @@ export function getWebViewHost(): ComponentType<NativeWebViewHostProps> | null {
     onLoadError: (view, cb) => {
       view.onLoadError = cb;
     },
+    onTerminate: (view, cb) => {
+      view.onTerminate = cb;
+    },
   }) as unknown as ComponentType<NativeWebViewHostProps>;
   return cachedHost;
 }
 
 export interface WebViewProps {
-  uri: string;
+  uri?: string;
+  html?: string;
+  baseUrl?: string;
+  injectedScript?: string;
+  scrollEnabled?: boolean;
+  nested?: boolean;
+  opensLinksExternally?: boolean;
   onMessage?: (data: string) => void;
   onShouldStartLoadWithRequest?: (url: string) => boolean;
-  onLoadEnd?: () => void;
-  onError?: (message: string) => void;
+  onLoadEnd?: (url: string) => void;
+  onError?: (statusCode: number, message: string) => void;
+  onTerminate?: () => void;
   className?: string;
   layout?: ViewProps['layout'];
 }
 
 export function WebView({
   uri,
+  html,
+  baseUrl,
+  injectedScript,
+  scrollEnabled = true,
+  nested = false,
+  opensLinksExternally = false,
   onMessage,
   onShouldStartLoadWithRequest,
   onLoadEnd,
   onError,
+  onTerminate,
   className,
   layout,
 }: WebViewProps) {
@@ -85,10 +127,17 @@ export function WebView({
     <View className={className} layout={layout ?? { flex: 1 }}>
       <Host
         uri={uri}
+        html={html}
+        baseUrl={baseUrl}
+        injectedScript={injectedScript}
+        scrollEnabled={scrollEnabled}
+        nested={nested}
+        opensLinksExternally={opensLinksExternally}
         onMessage={onMessage}
         onNavigationUrl={onShouldStartLoadWithRequest}
         onLoadEnd={onLoadEnd}
         onLoadError={onError}
+        onTerminate={onTerminate}
         layout={{ flex: 1 }}
       />
     </View>

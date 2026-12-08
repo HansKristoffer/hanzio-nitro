@@ -62,10 +62,14 @@ namespace margelo::nitro::hanzio::widgets {
     void removeWidgetItem(const swift::String& suiteName, const swift::String& key);
     void reloadAllTimelines();
     void reloadTimelines(const swift::String& ofKind);
+    void publishWidgetSnapshot(const swift::String& suiteName, const swift::String& key, const swift::String& kind, const swift::String& json);
+    Promise<bool> hasInstalledWidget(const swift::String& kind);
     bool isLiveActivitySupported();
     Promise<::HanzioWidgets::LiveActivityHandle> startLiveActivity(const ::HanzioWidgets::StartLiveActivityInput& input);
     Promise<bool> updateLiveActivity(const swift::String& activityId, const ::HanzioWidgets::LiveActivityStateInput& state);
     Promise<bool> endLiveActivity(const swift::String& activityId, const swift::String& dismissalPolicy);
+    Promise<void> endAllLiveActivities();
+    void dismissEndedLiveActivities();
     swift::Array<swift::String> listActiveLiveActivityIds();
     void setPushTokenListener(const swift::Optional<Callback<void(const swift::String&, const swift::String&)>>& callback);
     void setPushToStartTokenListener(const swift::Optional<Callback<void(const swift::String&)>>& callback);

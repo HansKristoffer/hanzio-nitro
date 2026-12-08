@@ -12,9 +12,9 @@
 #include <NitroModules/JSIConverter+JOptional.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
-#include <HanzioWidgets/private/JLiveActivityHandle.hpp>
 #include <NitroModules/JNIConverter+Promise.hpp>
 #include <NitroModules/JSIConverter+JTypedPromise.hpp>
+#include <HanzioWidgets/private/JLiveActivityHandle.hpp>
 #include <NitroModules/JNIConverter+Array.hpp>
 #include <NitroModules/JSIConverter+JArrayClass.hpp>
 #include <HanzioWidgets/private/JStartLiveActivityInput.hpp>
@@ -42,10 +42,14 @@ namespace margelo::nitro::hanzio::widgets {
       clazz.registerHybridMethod("removeWidgetItem", &JHybridHanzioWidgetsSpec::removeWidgetItem);
       clazz.registerHybridMethod("reloadAllTimelines", &JHybridHanzioWidgetsSpec::reloadAllTimelines);
       clazz.registerHybridMethod("reloadTimelines", &JHybridHanzioWidgetsSpec::reloadTimelines);
+      clazz.registerHybridMethod("publishWidgetSnapshot", &JHybridHanzioWidgetsSpec::publishWidgetSnapshot);
+      clazz.registerHybridMethod("hasInstalledWidget", &JHybridHanzioWidgetsSpec::hasInstalledWidget);
       clazz.registerHybridMethod("isLiveActivitySupported", &JHybridHanzioWidgetsSpec::isLiveActivitySupported);
       clazz.registerHybridMethod("startLiveActivity", &JHybridHanzioWidgetsSpec::startLiveActivity);
       clazz.registerHybridMethod("updateLiveActivity", &JHybridHanzioWidgetsSpec::updateLiveActivity);
       clazz.registerHybridMethod("endLiveActivity", &JHybridHanzioWidgetsSpec::endLiveActivity);
+      clazz.registerHybridMethod("endAllLiveActivities", &JHybridHanzioWidgetsSpec::endAllLiveActivities);
+      clazz.registerHybridMethod("dismissEndedLiveActivities", &JHybridHanzioWidgetsSpec::dismissEndedLiveActivities);
       clazz.registerHybridMethod("listActiveLiveActivityIds", &JHybridHanzioWidgetsSpec::listActiveLiveActivityIds);
       clazz.registerHybridMethod("setPushTokenListener", &JHybridHanzioWidgetsSpec::setPushTokenListener);
       clazz.registerHybridMethod("setPushToStartTokenListener", &JHybridHanzioWidgetsSpec::setPushToStartTokenListener);
@@ -112,6 +116,15 @@ namespace margelo::nitro::hanzio::widgets {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* ofKind */)>("reloadTimelines");
     __method(_javaPart, CxxPart::getClass(), ofKind);
   }
+  void JHybridHanzioWidgetsSpec::publishWidgetSnapshot(const jni::local_ref<jni::JString>& suiteName, const jni::local_ref<jni::JString>& key, const jni::local_ref<jni::JString>& kind, const jni::local_ref<jni::JString>& json) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* suiteName */, jni::alias_ref<jni::JString> /* key */, jni::alias_ref<jni::JString> /* kind */, jni::alias_ref<jni::JString> /* json */)>("publishWidgetSnapshot");
+    __method(_javaPart, CxxPart::getClass(), suiteName, key, kind, json);
+  }
+  jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> JHybridHanzioWidgetsSpec::hasInstalledWidget(const jni::local_ref<jni::JString>& kind) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>>(jni::alias_ref<jni::JString> /* kind */)>("hasInstalledWidget");
+    auto __result = __method(_javaPart, CxxPart::getClass(), kind);
+    return __result;
+  }
   jboolean JHybridHanzioWidgetsSpec::isLiveActivitySupported() {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jboolean()>("isLiveActivitySupported");
     auto __result = __method(_javaPart, CxxPart::getClass());
@@ -131,6 +144,15 @@ namespace margelo::nitro::hanzio::widgets {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>>(jni::alias_ref<jni::JString> /* activityId */, jni::alias_ref<jni::JString> /* dismissalPolicy */)>("endLiveActivity");
     auto __result = __method(_javaPart, CxxPart::getClass(), activityId, dismissalPolicy);
     return __result;
+  }
+  jni::local_ref<JTypedPromise<void>> JHybridHanzioWidgetsSpec::endAllLiveActivities() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JTypedPromise<void>>()>("endAllLiveActivities");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioWidgetsSpec::dismissEndedLiveActivities() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void()>("dismissEndedLiveActivities");
+    __method(_javaPart, CxxPart::getClass());
   }
   jni::local_ref<jni::JArrayClass<jni::JString>> JHybridHanzioWidgetsSpec::listActiveLiveActivityIds() {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<jni::JArrayClass<jni::JString>>()>("listActiveLiveActivityIds");

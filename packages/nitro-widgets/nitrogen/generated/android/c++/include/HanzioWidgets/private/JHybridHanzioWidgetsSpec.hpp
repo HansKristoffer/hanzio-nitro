@@ -18,9 +18,9 @@
 #include <NitroModules/JSIConverter+JOptional.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
-#include <HanzioWidgets/private/JLiveActivityHandle.hpp>
 #include <NitroModules/JNIConverter+Promise.hpp>
 #include <NitroModules/JSIConverter+JTypedPromise.hpp>
+#include <HanzioWidgets/private/JLiveActivityHandle.hpp>
 #include <NitroModules/JNIConverter+Array.hpp>
 #include <NitroModules/JSIConverter+JArrayClass.hpp>
 #include <HanzioWidgets/private/JStartLiveActivityInput.hpp>
@@ -87,10 +87,14 @@ namespace margelo::nitro::hanzio::widgets {
     void removeWidgetItem(const jni::local_ref<jni::JString>& suiteName, const jni::local_ref<jni::JString>& key);
     void reloadAllTimelines();
     void reloadTimelines(const jni::local_ref<jni::JString>& ofKind);
+    void publishWidgetSnapshot(const jni::local_ref<jni::JString>& suiteName, const jni::local_ref<jni::JString>& key, const jni::local_ref<jni::JString>& kind, const jni::local_ref<jni::JString>& json);
+    jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> hasInstalledWidget(const jni::local_ref<jni::JString>& kind);
     jboolean isLiveActivitySupported();
     jni::local_ref<JTypedPromise<jni::local_ref<JLiveActivityHandle>>> startLiveActivity(const jni::local_ref<JStartLiveActivityInput>& input);
     jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> updateLiveActivity(const jni::local_ref<jni::JString>& activityId, const jni::local_ref<JLiveActivityStateInput>& state);
     jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> endLiveActivity(const jni::local_ref<jni::JString>& activityId, const jni::local_ref<jni::JString>& dismissalPolicy);
+    jni::local_ref<JTypedPromise<void>> endAllLiveActivities();
+    void dismissEndedLiveActivities();
     jni::local_ref<jni::JArrayClass<jni::JString>> listActiveLiveActivityIds();
     void setPushTokenListener(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::widgets::JCallback_void_std__string_std__string::JavaPart>>>& callback);
     void setPushToStartTokenListener(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::widgets::JCallback_void_std__string::JavaPart>>>& callback);

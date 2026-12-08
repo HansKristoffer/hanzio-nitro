@@ -33,7 +33,7 @@ namespace margelo::nitro::hanzio::device {
     struct JFunction_cxx : jni::JavaClass<JFunction_cxx> {
       static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/hanzio/device/Callback_void_std__string$Function_cxx;";
       static jni::local_ref<JFunction_cxx> create(jni::alias_ref<JCallback<JavaPart>> callback);
-      JNIRetainedValue<void>::Type invoke(JNIRetainedValue<jni::local_ref<jni::JString>>::Type state) const;
+      JNIRetainedValue<void>::Type invoke(JNIRetainedValue<jni::local_ref<jni::JString>>::Type bodyJson) const;
     };
 
   public:
@@ -43,9 +43,9 @@ namespace margelo::nitro::hanzio::device {
     static void registerNatives();
 
   private:
-    void callSync_cxx(jni::alias_ref<jni::JString> state);
-    jni::local_ref<JTypedPromise<void>> callAsync_cxx(jni::alias_ref<jni::JString> state);
-    void callAndForget_cxx(jni::alias_ref<jni::JString> state);
+    void callSync_cxx(jni::alias_ref<jni::JString> bodyJson);
+    jni::local_ref<JTypedPromise<void>> callAsync_cxx(jni::alias_ref<jni::JString> bodyJson);
+    void callAndForget_cxx(jni::alias_ref<jni::JString> bodyJson);
 
   private:
     friend HybridBase;

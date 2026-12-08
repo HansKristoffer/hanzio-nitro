@@ -60,6 +60,8 @@ namespace margelo::nitro::hanzio::device {
     swift::Optional<swift::String> getSecureItem(const swift::String& key);
     void setSecureItem(const swift::String& key, const swift::String& value);
     void deleteSecureItem(const swift::String& key);
+    ArrayBuffer randomBytes(double length);
+    ArrayBuffer digest(const swift::String& algorithm, const ArrayBuffer& data);
     void impact(const swift::String& style);
     void selection();
     void notification(const swift::String& kind);
@@ -72,6 +74,12 @@ namespace margelo::nitro::hanzio::device {
     Promise<swift::String> requestPushPermission();
     Promise<swift::String> getPushPermissionStatus();
     Promise<swift::Optional<swift::String>> getDevicePushToken();
+    swift::String getApsEnvironment();
+    void setNotificationResponseListener(const swift::Optional<Callback<void(const swift::String&)>>& callback);
+    void setAppShortcuts(const swift::Array<::HanzioDevice::AppShortcutItem>& items);
+    void setAppShortcutListener(const swift::Optional<Callback<void(const swift::String&)>>& callback);
+    ::HanzioDevice::NetworkPath getNetworkPath();
+    void setNetworkPathListener(const swift::Optional<Callback<void(const ::HanzioDevice::NetworkPath&)>>& callback);
     swift::String getPlatform();
     swift::String getAppVersion();
     swift::String getBuildNumber();

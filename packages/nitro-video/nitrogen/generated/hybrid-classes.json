@@ -1,6 +1,20 @@
 {
   "version": 2,
   "classes": {
+    "HanzioVideoTools": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioVideoTools"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioVideoTools"
+        },
+        "language": "swift"
+      }
+    },
     "HanzioVideoView": {
       "android": {
         "implementation": {

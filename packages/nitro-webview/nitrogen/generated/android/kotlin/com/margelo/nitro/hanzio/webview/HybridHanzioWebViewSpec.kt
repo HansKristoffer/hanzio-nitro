@@ -39,6 +39,42 @@ abstract class HybridHanzioWebViewSpec: com.margelo.nitro.renderer.HybridViewSpe
   @get:Keep
   @set:DoNotStrip
   @set:Keep
+  abstract var html: String
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var baseUrl: String
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var injectedScript: String
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var scrollEnabled: Boolean
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var nested: Boolean
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var opensLinksExternally: Boolean
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
   abstract var onMessage: Callback<(data: String) -> Unit>?
 
   @get:DoNotStrip
@@ -51,16 +87,28 @@ abstract class HybridHanzioWebViewSpec: com.margelo.nitro.renderer.HybridViewSpe
   @get:Keep
   @set:DoNotStrip
   @set:Keep
-  abstract var onLoadEnd: Callback<() -> Unit>?
+  abstract var onLoadEnd: Callback<(url: String) -> Unit>?
 
   @get:DoNotStrip
   @get:Keep
   @set:DoNotStrip
   @set:Keep
-  abstract var onLoadError: Callback<(message: String) -> Unit>?
+  abstract var onLoadError: Callback<(statusCode: Double, message: String) -> Unit>?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var onTerminate: Callback<() -> Unit>?
 
   // Methods
+  @DoNotStrip
+  @Keep
+  abstract fun postToPage(json: String): Unit
 
+  @DoNotStrip
+  @Keep
+  abstract fun runScript(source: String): Unit
 
   // Default implementation of `HybridObject.toString()`
   override fun toString(): String {

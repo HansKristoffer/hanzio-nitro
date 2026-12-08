@@ -26,6 +26,54 @@ namespace margelo::nitro::hanzio::webview {
     return _swiftPart.setUri(uri);
   }
 
+  swift::String HybridHanzioWebViewSpecSwift::getHtml() {
+    return _swiftPart.getHtml();
+  }
+
+  void HybridHanzioWebViewSpecSwift::setHtml(const swift::String& html) {
+    return _swiftPart.setHtml(html);
+  }
+
+  swift::String HybridHanzioWebViewSpecSwift::getBaseUrl() {
+    return _swiftPart.getBaseUrl();
+  }
+
+  void HybridHanzioWebViewSpecSwift::setBaseUrl(const swift::String& baseUrl) {
+    return _swiftPart.setBaseUrl(baseUrl);
+  }
+
+  swift::String HybridHanzioWebViewSpecSwift::getInjectedScript() {
+    return _swiftPart.getInjectedScript();
+  }
+
+  void HybridHanzioWebViewSpecSwift::setInjectedScript(const swift::String& injectedScript) {
+    return _swiftPart.setInjectedScript(injectedScript);
+  }
+
+  bool HybridHanzioWebViewSpecSwift::getScrollEnabled() {
+    return _swiftPart.getScrollEnabled();
+  }
+
+  void HybridHanzioWebViewSpecSwift::setScrollEnabled(bool scrollEnabled) {
+    return _swiftPart.setScrollEnabled(scrollEnabled);
+  }
+
+  bool HybridHanzioWebViewSpecSwift::getNested() {
+    return _swiftPart.getNested();
+  }
+
+  void HybridHanzioWebViewSpecSwift::setNested(bool nested) {
+    return _swiftPart.setNested(nested);
+  }
+
+  bool HybridHanzioWebViewSpecSwift::getOpensLinksExternally() {
+    return _swiftPart.getOpensLinksExternally();
+  }
+
+  void HybridHanzioWebViewSpecSwift::setOpensLinksExternally(bool opensLinksExternally) {
+    return _swiftPart.setOpensLinksExternally(opensLinksExternally);
+  }
+
   swift::Optional<Callback<void(const swift::String&)>> HybridHanzioWebViewSpecSwift::getOnMessage() {
     return _swiftPart.getOnMessage();
   }
@@ -42,23 +90,45 @@ namespace margelo::nitro::hanzio::webview {
     return _swiftPart.setOnNavigationUrl(onNavigationUrl);
   }
 
-  swift::Optional<Callback<void()>> HybridHanzioWebViewSpecSwift::getOnLoadEnd() {
+  swift::Optional<Callback<void(const swift::String&)>> HybridHanzioWebViewSpecSwift::getOnLoadEnd() {
     return _swiftPart.getOnLoadEnd();
   }
 
-  void HybridHanzioWebViewSpecSwift::setOnLoadEnd(const swift::Optional<Callback<void()>>& onLoadEnd) {
+  void HybridHanzioWebViewSpecSwift::setOnLoadEnd(const swift::Optional<Callback<void(const swift::String&)>>& onLoadEnd) {
     return _swiftPart.setOnLoadEnd(onLoadEnd);
   }
 
-  swift::Optional<Callback<void(const swift::String&)>> HybridHanzioWebViewSpecSwift::getOnLoadError() {
+  swift::Optional<Callback<void(double, const swift::String&)>> HybridHanzioWebViewSpecSwift::getOnLoadError() {
     return _swiftPart.getOnLoadError();
   }
 
-  void HybridHanzioWebViewSpecSwift::setOnLoadError(const swift::Optional<Callback<void(const swift::String&)>>& onLoadError) {
+  void HybridHanzioWebViewSpecSwift::setOnLoadError(const swift::Optional<Callback<void(double, const swift::String&)>>& onLoadError) {
     return _swiftPart.setOnLoadError(onLoadError);
   }
 
+  swift::Optional<Callback<void()>> HybridHanzioWebViewSpecSwift::getOnTerminate() {
+    return _swiftPart.getOnTerminate();
+  }
+
+  void HybridHanzioWebViewSpecSwift::setOnTerminate(const swift::Optional<Callback<void()>>& onTerminate) {
+    return _swiftPart.setOnTerminate(onTerminate);
+  }
+
   // Methods
+
+  void HybridHanzioWebViewSpecSwift::postToPage(const swift::String& json) {
+    auto __result = _swiftPart.postToPage(json);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
+  void HybridHanzioWebViewSpecSwift::runScript(const swift::String& source) {
+    auto __result = _swiftPart.runScript(source);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
 
   // Constructor
 
@@ -73,10 +143,19 @@ namespace margelo::nitro::hanzio::webview {
   const std::shared_ptr<const HybridClass>& HybridHanzioWebViewSpecSwift::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerHybridProperty("uri", &HybridHanzioWebViewSpecSwift::getUri, &HybridHanzioWebViewSpecSwift::setUri);
+      clazz.registerHybridProperty("html", &HybridHanzioWebViewSpecSwift::getHtml, &HybridHanzioWebViewSpecSwift::setHtml);
+      clazz.registerHybridProperty("baseUrl", &HybridHanzioWebViewSpecSwift::getBaseUrl, &HybridHanzioWebViewSpecSwift::setBaseUrl);
+      clazz.registerHybridProperty("injectedScript", &HybridHanzioWebViewSpecSwift::getInjectedScript, &HybridHanzioWebViewSpecSwift::setInjectedScript);
+      clazz.registerHybridProperty("scrollEnabled", &HybridHanzioWebViewSpecSwift::getScrollEnabled, &HybridHanzioWebViewSpecSwift::setScrollEnabled);
+      clazz.registerHybridProperty("nested", &HybridHanzioWebViewSpecSwift::getNested, &HybridHanzioWebViewSpecSwift::setNested);
+      clazz.registerHybridProperty("opensLinksExternally", &HybridHanzioWebViewSpecSwift::getOpensLinksExternally, &HybridHanzioWebViewSpecSwift::setOpensLinksExternally);
       clazz.registerHybridProperty("onMessage", &HybridHanzioWebViewSpecSwift::getOnMessage, &HybridHanzioWebViewSpecSwift::setOnMessage);
       clazz.registerHybridProperty("onNavigationUrl", &HybridHanzioWebViewSpecSwift::getOnNavigationUrl, &HybridHanzioWebViewSpecSwift::setOnNavigationUrl);
       clazz.registerHybridProperty("onLoadEnd", &HybridHanzioWebViewSpecSwift::getOnLoadEnd, &HybridHanzioWebViewSpecSwift::setOnLoadEnd);
       clazz.registerHybridProperty("onLoadError", &HybridHanzioWebViewSpecSwift::getOnLoadError, &HybridHanzioWebViewSpecSwift::setOnLoadError);
+      clazz.registerHybridProperty("onTerminate", &HybridHanzioWebViewSpecSwift::getOnTerminate, &HybridHanzioWebViewSpecSwift::setOnTerminate);
+      clazz.registerHybridMethod("postToPage", &HybridHanzioWebViewSpecSwift::postToPage);
+      clazz.registerHybridMethod("runScript", &HybridHanzioWebViewSpecSwift::runScript);
       clazz.registerHybridConstructor(&HybridHanzioWebViewSpecSwift::constructor);
     });
     return hybridClass;

@@ -9,11 +9,13 @@
 #include <NitroModules/HybridClassRegistry.hpp>
 #include <HanzioDevice/private/JHybridHanzioDeviceSpec.hpp>
 #include <HanzioDevice/private/JCallback_void_std__string.hpp>
+#include <HanzioDevice/private/JCallback_void_NetworkPath.hpp>
 
 namespace margelo::nitro::hanzio::device {
   void registerAllNatives() {
     margelo::nitro::hanzio::device::JHybridHanzioDeviceSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::device::JCallback_void_std__string::registerNatives();
+    margelo::nitro::hanzio::device::JCallback_void_NetworkPath::registerNatives();
 
     HybridClassRegistry::registerHybridClass("hanzio.device.HanzioDevice", JHybridHanzioDeviceSpec::Class::get());
   }

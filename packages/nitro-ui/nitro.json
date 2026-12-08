@@ -1,0 +1,13 @@
+{
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "environment": "bare",
+  "cxxNamespace": ["hanzio", "ui"],
+  "apple": {
+    "moduleName": "HanzioUI"
+  },
+  "android": {
+    "namespace": ["hanzio", "ui"],
+    "cxxLibName": "HanzioUI"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}

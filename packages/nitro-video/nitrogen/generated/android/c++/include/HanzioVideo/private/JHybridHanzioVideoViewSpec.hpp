@@ -16,11 +16,12 @@
 #include <NitroModules/JSIConverter+JString.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
-#include <HanzioVideo/private/JCallback_void.hpp>
+#include <HanzioVideo/private/JCallback_void_double_double_double.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
 #include <HanzioVideo/private/JCallback_void_std__string.hpp>
+#include <HanzioVideo/private/JCallback_void.hpp>
 #include <HanzioVideo/private/JHybridHanzioVideoViewSpec.hpp>
 #include <memory>
 #include <NitroModules/JNIConverter+HybridObject.hpp>
@@ -80,8 +81,10 @@ namespace margelo::nitro::hanzio::video {
     void setMuted(jboolean muted);
     jboolean getLoop();
     void setLoop(jboolean loop);
-    jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void::JavaPart>>> getOnReady();
-    void setOnReady(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void::JavaPart>>>& onReady);
+    jboolean getShowsControls();
+    void setShowsControls(jboolean showsControls);
+    jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void_double_double_double::JavaPart>>> getOnReady();
+    void setOnReady(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void_double_double_double::JavaPart>>>& onReady);
     jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void_std__string::JavaPart>>> getOnLoadError();
     void setOnLoadError(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void_std__string::JavaPart>>>& onLoadError);
     jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::video::JCallback_void::JavaPart>>> getOnEnded();
@@ -89,7 +92,8 @@ namespace margelo::nitro::hanzio::video {
 
   public:
     // Methods
-
+    void play();
+    void pause();
 
   public:
     // Constructor and static members

@@ -39,8 +39,8 @@
 #include <NitroModules/NitroModules-Swift-Cxx-Umbrella.hpp>
 #include <NitroModules/JSIConverter+SwiftString.hpp>
 #include <NitroModules/JSIConverter+SwiftOptional.hpp>
-#include <HanzioWidgets/private/LiveActivityHandle-Swift.hpp>
 #include <NitroModules/Promise.hpp>
+#include <HanzioWidgets/private/LiveActivityHandle-Swift.hpp>
 #include <NitroModules/JSIConverter+SwiftArray.hpp>
 #include <HanzioWidgets/private/StartLiveActivityInput-Swift.hpp>
 #include <HanzioWidgets/private/LiveActivityStateInput-Swift.hpp>

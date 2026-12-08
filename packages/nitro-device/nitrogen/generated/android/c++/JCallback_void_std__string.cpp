@@ -17,25 +17,25 @@ namespace margelo::nitro::hanzio::device {
     return newInstance(callback);
   }
 
-  JNIRetainedValue<void>::Type JCallback_void_std__string::JFunction_cxx::invoke(JNIRetainedValue<jni::local_ref<jni::JString>>::Type state) const {
+  JNIRetainedValue<void>::Type JCallback_void_std__string::JFunction_cxx::invoke(JNIRetainedValue<jni::local_ref<jni::JString>>::Type bodyJson) const {
     static const auto __method = javaClassStatic()->getMethod<void(jni::alias_ref<jni::JString>)>("call");
-    __method(self(), JNIRetainedValue<jni::local_ref<jni::JString>>::borrow(state));
+    __method(self(), JNIRetainedValue<jni::local_ref<jni::JString>>::borrow(bodyJson));
   }
 
   jni::local_ref<JCallback_void_std__string::JavaPart> JCallback_void_std__string::create(CallbackType callback) {
     return newObjectCxxArgs(std::move(callback));
   }
 
-  void JCallback_void_std__string::callSync_cxx(jni::alias_ref<jni::JString> state) {
-    return callSync(state);
+  void JCallback_void_std__string::callSync_cxx(jni::alias_ref<jni::JString> bodyJson) {
+    return callSync(bodyJson);
   }
 
-  jni::local_ref<JTypedPromise<void>> JCallback_void_std__string::callAsync_cxx(jni::alias_ref<jni::JString> state) {
-    return callAsync<JTypedPromise<void>>(state);
+  jni::local_ref<JTypedPromise<void>> JCallback_void_std__string::callAsync_cxx(jni::alias_ref<jni::JString> bodyJson) {
+    return callAsync<JTypedPromise<void>>(bodyJson);
   }
 
-  void JCallback_void_std__string::callAndForget_cxx(jni::alias_ref<jni::JString> state) {
-    callAndForget(state);
+  void JCallback_void_std__string::callAndForget_cxx(jni::alias_ref<jni::JString> bodyJson) {
+    callAndForget(bodyJson);
   }
 
   JCallback_void_std__string::CallbackType JCallback_void_std__string::fromKotlin(jni::alias_ref<JCallback<JavaPart>> callback) {

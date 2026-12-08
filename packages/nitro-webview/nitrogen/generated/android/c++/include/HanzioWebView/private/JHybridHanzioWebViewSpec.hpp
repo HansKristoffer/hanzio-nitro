@@ -14,13 +14,14 @@
 #include <HanzioWebView/private/JHybridHanzioWebViewSpecJavaPart.hpp>
 #include <NitroModules/JNIConverter+String.hpp>
 #include <NitroModules/JSIConverter+JString.hpp>
+#include <NitroModules/JNIConverter+Primitives.hpp>
+#include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <HanzioWebView/private/JCallback_void_std__string.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
 #include <HanzioWebView/private/JCallback_bool_std__string.hpp>
-#include <NitroModules/JNIConverter+Primitives.hpp>
-#include <NitroModules/JSIConverter+JNIPrimitives.hpp>
+#include <HanzioWebView/private/JCallback_void_double_std__string.hpp>
 #include <HanzioWebView/private/JCallback_void.hpp>
 #include <HanzioWebView/private/JHybridHanzioWebViewSpec.hpp>
 #include <memory>
@@ -75,18 +76,33 @@ namespace margelo::nitro::hanzio::webview {
     // Properties
     jni::local_ref<jni::JString> getUri();
     void setUri(const jni::local_ref<jni::JString>& uri);
+    jni::local_ref<jni::JString> getHtml();
+    void setHtml(const jni::local_ref<jni::JString>& html);
+    jni::local_ref<jni::JString> getBaseUrl();
+    void setBaseUrl(const jni::local_ref<jni::JString>& baseUrl);
+    jni::local_ref<jni::JString> getInjectedScript();
+    void setInjectedScript(const jni::local_ref<jni::JString>& injectedScript);
+    jboolean getScrollEnabled();
+    void setScrollEnabled(jboolean scrollEnabled);
+    jboolean getNested();
+    void setNested(jboolean nested);
+    jboolean getOpensLinksExternally();
+    void setOpensLinksExternally(jboolean opensLinksExternally);
     jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>> getOnMessage();
     void setOnMessage(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>>& onMessage);
     jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_bool_std__string::JavaPart>>> getOnNavigationUrl();
     void setOnNavigationUrl(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_bool_std__string::JavaPart>>>& onNavigationUrl);
-    jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void::JavaPart>>> getOnLoadEnd();
-    void setOnLoadEnd(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void::JavaPart>>>& onLoadEnd);
-    jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>> getOnLoadError();
-    void setOnLoadError(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>>& onLoadError);
+    jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>> getOnLoadEnd();
+    void setOnLoadEnd(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>>& onLoadEnd);
+    jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_double_std__string::JavaPart>>> getOnLoadError();
+    void setOnLoadError(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_double_std__string::JavaPart>>>& onLoadError);
+    jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void::JavaPart>>> getOnTerminate();
+    void setOnTerminate(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void::JavaPart>>>& onTerminate);
 
   public:
     // Methods
-
+    void postToPage(const jni::local_ref<jni::JString>& json);
+    void runScript(const jni::local_ref<jni::JString>& source);
 
   public:
     // Constructor and static members

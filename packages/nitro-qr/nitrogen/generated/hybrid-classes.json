@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "classes": {
+    "HanzioQrScannerView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioQrScannerView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioQrScannerView"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioQrTools": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioQrTools"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioQrTools"
+        },
+        "language": "swift"
+      }
+    }
+  }
+}

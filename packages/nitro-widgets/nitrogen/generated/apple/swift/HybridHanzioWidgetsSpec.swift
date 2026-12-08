@@ -21,10 +21,14 @@ public protocol HybridHanzioWidgetsSpec_protocol: HybridHanzioWidgetsSpec_base, 
   func removeWidgetItem(suiteName: String, key: String) throws -> Void
   func reloadAllTimelines() throws -> Void
   func reloadTimelines(ofKind: String) throws -> Void
+  func publishWidgetSnapshot(suiteName: String, key: String, kind: String, json: String) throws -> Void
+  func hasInstalledWidget(kind: String) throws -> any Promise<Bool>
   func isLiveActivitySupported() throws -> Bool
   func startLiveActivity(input: StartLiveActivityInput) throws -> any Promise<LiveActivityHandle>
   func updateLiveActivity(activityId: String, state: LiveActivityStateInput) throws -> any Promise<Bool>
   func endLiveActivity(activityId: String, dismissalPolicy: String) throws -> any Promise<Bool>
+  func endAllLiveActivities() throws -> any Promise<Void>
+  func dismissEndedLiveActivities() throws -> Void
   func listActiveLiveActivityIds() throws -> [String]
   func setPushTokenListener(callback: (any Callback<(/* activityId */ String, /* token */ String), Void>)?) throws -> Void
   func setPushToStartTokenListener(callback: (any Callback<(/* token */ String), Void>)?) throws -> Void

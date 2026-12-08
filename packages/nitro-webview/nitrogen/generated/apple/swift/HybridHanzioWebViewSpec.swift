@@ -15,13 +15,21 @@ public protocol HybridHanzioWebViewSpec_protocol: HybridHanzioWebViewSpec_base, 
 
   // Properties
   var uri: String { get set }
+  var html: String { get set }
+  var baseUrl: String { get set }
+  var injectedScript: String { get set }
+  var scrollEnabled: Bool { get set }
+  var nested: Bool { get set }
+  var opensLinksExternally: Bool { get set }
   var onMessage: (any Callback<(/* data */ String), Void>)? { get set }
   var onNavigationUrl: (any Callback<(/* url */ String), Bool>)? { get set }
-  var onLoadEnd: (any Callback<(), Void>)? { get set }
-  var onLoadError: (any Callback<(/* message */ String), Void>)? { get set }
+  var onLoadEnd: (any Callback<(/* url */ String), Void>)? { get set }
+  var onLoadError: (any Callback<(/* statusCode */ Double, /* message */ String), Void>)? { get set }
+  var onTerminate: (any Callback<(), Void>)? { get set }
 
   // Methods
-
+  func postToPage(json: String) throws -> Void
+  func runScript(source: String) throws -> Void
 
   // Static Properties
 

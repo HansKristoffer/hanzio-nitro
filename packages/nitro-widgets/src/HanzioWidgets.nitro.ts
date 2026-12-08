@@ -46,12 +46,18 @@ export declare class HanzioWidgets extends HybridObject {
   removeWidgetItem(suiteName: string, key: string): void;
   reloadAllTimelines(): void;
   reloadTimelines(ofKind: string): void;
+  /** Publishes JSON off the main thread, deduplicating identical payloads to protect WidgetKit's daily budget. */
+  publishWidgetSnapshot(suiteName: string, key: string, kind: string, json: string): void;
+  /** Whether the user has at least one widget of `kind` installed on their Home/Lock Screen. */
+  hasInstalledWidget(kind: string): Promise<boolean>;
 
   // Generic ActivityKit Live Activities & Dynamic Island
   isLiveActivitySupported(): boolean;
   startLiveActivity(input: StartLiveActivityInput): Promise<LiveActivityHandle>;
   updateLiveActivity(activityId: string, state: LiveActivityStateInput): Promise<boolean>;
   endLiveActivity(activityId: string, dismissalPolicy: string): Promise<boolean>;
+  endAllLiveActivities(): Promise<void>;
+  dismissEndedLiveActivities(): void;
   listActiveLiveActivityIds(): string[];
   setPushTokenListener(callback?: (activityId: string, token: string) => void): void;
   setPushToStartTokenListener(callback?: (token: string) => void): void;

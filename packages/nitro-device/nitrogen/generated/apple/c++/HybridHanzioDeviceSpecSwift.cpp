@@ -44,6 +44,22 @@ namespace margelo::nitro::hanzio::device {
     }
   }
 
+  ArrayBuffer HybridHanzioDeviceSpecSwift::randomBytes(double length) {
+    auto __result = _swiftPart.randomBytes(length);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
+  ArrayBuffer HybridHanzioDeviceSpecSwift::digest(const swift::String& algorithm, const ArrayBuffer& data) {
+    auto __result = _swiftPart.digest(algorithm, data);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
   void HybridHanzioDeviceSpecSwift::impact(const swift::String& style) {
     auto __result = _swiftPart.impact(style);
     if (__result.hasError()) [[unlikely]] {
@@ -150,6 +166,54 @@ namespace margelo::nitro::hanzio::device {
       std::rethrow_exception(__result.error());
     }
     return std::move(__result.value());
+  }
+
+  swift::String HybridHanzioDeviceSpecSwift::getApsEnvironment() {
+    auto __result = receiveSwiftResult<swift::String>([&](const void* __onResult) {
+      return _swiftPart.getApsEnvironment(__onResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
+  void HybridHanzioDeviceSpecSwift::setNotificationResponseListener(const swift::Optional<Callback<void(const swift::String&)>>& callback) {
+    auto __result = _swiftPart.setNotificationResponseListener(callback);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
+  void HybridHanzioDeviceSpecSwift::setAppShortcuts(const swift::Array<::HanzioDevice::AppShortcutItem>& items) {
+    auto __result = _swiftPart.setAppShortcuts(items);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
+  void HybridHanzioDeviceSpecSwift::setAppShortcutListener(const swift::Optional<Callback<void(const swift::String&)>>& callback) {
+    auto __result = _swiftPart.setAppShortcutListener(callback);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
+  ::HanzioDevice::NetworkPath HybridHanzioDeviceSpecSwift::getNetworkPath() {
+    auto __result = receiveSwiftResult<::HanzioDevice::NetworkPath>([&](const void* __onResult) {
+      return _swiftPart.getNetworkPath(__onResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
+  void HybridHanzioDeviceSpecSwift::setNetworkPathListener(const swift::Optional<Callback<void(const ::HanzioDevice::NetworkPath&)>>& callback) {
+    auto __result = _swiftPart.setNetworkPathListener(callback);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
   }
 
   swift::String HybridHanzioDeviceSpecSwift::getPlatform() {
@@ -272,6 +336,8 @@ namespace margelo::nitro::hanzio::device {
       clazz.registerHybridMethod("getSecureItem", &HybridHanzioDeviceSpecSwift::getSecureItem);
       clazz.registerHybridMethod("setSecureItem", &HybridHanzioDeviceSpecSwift::setSecureItem);
       clazz.registerHybridMethod("deleteSecureItem", &HybridHanzioDeviceSpecSwift::deleteSecureItem);
+      clazz.registerHybridMethod("randomBytes", &HybridHanzioDeviceSpecSwift::randomBytes);
+      clazz.registerHybridMethod("digest", &HybridHanzioDeviceSpecSwift::digest);
       clazz.registerHybridMethod("impact", &HybridHanzioDeviceSpecSwift::impact);
       clazz.registerHybridMethod("selection", &HybridHanzioDeviceSpecSwift::selection);
       clazz.registerHybridMethod("notification", &HybridHanzioDeviceSpecSwift::notification);
@@ -284,6 +350,12 @@ namespace margelo::nitro::hanzio::device {
       clazz.registerHybridMethod("requestPushPermission", &HybridHanzioDeviceSpecSwift::requestPushPermission);
       clazz.registerHybridMethod("getPushPermissionStatus", &HybridHanzioDeviceSpecSwift::getPushPermissionStatus);
       clazz.registerHybridMethod("getDevicePushToken", &HybridHanzioDeviceSpecSwift::getDevicePushToken);
+      clazz.registerHybridMethod("getApsEnvironment", &HybridHanzioDeviceSpecSwift::getApsEnvironment);
+      clazz.registerHybridMethod("setNotificationResponseListener", &HybridHanzioDeviceSpecSwift::setNotificationResponseListener);
+      clazz.registerHybridMethod("setAppShortcuts", &HybridHanzioDeviceSpecSwift::setAppShortcuts);
+      clazz.registerHybridMethod("setAppShortcutListener", &HybridHanzioDeviceSpecSwift::setAppShortcutListener);
+      clazz.registerHybridMethod("getNetworkPath", &HybridHanzioDeviceSpecSwift::getNetworkPath);
+      clazz.registerHybridMethod("setNetworkPathListener", &HybridHanzioDeviceSpecSwift::setNetworkPathListener);
       clazz.registerHybridMethod("getPlatform", &HybridHanzioDeviceSpecSwift::getPlatform);
       clazz.registerHybridMethod("getAppVersion", &HybridHanzioDeviceSpecSwift::getAppVersion);
       clazz.registerHybridMethod("getBuildNumber", &HybridHanzioDeviceSpecSwift::getBuildNumber);

@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import {
+  endAllLiveActivities,
   endLiveActivity,
   getWidgetData,
+  hasInstalledWidget,
   isLiveActivitySupported,
   listActiveLiveActivityIds,
   removeWidgetData,
@@ -19,7 +21,8 @@ afterEach(() => {
 });
 
 describe('@hanskristoffer/nitro-widgets', () => {
-  test('writes, reads, removes typed JSON widget data and reloads timelines', () => {
+  test('publishes deduplicated JSON snapshots, reads, removes, and checks installed widgets', async () => {
+    const published: Array<{ kind: string; json: string }> = [];
     const reloads: string[] = [];
     const store = new Map<string, string>();
     setWidgetsAdapter({
@@ -30,9 +33,17 @@ describe('@hanskristoffer/nitro-widgets', () => {
       removeWidgetItem: (s, k) => {
         store.delete(`${s}::${k}`);
       },
+      publishWidgetSnapshot: (s, k, kind, json) => {
+        store.set(`${s}::${k}`, json);
+        published.push({ kind, json });
+      },
+      hasInstalledWidget: async (kind) => kind === 'NextSessionWidget',
       reloadAllTimelines: () => reloads.push('*'),
       reloadTimelines: (kind) => reloads.push(kind),
     });
+
+    expect(await hasInstalledWidget('NextSessionWidget')).toBe(true);
+    expect(await hasInstalledWidget('OtherWidget')).toBe(false);
 
     setWidgetData('group.demo.app', 'nextSession', { title: 'Aften-gus', clips: 4 }, {
       reloadKind: 'NextSessionWidget',
@@ -41,17 +52,18 @@ describe('@hanskristoffer/nitro-widgets', () => {
       title: 'Aften-gus',
       clips: 4,
     });
-    expect(reloads).toEqual(['NextSessionWidget']);
+    expect(published).toHaveLength(1);
+    expect(published[0]?.kind).toBe('NextSessionWidget');
 
     removeWidgetData('group.demo.app', 'nextSession');
     expect(getWidgetData('group.demo.app', 'nextSession')).toBeUndefined();
-    expect(reloads).toEqual(['NextSessionWidget', '*']);
+    expect(reloads).toEqual(['*']);
   });
 
   test('starts, updates, lists, and ends Live Activities via typed options', async () => {
     expect(isLiveActivitySupported()).toBe(false);
 
-    const started = await startLiveActivity({
+    const a = await startLiveActivity({
       kind: 'session-countdown',
       title: 'Aften-gus',
       subtitle: 'Nordhavn',
@@ -60,12 +72,14 @@ describe('@hanskristoffer/nitro-widgets', () => {
       progress: 0.25,
       payload: { room: 'Sauna 1' },
     });
+    const b = await startLiveActivity({ kind: 'session-countdown', title: 'Morgen-gus' });
 
-    expect(started.id).toMatch(/^mock-activity-/);
-    expect(listActiveLiveActivityIds()).toEqual([started.id]);
+    expect(listActiveLiveActivityIds()).toEqual([a.id, b.id]);
+    expect(await updateLiveActivity(a.id, { status: 'Round 2', progress: 0.6 })).toBe(true);
+    expect(await endLiveActivity(a.id, 'immediate')).toBe(true);
+    expect(listActiveLiveActivityIds()).toEqual([b.id]);
 
-    expect(await updateLiveActivity(started.id, { status: 'Round 2', progress: 0.6 })).toBe(true);
-    expect(await endLiveActivity(started.id, 'immediate')).toBe(true);
+    await endAllLiveActivities();
     expect(listActiveLiveActivityIds()).toEqual([]);
   });
 

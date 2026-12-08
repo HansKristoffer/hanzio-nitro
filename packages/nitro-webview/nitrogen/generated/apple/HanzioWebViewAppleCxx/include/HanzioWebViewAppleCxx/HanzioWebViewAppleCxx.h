@@ -97,6 +97,11 @@ namespace margelo::nitro::hanzio::webview::swift_bridge {
   Promise<bool> callAsync_Callback_bool_swift__String(const Callback_bool_swift__String& callback, const void* NON_NULL param0);
   void callAndForget_Callback_bool_swift__String(const Callback_bool_swift__String& callback, const void* NON_NULL param0);
   Callback_bool_swift__String create_Callback_bool_swift__String(std::function<Result<bool, margelo::nitro::hanzio::webview::swift_bridge::ResultTag>(const void* NON_NULL param0)> closure);
+  using Callback_void_double_swift__String = Callback<void(double, const swift::String&)>;
+  Result<void, margelo::nitro::hanzio::webview::swift_bridge::ResultTag> callSync_Callback_void_double_swift__String(const Callback_void_double_swift__String& callback, double param0, const void* NON_NULL param1) noexcept;
+  Promise<void> callAsync_Callback_void_double_swift__String(const Callback_void_double_swift__String& callback, double param0, const void* NON_NULL param1);
+  void callAndForget_Callback_void_double_swift__String(const Callback_void_double_swift__String& callback, double param0, const void* NON_NULL param1);
+  Callback_void_double_swift__String create_Callback_void_double_swift__String(std::function<Result<void, margelo::nitro::hanzio::webview::swift_bridge::ResultTag>(double param0, const void* NON_NULL param1)> closure);
   using Callback_void = Callback<void()>;
   Result<void, margelo::nitro::hanzio::webview::swift_bridge::ResultTag> callSync_Callback_void(const Callback_void& callback) noexcept;
   Callback_void create_Callback_void(std::function<Result<void, margelo::nitro::hanzio::webview::swift_bridge::ResultTag>()> closure);

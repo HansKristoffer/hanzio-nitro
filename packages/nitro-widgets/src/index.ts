@@ -50,10 +50,14 @@ export interface WidgetsAdapter {
   removeWidgetItem(suiteName: string, key: string): void;
   reloadAllTimelines(): void;
   reloadTimelines(ofKind: string): void;
+  publishWidgetSnapshot(suiteName: string, key: string, kind: string, json: string): void;
+  hasInstalledWidget(kind: string): Promise<boolean>;
   isLiveActivitySupported(): boolean;
   startLiveActivity(input: StartLiveActivityInput): Promise<LiveActivityHandle>;
   updateLiveActivity(activityId: string, state: LiveActivityStateInput): Promise<boolean>;
   endLiveActivity(activityId: string, dismissalPolicy: DismissalPolicy): Promise<boolean>;
+  endAllLiveActivities(): Promise<void>;
+  dismissEndedLiveActivities(): void;
   listActiveLiveActivityIds(): string[];
   setPushTokenListener(callback?: (activityId: string, token: string) => void): void;
   setPushToStartTokenListener(callback?: (token: string) => void): void;
@@ -83,6 +87,10 @@ function createMemoryFallback(): WidgetsAdapter {
     },
     reloadAllTimelines: () => {},
     reloadTimelines: () => {},
+    publishWidgetSnapshot: (suite, key, _kind, json) => {
+      store.set(`${suite}::${key}`, json);
+    },
+    hasInstalledWidget: async () => false,
     isLiveActivitySupported: () => false,
     startLiveActivity: async () => {
       const id = `mock-activity-${++seq}`;
@@ -91,6 +99,10 @@ function createMemoryFallback(): WidgetsAdapter {
     },
     updateLiveActivity: async (id) => activeIds.has(id),
     endLiveActivity: async (id) => activeIds.delete(id),
+    endAllLiveActivities: async () => {
+      activeIds.clear();
+    },
+    dismissEndedLiveActivities: () => {},
     listActiveLiveActivityIds: () => Array.from(activeIds),
     setPushTokenListener: () => {},
     setPushToStartTokenListener: () => {},
@@ -112,10 +124,14 @@ function resolveDefaultAdapter(): WidgetsAdapter {
         removeWidgetItem: (s, k) => native.removeWidgetItem(s, k),
         reloadAllTimelines: () => native.reloadAllTimelines(),
         reloadTimelines: (kind) => native.reloadTimelines(kind),
+        publishWidgetSnapshot: (s, k, kind, json) => native.publishWidgetSnapshot(s, k, kind, json),
+        hasInstalledWidget: (kind) => native.hasInstalledWidget(kind),
         isLiveActivitySupported: () => native.isLiveActivitySupported(),
         startLiveActivity: (input) => native.startLiveActivity(input),
         updateLiveActivity: (id, state) => native.updateLiveActivity(id, state),
         endLiveActivity: (id, policy) => native.endLiveActivity(id, policy),
+        endAllLiveActivities: () => native.endAllLiveActivities(),
+        dismissEndedLiveActivities: () => native.dismissEndedLiveActivities(),
         listActiveLiveActivityIds: () => native.listActiveLiveActivityIds(),
         setPushTokenListener: (cb) => native.setPushTokenListener(cb),
         setPushToStartTokenListener: (cb) => native.setPushToStartTokenListener(cb),
@@ -144,7 +160,7 @@ export function resetWidgetsAdapter(): void {
 
 /**
  * Serializes `data` as JSON into the shared iOS App Group `UserDefaults` and
- * triggers a WidgetKit timeline reload.
+ * triggers a deduplicated, off-main-thread WidgetKit timeline reload.
  */
 export function setWidgetData<T>(
   suiteName: string,
@@ -153,13 +169,12 @@ export function setWidgetData<T>(
   options: WidgetReloadOptions = {},
 ): void {
   const adapter = getWidgetsAdapter();
-  adapter.setWidgetItem(suiteName, key, JSON.stringify(data));
-  if (options.reloadKind === false) return;
-  if (typeof options.reloadKind === 'string' && options.reloadKind.length > 0) {
-    adapter.reloadTimelines(options.reloadKind);
-  } else {
-    adapter.reloadAllTimelines();
+  const json = JSON.stringify(data);
+  if (options.reloadKind === false) {
+    adapter.setWidgetItem(suiteName, key, json);
+    return;
   }
+  adapter.publishWidgetSnapshot(suiteName, key, options.reloadKind ?? '', json);
 }
 
 export function getWidgetData<T>(suiteName: string, key: string): T | undefined {
@@ -191,6 +206,10 @@ export function reloadWidgets(kind?: string): void {
   const adapter = getWidgetsAdapter();
   if (kind) adapter.reloadTimelines(kind);
   else adapter.reloadAllTimelines();
+}
+
+export function hasInstalledWidget(kind: string): Promise<boolean> {
+  return getWidgetsAdapter().hasInstalledWidget(kind);
 }
 
 export function isLiveActivitySupported(): boolean {
@@ -233,6 +252,14 @@ export function endLiveActivity(
   dismissalPolicy: DismissalPolicy = 'default',
 ): Promise<boolean> {
   return getWidgetsAdapter().endLiveActivity(activityId, dismissalPolicy);
+}
+
+export function endAllLiveActivities(): Promise<void> {
+  return getWidgetsAdapter().endAllLiveActivities();
+}
+
+export function dismissEndedLiveActivities(): void {
+  getWidgetsAdapter().dismissEndedLiveActivities();
 }
 
 export function listActiveLiveActivityIds(): string[] {

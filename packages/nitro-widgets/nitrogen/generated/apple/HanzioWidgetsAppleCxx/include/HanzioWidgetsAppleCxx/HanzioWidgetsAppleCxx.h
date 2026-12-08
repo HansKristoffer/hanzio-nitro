@@ -13,9 +13,9 @@ namespace swift { class String; }
 #ifndef SWIFT_SWIFT_H
 namespace swift { template <class T> class Optional; }
 #endif
+#include <NitroModules/Promise.hpp>
 // Forward declaration of `LiveActivityHandle` to properly resolve imports.
 namespace HanzioWidgets { class LiveActivityHandle; }
-#include <NitroModules/Promise.hpp>
 #ifndef SWIFT_SWIFT_H
 namespace swift { template <class T> class Array; }
 #endif
@@ -38,13 +38,13 @@ namespace margelo::nitro::hanzio::widgets::swift_bridge {
   }
   std__shared_ptr_margelo__nitro__hanzio__widgets__HybridHanzioWidgetsSpec_ create_std__shared_ptr_margelo__nitro__hanzio__widgets__HybridHanzioWidgetsSpec_(void* NON_NULL pointer);
   void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__widgets__HybridHanzioWidgetsSpec_(const std::shared_ptr<HybridObject>& value);
+  using Promise_bool = Promise<bool>;
   using Promise___HanzioWidgets__LiveActivityHandle = Promise<::HanzioWidgets::LiveActivityHandle>;
   Promise___HanzioWidgets__LiveActivityHandle create_Promise___HanzioWidgets__LiveActivityHandle();
   void reject_Promise___HanzioWidgets__LiveActivityHandle(const Promise___HanzioWidgets__LiveActivityHandle& promise, std::exception_ptr error);
   void listenRejected_Promise___HanzioWidgets__LiveActivityHandle(const Promise___HanzioWidgets__LiveActivityHandle& promise, std::function<void(const std::exception_ptr&)> listener);
   void resolve_Promise___HanzioWidgets__LiveActivityHandle(const Promise___HanzioWidgets__LiveActivityHandle& promise, const void* NON_NULL value);
   void listen_Promise___HanzioWidgets__LiveActivityHandle(const Promise___HanzioWidgets__LiveActivityHandle& promise, std::function<void(const void* NON_NULL)> listener);
-  using Promise_bool = Promise<bool>;
   using Promise_void = Promise<void>;
   // Distinct specializations prevent duplicate Swift metadata across module headers.
   struct ResultTag {};

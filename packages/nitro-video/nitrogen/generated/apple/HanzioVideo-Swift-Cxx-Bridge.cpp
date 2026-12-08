@@ -5,6 +5,7 @@
 /// Copyright © Marc Rousavy @ Margelo
 ///
 #include <HanzioVideo/private/HanzioVideo-Swift-Cxx-Umbrella.hpp>
+#include <HanzioVideo/private/HybridHanzioVideoToolsSpecSwift.hpp>
 #include <NitroUIRendererAppleCxx/NitroUIRendererAppleCxx.h>
 #include <HanzioVideo/private/HybridHanzioVideoViewSpecSwift.hpp>
 #include <NitroModules/Callback.hpp>
@@ -13,6 +14,16 @@
 #include <NitroModules/SwiftResult.hpp>
 
 namespace margelo::nitro::hanzio::video::swift_bridge {
+  std__shared_ptr_margelo__nitro__hanzio__video__HybridHanzioVideoToolsSpec_ create_std__shared_ptr_margelo__nitro__hanzio__video__HybridHanzioVideoToolsSpec_(void* NON_NULL pointer) {
+    return std::make_shared<margelo::nitro::hanzio::video::HybridHanzioVideoToolsSpecSwift>(::HanzioVideo::HybridHanzioVideoToolsSpec_cxx::fromUnsafe(pointer));
+  }
+
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__video__HybridHanzioVideoToolsSpec_(const std::shared_ptr<HybridObject>& value) {
+    auto wrapper = std::dynamic_pointer_cast<margelo::nitro::hanzio::video::HybridHanzioVideoToolsSpecSwift>(value);
+    if (!wrapper) throw std::runtime_error("HybridHanzioVideoToolsSpec is not implemented in Swift");
+    return wrapper->getSwiftPart().toUnsafe();
+  }
+
   std__shared_ptr_margelo__nitro__renderer__HybridViewSpec_ create_std__shared_ptr_margelo__nitro__renderer__HybridViewSpec_(void* NON_NULL pointer) {
     return margelo::nitro::renderer::swift_bridge::create_std__shared_ptr_margelo__nitro__renderer__HybridViewSpec_(pointer);
   }
@@ -51,18 +62,18 @@ namespace margelo::nitro::hanzio::video::swift_bridge {
     return value;
   }
 
-  Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag> callSync_Callback_void(const Callback_void& callback) noexcept {
+  Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag> callSync_Callback_void_double_double_double(const Callback_void_double_double_double& callback, double param0, double param1, double param2) noexcept {
     try {
-      callback.callSync();
+      callback.callSync(param0, param1, param2);
       return Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag>::withValue();
     } catch (...) {
       return Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag>::withError(std::current_exception());
     }
   }
 
-  Callback_void create_Callback_void(std::function<Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag>()> closure) {
-    return Callback_void::make([closure = std::move(closure)]() -> void {
-      auto __result = closure();
+  Callback_void_double_double_double create_Callback_void_double_double_double(std::function<Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag>(double param0, double param1, double param2)> closure) {
+    return Callback_void_double_double_double::make([closure = std::move(closure)](double param0, double param1, double param2) -> void {
+      auto __result = closure(param0, param1, param2);
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }
@@ -91,6 +102,24 @@ namespace margelo::nitro::hanzio::video::swift_bridge {
       auto __result = borrowSwiftValue(param0, [&](const void* param0) {
         return closure(param0);
       });
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    });
+  }
+
+  Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag> callSync_Callback_void(const Callback_void& callback) noexcept {
+    try {
+      callback.callSync();
+      return Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag>::withValue();
+    } catch (...) {
+      return Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag>::withError(std::current_exception());
+    }
+  }
+
+  Callback_void create_Callback_void(std::function<Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag>()> closure) {
+    return Callback_void::make([closure = std::move(closure)]() -> void {
+      auto __result = closure();
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

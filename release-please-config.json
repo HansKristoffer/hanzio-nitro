@@ -40,6 +40,16 @@
         },
         {
           "type": "json",
+          "path": "packages/nitro-ui/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/nitro-qr/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
           "path": "packages/nitro-kit/package.json",
           "jsonpath": "$.version"
         }

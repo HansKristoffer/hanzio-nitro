@@ -14,7 +14,9 @@ target_include_directories(HanzioVideo PRIVATE
 target_sources(HanzioVideo PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/HanzioVideoOnLoad.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void_double_double_double.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void_std__string.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridHanzioVideoToolsSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridHanzioVideoViewSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HanzioVideoCxxModule.cpp"
 )

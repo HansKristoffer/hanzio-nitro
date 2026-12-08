@@ -57,6 +57,24 @@
         "nitro-core": ">=1.0.0-alpha.nightly.137",
       },
     },
+    "packages/nitro-qr": {
+      "name": "@hanskristoffer/nitro-qr",
+      "version": "0.1.0",
+      "peerDependencies": {
+        "nitro-core": ">=1.0.0-alpha.nightly.137",
+        "nitro-ui-renderer": ">=0.4.0",
+        "react": ">=19.0.0",
+      },
+    },
+    "packages/nitro-ui": {
+      "name": "@hanskristoffer/nitro-ui",
+      "version": "0.1.0",
+      "peerDependencies": {
+        "nitro-core": ">=1.0.0-alpha.nightly.137",
+        "nitro-ui-renderer": ">=0.4.0",
+        "react": ">=19.0.0",
+      },
+    },
     "packages/nitro-video": {
       "name": "@hanskristoffer/nitro-video",
       "version": "0.1.0",
@@ -99,6 +117,10 @@
     "@hanskristoffer/nitro-kit": ["@hanskristoffer/nitro-kit@workspace:packages/nitro-kit"],
 
     "@hanskristoffer/nitro-photos": ["@hanskristoffer/nitro-photos@workspace:packages/nitro-photos"],
+
+    "@hanskristoffer/nitro-qr": ["@hanskristoffer/nitro-qr@workspace:packages/nitro-qr"],
+
+    "@hanskristoffer/nitro-ui": ["@hanskristoffer/nitro-ui@workspace:packages/nitro-ui"],
 
     "@hanskristoffer/nitro-video": ["@hanskristoffer/nitro-video@workspace:packages/nitro-video"],
 

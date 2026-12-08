@@ -13,6 +13,7 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdollar-in-identifier-extension"
 #pragma redefine_extname $sSo7margeloO5nitroO0031CallbackVoid_dCJJcaCjargEexqtbgVMa _nitro_HanzioVideo_metadata_Callback_void
+#pragma redefine_extname $sSo7margeloO5nitroO0060CallbackCDoubleCDoubleCDoubleVoid_kdGEmhahaDzaHdgGhiIcDIbAdgVMa _nitro_HanzioVideo_metadata_Callback_void_double_double_double
 #pragma redefine_extname $sSo7margeloO5nitroO0071Callback__cxxLRef__cxxConstswiftStringVoid_ixBFqaCEaaBfgEqqbBJclakEjadgVMa _nitro_HanzioVideo_metadata_Callback_void_swift__String
 #pragma clang diagnostic pop
 // Private C++ implementation includes. Never import this umbrella from Swift.
@@ -35,6 +36,12 @@
 #endif
 
 
+#include <HanzioVideo/private/HybridHanzioVideoToolsSpec_cxx-Swift.hpp>
+#include <NitroModules/ArrayBuffer.hpp>
+#include <NitroModules/Promise.hpp>
+#include <NitroModules/NitroModules-Swift-Cxx-Umbrella.hpp>
+#include <NitroModules/JSIConverter+SwiftString.hpp>
+#include <NitroModules/Result.hpp>
 #include <NitroUIRenderer/private/HybridViewSpec_cxx-Swift.hpp>
 #include <NitroModules/JSIConverter+SwiftOptional.hpp>
 #include <NitroUIRenderer/private/EdgeInsets-Swift.hpp>
@@ -47,7 +54,4 @@
 #include <NitroUIRenderer/private/HybridGestureRecognizerSpec_cxx-Swift.hpp>
 #include <NitroUIRenderer/private/AnimationCurve-Swift.hpp>
 #include <NitroModules/Callback.hpp>
-#include <NitroModules/Result.hpp>
 #include <HanzioVideo/private/HybridHanzioVideoViewSpec_cxx-Swift.hpp>
-#include <NitroModules/NitroModules-Swift-Cxx-Umbrella.hpp>
-#include <NitroModules/JSIConverter+SwiftString.hpp>

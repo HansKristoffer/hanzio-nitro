@@ -11,6 +11,13 @@ internal import ActivityKit
 #endif
 
 final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
+  private static let widgetQueue = DispatchQueue(
+    label: "com.hanzio.nitro.widgets",
+    qos: .utility
+  )
+  private static let lock = NSLock()
+  private static var lastPublishedByKey: [String: String] = [:]
+
   private var pushTokenCallback: (any Callback<(String, String), Void>)?
   private var pushToStartCallback: (any Callback<(String), Void>)?
   private var tokenTasks: [String: Task<Void, Never>] = [:]
@@ -34,6 +41,10 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
   }
 
   func removeWidgetItem(suiteName: String, key: String) throws {
+    let cacheKey = "\(suiteName)::\(key)"
+    Self.lock.lock()
+    Self.lastPublishedByKey.removeValue(forKey: cacheKey)
+    Self.lock.unlock()
     UserDefaults(suiteName: suiteName)?.removeObject(forKey: key)
   }
 
@@ -49,6 +60,48 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
     #else
       _ = ofKind
     #endif
+  }
+
+  func publishWidgetSnapshot(suiteName: String, key: String, kind: String, json: String) throws {
+    let cacheKey = "\(suiteName)::\(key)"
+    Self.lock.lock()
+    let unchanged = Self.lastPublishedByKey[cacheKey] == json
+    if !unchanged {
+      Self.lastPublishedByKey[cacheKey] = json
+    }
+    Self.lock.unlock()
+    guard !unchanged else { return }
+
+    Self.widgetQueue.async {
+      UserDefaults(suiteName: suiteName)?.set(json, forKey: key)
+      #if canImport(WidgetKit)
+        if kind.isEmpty {
+          WidgetCenter.shared.reloadAllTimelines()
+        } else {
+          WidgetCenter.shared.reloadTimelines(ofKind: kind)
+        }
+      #endif
+    }
+  }
+
+  func hasInstalledWidget(kind: String) throws -> any Promise<Bool> {
+    Promise.async {
+      #if canImport(WidgetKit)
+        return await withCheckedContinuation { continuation in
+          WidgetCenter.shared.getCurrentConfigurations { result in
+            switch result {
+            case .success(let widgets):
+              continuation.resume(returning: widgets.contains { $0.kind == kind })
+            case .failure:
+              continuation.resume(returning: true)
+            }
+          }
+        }
+      #else
+        _ = kind
+        return false
+      #endif
+    }
   }
 
   // MARK: - Generic ActivityKit Live Activities
@@ -76,14 +129,12 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
         let state = HanzioLiveActivityAttributes.ContentState(
           subtitle: input.subtitle,
           status: input.status,
-          startsAt: input.startsAtEpochMs > 0
-            ? Date(timeIntervalSince1970: input.startsAtEpochMs / 1000.0) : nil,
-          endsAt: input.endsAtEpochMs > 0
-            ? Date(timeIntervalSince1970: input.endsAtEpochMs / 1000.0) : nil,
+          startsAtEpochMs: input.startsAtEpochMs > 0 ? input.startsAtEpochMs : nil,
+          endsAtEpochMs: input.endsAtEpochMs > 0 ? input.endsAtEpochMs : nil,
           progress: input.progress >= 0 ? input.progress : nil,
           payloadJson: input.payloadJson
         )
-        let content = ActivityContent(state: state, staleDate: state.endsAt)
+        let content = ActivityContent(state: state, staleDate: state.endsAtDate)
         let activity = try Activity.request(
           attributes: attrs,
           content: content,
@@ -119,16 +170,14 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
         let next = HanzioLiveActivityAttributes.ContentState(
           subtitle: state.subtitle,
           status: state.status,
-          startsAt: state.startsAtEpochMs > 0
-            ? Date(timeIntervalSince1970: state.startsAtEpochMs / 1000.0) : nil,
-          endsAt: state.endsAtEpochMs > 0
-            ? Date(timeIntervalSince1970: state.endsAtEpochMs / 1000.0) : nil,
+          startsAtEpochMs: state.startsAtEpochMs > 0 ? state.startsAtEpochMs : nil,
+          endsAtEpochMs: state.endsAtEpochMs > 0 ? state.endsAtEpochMs : nil,
           progress: state.progress >= 0 ? state.progress : nil,
           payloadJson: state.payloadJson
         )
         let staleDate = state.staleAtEpochMs > 0
           ? Date(timeIntervalSince1970: state.staleAtEpochMs / 1000.0)
-          : next.endsAt
+          : next.endsAtDate
         await activity.update(ActivityContent(state: next, staleDate: staleDate))
         return true
       #else
@@ -148,11 +197,7 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
         ) else {
           return false
         }
-        let policy: ActivityUIDismissalPolicy
-        switch dismissalPolicy {
-        case "immediate": policy = .immediate
-        default: policy = .default
-        }
+        let policy: ActivityUIDismissalPolicy = dismissalPolicy == "immediate" ? .immediate : .default
         await activity.end(nil, dismissalPolicy: policy)
         self.tokenTasks[activityId]?.cancel()
         self.tokenTasks.removeValue(forKey: activityId)
@@ -165,10 +210,40 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
     }
   }
 
+  func endAllLiveActivities() throws -> any Promise<Void> {
+    Promise.async {
+      #if canImport(ActivityKit) && os(iOS)
+        guard #available(iOS 16.2, *) else { return }
+        for activity in Activity<HanzioLiveActivityAttributes>.activities {
+          await activity.end(nil, dismissalPolicy: .immediate)
+          self.tokenTasks[activity.id]?.cancel()
+          self.tokenTasks.removeValue(forKey: activity.id)
+        }
+      #endif
+    }
+  }
+
+  func dismissEndedLiveActivities() throws {
+    #if canImport(ActivityKit) && os(iOS)
+      guard #available(iOS 16.2, *) else { return }
+      let ended = Activity<HanzioLiveActivityAttributes>.activities.filter {
+        $0.activityState == .ended
+      }
+      guard !ended.isEmpty else { return }
+      Task {
+        for activity in ended {
+          await activity.end(nil, dismissalPolicy: .immediate)
+        }
+      }
+    #endif
+  }
+
   func listActiveLiveActivityIds() throws -> [String] {
     #if canImport(ActivityKit) && os(iOS)
       if #available(iOS 16.2, *) {
-        return Activity<HanzioLiveActivityAttributes>.activities.map(\.id)
+        return Activity<HanzioLiveActivityAttributes>.activities
+          .filter { $0.activityState == .active || $0.activityState == .stale }
+          .map(\.id)
       }
     #endif
     return []

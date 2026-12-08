@@ -11,6 +11,7 @@ import androidx.annotation.Keep
 import com.facebook.jni.HybridData
 import com.facebook.proguard.annotations.DoNotStrip
 import dalvik.annotation.optimization.FastNative
+import com.margelo.nitro.core.ArrayBuffer
 import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.hanzio.device.HybridHanzioDevice
@@ -43,6 +44,14 @@ abstract class HybridHanzioDeviceSpec: HybridObject() {
   @DoNotStrip
   @Keep
   abstract fun deleteSecureItem(key: String): Unit
+
+  @DoNotStrip
+  @Keep
+  abstract fun randomBytes(length: Double): ArrayBuffer
+
+  @DoNotStrip
+  @Keep
+  abstract fun digest(algorithm: String, data: ArrayBuffer): ArrayBuffer
 
   @DoNotStrip
   @Keep
@@ -91,6 +100,30 @@ abstract class HybridHanzioDeviceSpec: HybridObject() {
   @DoNotStrip
   @Keep
   abstract fun getDevicePushToken(): Promise<String?>
+
+  @DoNotStrip
+  @Keep
+  abstract fun getApsEnvironment(): String
+
+  @DoNotStrip
+  @Keep
+  abstract fun setNotificationResponseListener(callback: Callback<(bodyJson: String) -> Unit>?): Unit
+
+  @DoNotStrip
+  @Keep
+  abstract fun setAppShortcuts(items: Array<AppShortcutItem>): Unit
+
+  @DoNotStrip
+  @Keep
+  abstract fun setAppShortcutListener(callback: Callback<(href: String) -> Unit>?): Unit
+
+  @DoNotStrip
+  @Keep
+  abstract fun getNetworkPath(): NetworkPath
+
+  @DoNotStrip
+  @Keep
+  abstract fun setNetworkPathListener(callback: Callback<(path: NetworkPath) -> Unit>?): Unit
 
   @DoNotStrip
   @Keep

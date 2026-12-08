@@ -40,6 +40,10 @@ export interface OfflineQueue<TPayload> {
   subscribe(listener: (items: OfflineQueueItem<TPayload>[]) => void): () => void;
   /** Automatically flushes whenever the app transitions to `'active'`. Returns unsubscribe. */
   attachAppState(subscribeAppState: (listener: (state: 'active' | 'background') => void) => () => void): () => void;
+  /** Automatically flushes whenever native network reachability reports `status === 'online'`. Returns unsubscribe. */
+  attachNetworkPath(
+    subscribeNetworkPath: (listener: (path: { status: string }) => void) => () => void,
+  ): () => void;
 }
 
 function defaultId(): string {
@@ -158,6 +162,12 @@ export function createOfflineQueue<TPayload>(
     attachAppState: (subscribeAppState) =>
       subscribeAppState((state) => {
         if (state === 'active' && items.length > 0) {
+          void flush();
+        }
+      }),
+    attachNetworkPath: (subscribeNetworkPath) =>
+      subscribeNetworkPath((path) => {
+        if (path.status === 'online' && items.length > 0) {
           void flush();
         }
       }),

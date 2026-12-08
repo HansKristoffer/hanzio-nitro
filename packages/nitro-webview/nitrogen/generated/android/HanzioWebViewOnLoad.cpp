@@ -10,6 +10,7 @@
 #include <HanzioWebView/private/JHybridHanzioWebViewSpec.hpp>
 #include <HanzioWebView/private/JCallback_void_std__string.hpp>
 #include <HanzioWebView/private/JCallback_bool_std__string.hpp>
+#include <HanzioWebView/private/JCallback_void_double_std__string.hpp>
 #include <HanzioWebView/private/JCallback_void.hpp>
 
 namespace margelo::nitro::hanzio::webview {
@@ -17,6 +18,7 @@ namespace margelo::nitro::hanzio::webview {
     margelo::nitro::hanzio::webview::JHybridHanzioWebViewSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::webview::JCallback_void_std__string::registerNatives();
     margelo::nitro::hanzio::webview::JCallback_bool_std__string::registerNatives();
+    margelo::nitro::hanzio::webview::JCallback_void_double_std__string::registerNatives();
     margelo::nitro::hanzio::webview::JCallback_void::registerNatives();
 
     HybridClassRegistry::registerHybridClass("hanzio.webview.HanzioWebView", JHybridHanzioWebViewSpec::Class::get());

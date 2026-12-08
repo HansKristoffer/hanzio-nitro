@@ -54,6 +54,14 @@ abstract class HybridHanzioWidgetsSpec: HybridObject() {
 
   @DoNotStrip
   @Keep
+  abstract fun publishWidgetSnapshot(suiteName: String, key: String, kind: String, json: String): Unit
+
+  @DoNotStrip
+  @Keep
+  abstract fun hasInstalledWidget(kind: String): Promise<Boolean>
+
+  @DoNotStrip
+  @Keep
   abstract fun isLiveActivitySupported(): Boolean
 
   @DoNotStrip
@@ -67,6 +75,14 @@ abstract class HybridHanzioWidgetsSpec: HybridObject() {
   @DoNotStrip
   @Keep
   abstract fun endLiveActivity(activityId: String, dismissalPolicy: String): Promise<Boolean>
+
+  @DoNotStrip
+  @Keep
+  abstract fun endAllLiveActivities(): Promise<Unit>
+
+  @DoNotStrip
+  @Keep
+  abstract fun dismissEndedLiveActivities(): Unit
 
   @DoNotStrip
   @Keep

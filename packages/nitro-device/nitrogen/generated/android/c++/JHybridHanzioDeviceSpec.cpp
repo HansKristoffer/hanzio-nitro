@@ -10,15 +10,21 @@
 #include <NitroModules/JSIConverter+JString.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
+#include <NitroModules/ArrayBuffer.hpp>
+#include <NitroModules/JNIConverter+ArrayBuffer.hpp>
+#include <NitroModules/JSIConverter+JArrayBuffer.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <NitroModules/JNIConverter+Promise.hpp>
 #include <NitroModules/JSIConverter+JTypedPromise.hpp>
+#include <HanzioDevice/private/JNetworkPath.hpp>
 #include <HanzioDevice/private/JWindowMetrics.hpp>
 #include <NitroModules/JNIConverter+Array.hpp>
 #include <NitroModules/JSIConverter+JArrayClass.hpp>
 #include <HanzioDevice/private/JCallback_void_std__string.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
+#include <HanzioDevice/private/JAppShortcutItem.hpp>
+#include <HanzioDevice/private/JCallback_void_NetworkPath.hpp>
 #include <memory>
 #include <NitroModules/JNIConverter+HybridObject.hpp>
 
@@ -37,6 +43,8 @@ namespace margelo::nitro::hanzio::device {
       clazz.registerHybridMethod("getSecureItem", &JHybridHanzioDeviceSpec::getSecureItem);
       clazz.registerHybridMethod("setSecureItem", &JHybridHanzioDeviceSpec::setSecureItem);
       clazz.registerHybridMethod("deleteSecureItem", &JHybridHanzioDeviceSpec::deleteSecureItem);
+      clazz.registerHybridMethod("randomBytes", &JHybridHanzioDeviceSpec::randomBytes);
+      clazz.registerHybridMethod("digest", &JHybridHanzioDeviceSpec::digest);
       clazz.registerHybridMethod("impact", &JHybridHanzioDeviceSpec::impact);
       clazz.registerHybridMethod("selection", &JHybridHanzioDeviceSpec::selection);
       clazz.registerHybridMethod("notification", &JHybridHanzioDeviceSpec::notification);
@@ -49,6 +57,12 @@ namespace margelo::nitro::hanzio::device {
       clazz.registerHybridMethod("requestPushPermission", &JHybridHanzioDeviceSpec::requestPushPermission);
       clazz.registerHybridMethod("getPushPermissionStatus", &JHybridHanzioDeviceSpec::getPushPermissionStatus);
       clazz.registerHybridMethod("getDevicePushToken", &JHybridHanzioDeviceSpec::getDevicePushToken);
+      clazz.registerHybridMethod("getApsEnvironment", &JHybridHanzioDeviceSpec::getApsEnvironment);
+      clazz.registerHybridMethod("setNotificationResponseListener", &JHybridHanzioDeviceSpec::setNotificationResponseListener);
+      clazz.registerHybridMethod("setAppShortcuts", &JHybridHanzioDeviceSpec::setAppShortcuts);
+      clazz.registerHybridMethod("setAppShortcutListener", &JHybridHanzioDeviceSpec::setAppShortcutListener);
+      clazz.registerHybridMethod("getNetworkPath", &JHybridHanzioDeviceSpec::getNetworkPath);
+      clazz.registerHybridMethod("setNetworkPathListener", &JHybridHanzioDeviceSpec::setNetworkPathListener);
       clazz.registerHybridMethod("getPlatform", &JHybridHanzioDeviceSpec::getPlatform);
       clazz.registerHybridMethod("getAppVersion", &JHybridHanzioDeviceSpec::getAppVersion);
       clazz.registerHybridMethod("getBuildNumber", &JHybridHanzioDeviceSpec::getBuildNumber);
@@ -116,6 +130,16 @@ namespace margelo::nitro::hanzio::device {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* key */)>("deleteSecureItem");
     __method(_javaPart, CxxPart::getClass(), key);
   }
+  jni::local_ref<JArrayBuffer::JavaPart> JHybridHanzioDeviceSpec::randomBytes(jdouble length) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JArrayBuffer::JavaPart>(jdouble /* length */)>("randomBytes");
+    auto __result = __method(_javaPart, CxxPart::getClass(), length);
+    return __result;
+  }
+  jni::local_ref<JArrayBuffer::JavaPart> JHybridHanzioDeviceSpec::digest(const jni::local_ref<jni::JString>& algorithm, const jni::local_ref<JArrayBuffer::JavaPart>& data) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JArrayBuffer::JavaPart>(jni::alias_ref<jni::JString> /* algorithm */, jni::alias_ref<JArrayBuffer::JavaPart> /* data */)>("digest");
+    auto __result = __method(_javaPart, CxxPart::getClass(), algorithm, data);
+    return __result;
+  }
   void JHybridHanzioDeviceSpec::impact(const jni::local_ref<jni::JString>& style) {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* style */)>("impact");
     __method(_javaPart, CxxPart::getClass(), style);
@@ -171,6 +195,32 @@ namespace margelo::nitro::hanzio::device {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JTypedPromise<jni::local_ref<JOptional<jni::JString>>>>()>("getDevicePushToken");
     auto __result = __method(_javaPart, CxxPart::getClass());
     return __result;
+  }
+  jni::local_ref<jni::JString> JHybridHanzioDeviceSpec::getApsEnvironment() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<jni::JString>()>("getApsEnvironment");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioDeviceSpec::setNotificationResponseListener(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::device::JCallback_void_std__string::JavaPart>>>& callback) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::device::JCallback_void_std__string::JavaPart>>> /* callback */)>("setNotificationResponseListener");
+    __method(_javaPart, CxxPart::getClass(), callback);
+  }
+  void JHybridHanzioDeviceSpec::setAppShortcuts(const jni::local_ref<jni::JArrayClass<JAppShortcutItem>>& items) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JArrayClass<JAppShortcutItem>> /* items */)>("setAppShortcuts");
+    __method(_javaPart, CxxPart::getClass(), items);
+  }
+  void JHybridHanzioDeviceSpec::setAppShortcutListener(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::device::JCallback_void_std__string::JavaPart>>>& callback) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::device::JCallback_void_std__string::JavaPart>>> /* callback */)>("setAppShortcutListener");
+    __method(_javaPart, CxxPart::getClass(), callback);
+  }
+  jni::local_ref<JNetworkPath> JHybridHanzioDeviceSpec::getNetworkPath() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JNetworkPath>()>("getNetworkPath");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioDeviceSpec::setNetworkPathListener(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::device::JCallback_void_NetworkPath::JavaPart>>>& callback) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::device::JCallback_void_NetworkPath::JavaPart>>> /* callback */)>("setNetworkPathListener");
+    __method(_javaPart, CxxPart::getClass(), callback);
   }
   jni::local_ref<jni::JString> JHybridHanzioDeviceSpec::getPlatform() {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<jni::JString>()>("getPlatform");

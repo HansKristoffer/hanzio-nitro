@@ -4,7 +4,7 @@
 /// https://github.com/margelo/nitro
 /// Copyright © Marc Rousavy @ Margelo
 ///
-internal import NitroModules
+public import NitroModules
 internal import CxxStdlib
 internal import HanzioDeviceAppleCxx
 internal import NitroModulesAppleCxx
@@ -160,6 +160,24 @@ public final class HybridHanzioDeviceSpec_cxx {
     }
   }
 
+  public final func randomBytes(length: Double) -> bridge.Result_ArrayBuffer {
+    do {
+      let value = try __implementation.randomBytes(length: length)
+      return bridge.Result_ArrayBuffer.withValue(value)
+    } catch {
+      return bridge.Result_ArrayBuffer.withError(error.toCpp())
+    }
+  }
+
+  public final func digest(algorithm: String, data: ArrayBuffer) -> bridge.Result_ArrayBuffer {
+    do {
+      let value = try __implementation.digest(algorithm: algorithm, data: data)
+      return bridge.Result_ArrayBuffer.withValue(value)
+    } catch {
+      return bridge.Result_ArrayBuffer.withError(error.toCpp())
+    }
+  }
+
   public final func impact(style: String) -> bridge.Result_void {
     do {
       try __implementation.impact(style: style)
@@ -270,6 +288,66 @@ public final class HybridHanzioDeviceSpec_cxx {
     do {
       let value = try __implementation.getDevicePushToken()
       __outResult.initializeMemory(as: margelo.nitro.hanzio.device.swift_bridge.Promise_swift__Optional_swift__String_.self, repeating: value.toCpp(), count: 1)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func getApsEnvironment(__onResult: UnsafeRawPointer) -> bridge.Result_void {
+    do {
+      let value = try __implementation.getApsEnvironment()
+      withUnsafePointer(to: value) { pointer in
+        margelo.nitro.SwiftResultConsumer.consume(__onResult, UnsafeRawPointer(pointer))
+      }
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func setNotificationResponseListener(callback: (margelo.nitro.hanzio.device.swift_bridge.Callback_void_swift__String)?) -> bridge.Result_void {
+    do {
+      try __implementation.setNotificationResponseListener(callback: callback.map { $0 })
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func setAppShortcuts(items: [AppShortcutItem]) -> bridge.Result_void {
+    do {
+      try __implementation.setAppShortcuts(items: items)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func setAppShortcutListener(callback: (margelo.nitro.hanzio.device.swift_bridge.Callback_void_swift__String)?) -> bridge.Result_void {
+    do {
+      try __implementation.setAppShortcutListener(callback: callback.map { $0 })
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func getNetworkPath(__onResult: UnsafeRawPointer) -> bridge.Result_void {
+    do {
+      let value = try __implementation.getNetworkPath()
+      withUnsafePointer(to: value) { pointer in
+        margelo.nitro.SwiftResultConsumer.consume(__onResult, UnsafeRawPointer(pointer))
+      }
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func setNetworkPathListener(callback: (margelo.nitro.hanzio.device.swift_bridge.Callback_void___HanzioDevice__NetworkPath)?) -> bridge.Result_void {
+    do {
+      try __implementation.setNetworkPathListener(callback: callback.map { $0 })
       return bridge.Result_void.withValue()
     } catch {
       return bridge.Result_void.withError(error.toCpp())

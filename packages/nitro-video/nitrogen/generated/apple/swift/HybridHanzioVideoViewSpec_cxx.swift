@@ -170,12 +170,21 @@ public final class HybridHanzioVideoViewSpec_cxx: HybridViewSpec_cxx {
     __implementation.loop = loop
   }
 
-  public final func getOnReady() -> (margelo.nitro.hanzio.video.swift_bridge.Callback_void)? {
+  public final func getShowsControls() -> Bool {
+    let value = __implementation.showsControls
+    return value
+  }
+
+  public final func setShowsControls(showsControls: Bool) -> Void {
+    __implementation.showsControls = showsControls
+  }
+
+  public final func getOnReady() -> (margelo.nitro.hanzio.video.swift_bridge.Callback_void_double_double_double)? {
     let value = __implementation.onReady
     return value.map { $0.toCpp() }
   }
 
-  public final func setOnReady(onReady: (margelo.nitro.hanzio.video.swift_bridge.Callback_void)?) -> Void {
+  public final func setOnReady(onReady: (margelo.nitro.hanzio.video.swift_bridge.Callback_void_double_double_double)?) -> Void {
     __implementation.onReady = onReady.map { $0 }
   }
 
@@ -198,6 +207,24 @@ public final class HybridHanzioVideoViewSpec_cxx: HybridViewSpec_cxx {
   }
 
   // Methods
+
+  public final func play() -> bridge.Result_void {
+    do {
+      try __implementation.play()
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func pause() -> bridge.Result_void {
+    do {
+      try __implementation.pause()
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
 
   // Constructor
 

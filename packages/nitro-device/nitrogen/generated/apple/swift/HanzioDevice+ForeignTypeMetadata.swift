@@ -12,6 +12,13 @@ internal import HanzioDeviceAppleCxx
 // of imported C++ types from their metadata accessors, which Swift emits as hidden.
 // HanzioDevice-Swift-Cxx-Umbrella.hpp renames those calls to these exported functions.
 
+/// Exported copy of `$sSo7margeloO5nitroO0083Callback__cxxLRef__cxxConstHanzioDeviceNetworkPathVoid_koCJvaGCbaFhgCvvbDHdlakAnadgVMa`, the type metadata accessor of `margelo.nitro.Callback<((__cxxLRef<__cxxConst<HanzioDevice.NetworkPath>>) -> Void)>`.
+@_silgen_name("nitro_HanzioDevice_metadata_Callback_void___HanzioDevice__NetworkPath")
+public func __nitro_HanzioDevice_metadata_Callback_void___HanzioDevice__NetworkPath(_ request: UInt) -> (UnsafeRawPointer, UInt) {
+  // Imported C++ records' metadata is always complete (MetadataState::Complete).
+  return (unsafeBitCast(margelo.nitro.hanzio.device.swift_bridge.Callback_void___HanzioDevice__NetworkPath.self as Any.Type, to: UnsafeRawPointer.self), 0)
+}
+
 /// Exported copy of `$sSo7margeloO5nitroO0071Callback__cxxLRef__cxxConstswiftStringVoid_ixBFqaCEaaBfgEqqbBJclakEjadgVMa`, the type metadata accessor of `margelo.nitro.Callback<((__cxxLRef<__cxxConst<swift.String>>) -> Void)>`.
 @_silgen_name("nitro_HanzioDevice_metadata_Callback_void_swift__String")
 public func __nitro_HanzioDevice_metadata_Callback_void_swift__String(_ request: UInt) -> (UnsafeRawPointer, UInt) {

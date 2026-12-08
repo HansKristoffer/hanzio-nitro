@@ -6,6 +6,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Debug
@@ -16,13 +19,19 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationManagerCompat
+import com.margelo.nitro.core.ArrayBuffer
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
 import java.io.File
 import java.lang.ref.WeakReference
+import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.Locale
 
 class HybridHanzioDevice : HybridHanzioDeviceSpec() {
+  private val secureRandom = SecureRandom()
+  private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
   private val prefs by lazy {
     val pkg = appContext?.packageName ?: "com.hanzio.nitro"
     appContext?.getSharedPreferences("$pkg.secure", Context.MODE_PRIVATE)
@@ -54,6 +63,26 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
 
   override fun deleteSecureItem(key: String) {
     prefs?.edit()?.remove(key)?.apply()
+  }
+
+  override fun randomBytes(length: Double): ArrayBuffer {
+    val count = length.toInt().coerceAtLeast(0)
+    val bytes = ByteArray(count)
+    if (count > 0) secureRandom.nextBytes(bytes)
+    return ArrayBuffer.copy(bytes)
+  }
+
+  override fun digest(algorithm: String, data: ArrayBuffer): ArrayBuffer {
+    val normalized =
+      when (algorithm.uppercase(Locale.US)) {
+        "SHA-256", "SHA256" -> "SHA-256"
+        "SHA-384", "SHA384" -> "SHA-384"
+        "SHA-512", "SHA512" -> "SHA-512"
+        else -> throw IllegalArgumentException("Unsupported digest algorithm: $algorithm")
+      }
+    val digest = MessageDigest.getInstance(normalized)
+    val bytes = data.toByteArray()
+    return ArrayBuffer.copy(digest.digest(bytes))
   }
 
   override fun impact(style: String) {
@@ -168,6 +197,66 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
 
   override fun getDevicePushToken(): Promise<String?> = Promise.async { null }
 
+  override fun getApsEnvironment(): String = "production"
+
+  override fun setNotificationResponseListener(callback: Callback<(bodyJson: String) -> Unit>?) {
+    notificationCallback = callback
+  }
+
+  override fun setAppShortcuts(items: Array<AppShortcutItem>) {}
+
+  override fun setAppShortcutListener(callback: Callback<(href: String) -> Unit>?) {
+    shortcutCallback = callback
+  }
+
+  override fun getNetworkPath(): NetworkPath {
+    val ctx = appContext ?: return NetworkPath("unknown", "none")
+    val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+      ?: return NetworkPath("unknown", "none")
+    val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+      ?: return NetworkPath("offline", "none")
+    val online = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    val kind =
+      when {
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "wired"
+        online -> "other"
+        else -> "none"
+      }
+    return NetworkPath(if (online) "online" else "offline", kind)
+  }
+
+  override fun setNetworkPathListener(callback: Callback<(path: NetworkPath) -> Unit>?) {
+    val ctx = appContext
+    val cm = ctx?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    networkCallback?.let { cb ->
+      try {
+        cm?.unregisterNetworkCallback(cb)
+      } catch (_: Throwable) {}
+    }
+    networkCallback = null
+    if (callback == null || cm == null) return
+
+    val cb = object : ConnectivityManager.NetworkCallback() {
+      override fun onAvailable(network: Network) {
+        callback.callOnUI(getNetworkPath())
+      }
+
+      override fun onLost(network: Network) {
+        callback.callOnUI(getNetworkPath())
+      }
+
+      override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+        callback.callOnUI(getNetworkPath())
+      }
+    }
+    networkCallback = cb
+    try {
+      cm.registerDefaultNetworkCallback(cb)
+    } catch (_: Throwable) {}
+  }
+
   override fun getPlatform(): String = "android"
 
   override fun getAppVersion(): String {
@@ -249,6 +338,8 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     @Volatile var pendingInitialUrl: String? = null
     @Volatile var appStateCallback: Callback<(state: String) -> Unit>? = null
     @Volatile var incomingUrlCallback: Callback<(url: String) -> Unit>? = null
+    @Volatile var notificationCallback: Callback<(bodyJson: String) -> Unit>? = null
+    @Volatile var shortcutCallback: Callback<(href: String) -> Unit>? = null
 
     val currentActivity: Activity?
       get() = activityRef?.get()

@@ -178,6 +178,25 @@ public final class HybridHanzioWidgetsSpec_cxx {
     }
   }
 
+  public final func publishWidgetSnapshot(suiteName: String, key: String, kind: String, json: String) -> bridge.Result_void {
+    do {
+      try __implementation.publishWidgetSnapshot(suiteName: suiteName, key: key, kind: kind, json: json)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func hasInstalledWidget(kind: String, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+    do {
+      let value = try __implementation.hasInstalledWidget(kind: kind)
+      __outResult.initializeMemory(as: margelo.nitro.hanzio.widgets.swift_bridge.Promise_bool.self, repeating: value.toCpp(), count: 1)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
   public final func isLiveActivitySupported() -> bridge.Result_bool {
     do {
       let value = try __implementation.isLiveActivitySupported()
@@ -211,6 +230,25 @@ public final class HybridHanzioWidgetsSpec_cxx {
     do {
       let value = try __implementation.endLiveActivity(activityId: activityId, dismissalPolicy: dismissalPolicy)
       __outResult.initializeMemory(as: margelo.nitro.hanzio.widgets.swift_bridge.Promise_bool.self, repeating: value.toCpp(), count: 1)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func endAllLiveActivities(__outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+    do {
+      let value = try __implementation.endAllLiveActivities()
+      __outResult.initializeMemory(as: margelo.nitro.hanzio.widgets.swift_bridge.Promise_void.self, repeating: value.toCpp(), count: 1)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func dismissEndedLiveActivities() -> bridge.Result_void {
+    do {
+      try __implementation.dismissEndedLiveActivities()
       return bridge.Result_void.withValue()
     } catch {
       return bridge.Result_void.withError(error.toCpp())

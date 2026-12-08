@@ -1,0 +1,139 @@
+import { Android, iOS, type HybridObject } from 'nitro-core';
+import type { View, ViewController } from 'nitro-ui-renderer/hybrids';
+
+export * from '#nitro/HanzioModalScreen';
+export * from '#nitro/HanzioContextMenuView';
+export * from '#nitro/HanzioMenuButton';
+export * from '#nitro/HanzioSymbolIconView';
+export * from '#nitro/HanzioSegmentedControlView';
+export * from '#nitro/HanzioActivityIndicatorView';
+export * from '#nitro/HanzioSwipeActionsView';
+export * from '#nitro/HanzioUITools';
+
+export interface MenuItem {
+  readonly id: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly systemImage: string;
+  readonly parent: string;
+  readonly group: string;
+  readonly destructive: boolean;
+  readonly disabled: boolean;
+  readonly on: boolean;
+}
+
+export interface SwipeAction {
+  readonly id: string;
+  readonly title: string;
+  readonly accessibilityLabel: string;
+  readonly systemImage: string;
+  readonly fill: string;
+  readonly iconColor: string;
+}
+
+export interface SymbolPreload {
+  readonly name: string;
+  readonly size: number;
+  readonly color: string;
+}
+
+/**
+ * Presents its children inside a native `UISheetPresentationController` or full-screen modal
+ * (`formSheet`, `pageSheet`, `fullScreenModal`) with optional fractional `detents` (e.g. `[0.5, 1]`).
+ */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioModalScreen' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioModalScreen' } })
+export declare class HanzioModalScreen extends View {
+  public constructor();
+  readonly viewController: ViewController;
+  presentation: string;
+  detents: number[];
+  showGrabber: boolean;
+  setOnDismiss(listener?: () => void): void;
+  dismiss(): void;
+}
+
+/** Native long-press context menu (`UIContextMenuInteraction` on iOS, `PopupMenu` on Android). */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioContextMenuView' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioContextMenuView' } })
+export declare class HanzioContextMenuView extends View {
+  public constructor();
+  items: MenuItem[];
+  menuTitle: string;
+  setOnSelect(listener?: (id: string) => void): void;
+}
+
+/** Native tap/long-press menu button (`UIButton` + `UIMenu` on iOS, `PopupMenu` on Android). */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioMenuButton' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioMenuButton' } })
+export declare class HanzioMenuButton extends View {
+  public constructor();
+  items: MenuItem[];
+  accessibilityTitle: string;
+  opensOnLongPress: boolean;
+  setOnSelect(listener?: (id: string) => void): void;
+  setOnPress(listener?: () => void): void;
+}
+
+/** Hardware-tinted cached SF Symbol rendered in a single native view. */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioSymbolIconView' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioSymbolIconView' } })
+export declare class HanzioSymbolIconView extends View {
+  public constructor();
+  name: string;
+  size: number;
+  color: string;
+}
+
+/** Native `UISegmentedControl` on iOS (drag-to-scrub + Liquid Glass) and segmented bar on Android. */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioSegmentedControlView' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioSegmentedControlView' } })
+export declare class HanzioSegmentedControlView extends View {
+  public constructor();
+  labels: string[];
+  selectedIndex: number;
+  apportionsSegmentWidthsByContent: boolean;
+  fontSize: number;
+  trackColor: string;
+  selectedColor: string;
+  textColor: string;
+  mutedColor: string;
+  appearance: string;
+  setOnSelectionChange(listener?: (index: number) => void): void;
+}
+
+/** Native indeterminate activity spinner, animating only while attached to a window. */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioActivityIndicatorView' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioActivityIndicatorView' } })
+export declare class HanzioActivityIndicatorView extends View {
+  public constructor();
+  color: string;
+}
+
+/** Native trailing swipe-to-reveal row actions for list items. */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioSwipeActionsView' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioSwipeActionsView' } })
+export declare class HanzioSwipeActionsView extends View {
+  public constructor();
+  actions: SwipeAction[];
+  actionsBackground: string;
+  labelColor: string;
+  resetKey: string;
+  close(): void;
+  setOnAction(listener?: (id: string) => void): void;
+}
+
+/** Native UIKit utilities: off-main-thread SF Symbol preloading, keyboard dismissal, and full-screen image viewer. */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioUITools' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioUITools' } })
+export declare class HanzioUITools extends HybridObject {
+  public constructor();
+  dismissKeyboard(): void;
+  preloadSymbols(symbols: SymbolPreload[]): void;
+  presentImageViewer(
+    urls: string[],
+    selectedIndex: number,
+    title: string,
+    onDismiss?: () => void,
+  ): void;
+}

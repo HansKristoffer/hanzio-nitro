@@ -18,12 +18,14 @@ public protocol HybridHanzioVideoViewSpec_protocol: HybridHanzioVideoViewSpec_ba
   var paused: Bool { get set }
   var muted: Bool { get set }
   var loop: Bool { get set }
-  var onReady: (any Callback<(), Void>)? { get set }
+  var showsControls: Bool { get set }
+  var onReady: (any Callback<(/* width */ Double, /* height */ Double, /* durationSeconds */ Double), Void>)? { get set }
   var onLoadError: (any Callback<(/* message */ String), Void>)? { get set }
   var onEnded: (any Callback<(), Void>)? { get set }
 
   // Methods
-
+  func play() throws -> Void
+  func pause() throws -> Void
 
   // Static Properties
 

@@ -8,13 +8,14 @@
 #include <HanzioWebView/private/JHybridHanzioWebViewSpec.hpp>
 #include <NitroModules/JNIConverter+String.hpp>
 #include <NitroModules/JSIConverter+JString.hpp>
+#include <NitroModules/JNIConverter+Primitives.hpp>
+#include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <HanzioWebView/private/JCallback_void_std__string.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
 #include <HanzioWebView/private/JCallback_bool_std__string.hpp>
-#include <NitroModules/JNIConverter+Primitives.hpp>
-#include <NitroModules/JSIConverter+JNIPrimitives.hpp>
+#include <HanzioWebView/private/JCallback_void_double_std__string.hpp>
 #include <HanzioWebView/private/JCallback_void.hpp>
 #include <memory>
 #include <NitroModules/JNIConverter+HybridObject.hpp>
@@ -32,10 +33,19 @@ namespace margelo::nitro::hanzio::webview {
   const std::shared_ptr<const HybridClass>& JHybridHanzioWebViewSpec::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerHybridProperty("uri", &JHybridHanzioWebViewSpec::getUri, &JHybridHanzioWebViewSpec::setUri);
+      clazz.registerHybridProperty("html", &JHybridHanzioWebViewSpec::getHtml, &JHybridHanzioWebViewSpec::setHtml);
+      clazz.registerHybridProperty("baseUrl", &JHybridHanzioWebViewSpec::getBaseUrl, &JHybridHanzioWebViewSpec::setBaseUrl);
+      clazz.registerHybridProperty("injectedScript", &JHybridHanzioWebViewSpec::getInjectedScript, &JHybridHanzioWebViewSpec::setInjectedScript);
+      clazz.registerHybridProperty("scrollEnabled", &JHybridHanzioWebViewSpec::getScrollEnabled, &JHybridHanzioWebViewSpec::setScrollEnabled);
+      clazz.registerHybridProperty("nested", &JHybridHanzioWebViewSpec::getNested, &JHybridHanzioWebViewSpec::setNested);
+      clazz.registerHybridProperty("opensLinksExternally", &JHybridHanzioWebViewSpec::getOpensLinksExternally, &JHybridHanzioWebViewSpec::setOpensLinksExternally);
       clazz.registerHybridProperty("onMessage", &JHybridHanzioWebViewSpec::getOnMessage, &JHybridHanzioWebViewSpec::setOnMessage);
       clazz.registerHybridProperty("onNavigationUrl", &JHybridHanzioWebViewSpec::getOnNavigationUrl, &JHybridHanzioWebViewSpec::setOnNavigationUrl);
       clazz.registerHybridProperty("onLoadEnd", &JHybridHanzioWebViewSpec::getOnLoadEnd, &JHybridHanzioWebViewSpec::setOnLoadEnd);
       clazz.registerHybridProperty("onLoadError", &JHybridHanzioWebViewSpec::getOnLoadError, &JHybridHanzioWebViewSpec::setOnLoadError);
+      clazz.registerHybridProperty("onTerminate", &JHybridHanzioWebViewSpec::getOnTerminate, &JHybridHanzioWebViewSpec::setOnTerminate);
+      clazz.registerHybridMethod("postToPage", &JHybridHanzioWebViewSpec::postToPage);
+      clazz.registerHybridMethod("runScript", &JHybridHanzioWebViewSpec::runScript);
       clazz.registerHybridConstructor(&JHybridHanzioWebViewSpec::constructor);
     });
     return hybridClass;
@@ -84,6 +94,60 @@ namespace margelo::nitro::hanzio::webview {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* uri */)>("setUri");
     __method(_javaPart, CxxPart::getClass(), uri);
   }
+  jni::local_ref<jni::JString> JHybridHanzioWebViewSpec::getHtml() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<jni::JString>()>("getHtml");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioWebViewSpec::setHtml(const jni::local_ref<jni::JString>& html) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* html */)>("setHtml");
+    __method(_javaPart, CxxPart::getClass(), html);
+  }
+  jni::local_ref<jni::JString> JHybridHanzioWebViewSpec::getBaseUrl() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<jni::JString>()>("getBaseUrl");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioWebViewSpec::setBaseUrl(const jni::local_ref<jni::JString>& baseUrl) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* baseUrl */)>("setBaseUrl");
+    __method(_javaPart, CxxPart::getClass(), baseUrl);
+  }
+  jni::local_ref<jni::JString> JHybridHanzioWebViewSpec::getInjectedScript() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<jni::JString>()>("getInjectedScript");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioWebViewSpec::setInjectedScript(const jni::local_ref<jni::JString>& injectedScript) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* injectedScript */)>("setInjectedScript");
+    __method(_javaPart, CxxPart::getClass(), injectedScript);
+  }
+  jboolean JHybridHanzioWebViewSpec::getScrollEnabled() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jboolean()>("getScrollEnabled");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioWebViewSpec::setScrollEnabled(jboolean scrollEnabled) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jboolean /* scrollEnabled */)>("setScrollEnabled");
+    __method(_javaPart, CxxPart::getClass(), scrollEnabled);
+  }
+  jboolean JHybridHanzioWebViewSpec::getNested() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jboolean()>("getNested");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioWebViewSpec::setNested(jboolean nested) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jboolean /* nested */)>("setNested");
+    __method(_javaPart, CxxPart::getClass(), nested);
+  }
+  jboolean JHybridHanzioWebViewSpec::getOpensLinksExternally() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jboolean()>("getOpensLinksExternally");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioWebViewSpec::setOpensLinksExternally(jboolean opensLinksExternally) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jboolean /* opensLinksExternally */)>("setOpensLinksExternally");
+    __method(_javaPart, CxxPart::getClass(), opensLinksExternally);
+  }
   jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>> JHybridHanzioWebViewSpec::getOnMessage() {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>>()>("getOnMessage");
     auto __result = __method(_javaPart, CxxPart::getClass());
@@ -102,26 +166,42 @@ namespace margelo::nitro::hanzio::webview {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_bool_std__string::JavaPart>>> /* onNavigationUrl */)>("setOnNavigationUrl");
     __method(_javaPart, CxxPart::getClass(), onNavigationUrl);
   }
-  jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void::JavaPart>>> JHybridHanzioWebViewSpec::getOnLoadEnd() {
-    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void::JavaPart>>>()>("getOnLoadEnd");
+  jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>> JHybridHanzioWebViewSpec::getOnLoadEnd() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>>()>("getOnLoadEnd");
     auto __result = __method(_javaPart, CxxPart::getClass());
     return __result;
   }
-  void JHybridHanzioWebViewSpec::setOnLoadEnd(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void::JavaPart>>>& onLoadEnd) {
-    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void::JavaPart>>> /* onLoadEnd */)>("setOnLoadEnd");
+  void JHybridHanzioWebViewSpec::setOnLoadEnd(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>>& onLoadEnd) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>> /* onLoadEnd */)>("setOnLoadEnd");
     __method(_javaPart, CxxPart::getClass(), onLoadEnd);
   }
-  jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>> JHybridHanzioWebViewSpec::getOnLoadError() {
-    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>>()>("getOnLoadError");
+  jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_double_std__string::JavaPart>>> JHybridHanzioWebViewSpec::getOnLoadError() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_double_std__string::JavaPart>>>()>("getOnLoadError");
     auto __result = __method(_javaPart, CxxPart::getClass());
     return __result;
   }
-  void JHybridHanzioWebViewSpec::setOnLoadError(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>>& onLoadError) {
-    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>> /* onLoadError */)>("setOnLoadError");
+  void JHybridHanzioWebViewSpec::setOnLoadError(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_double_std__string::JavaPart>>>& onLoadError) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_double_std__string::JavaPart>>> /* onLoadError */)>("setOnLoadError");
     __method(_javaPart, CxxPart::getClass(), onLoadError);
+  }
+  jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void::JavaPart>>> JHybridHanzioWebViewSpec::getOnTerminate() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void::JavaPart>>>()>("getOnTerminate");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioWebViewSpec::setOnTerminate(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void::JavaPart>>>& onTerminate) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void::JavaPart>>> /* onTerminate */)>("setOnTerminate");
+    __method(_javaPart, CxxPart::getClass(), onTerminate);
   }
 
   // Methods
-
+  void JHybridHanzioWebViewSpec::postToPage(const jni::local_ref<jni::JString>& json) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* json */)>("postToPage");
+    __method(_javaPart, CxxPart::getClass(), json);
+  }
+  void JHybridHanzioWebViewSpec::runScript(const jni::local_ref<jni::JString>& source) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* source */)>("runScript");
+    __method(_javaPart, CxxPart::getClass(), source);
+  }
 
 } // namespace margelo::nitro::hanzio::webview

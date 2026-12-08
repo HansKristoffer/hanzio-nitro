@@ -8,6 +8,7 @@
 #include <HanzioVideo/HanzioVideoAutolinking.hpp>
 #include <NitroModules/HybridClassRegistry.hpp>
 
+#include <HanzioVideo/private/HybridHanzioVideoToolsSpecSwift.hpp>
 #include <HanzioVideo/private/HybridHanzioVideoViewSpecSwift.hpp>
 
 namespace margelo::nitro::hanzio::video {
@@ -15,6 +16,7 @@ namespace margelo::nitro::hanzio::video {
     using namespace margelo::nitro;
     using namespace margelo::nitro::hanzio::video;
 
+    HybridClassRegistry::registerHybridClass("hanzio.video.HanzioVideoTools", HybridHanzioVideoToolsSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.video.HanzioVideoView", HybridHanzioVideoViewSpecSwift::Class::get());
   }
 } // namespace margelo::nitro::hanzio::video

@@ -1,12 +1,18 @@
-import type { HanzioDevice, WindowMetrics } from './HanzioDevice.nitro';
+import type {
+  AppShortcutItem,
+  HanzioDevice,
+  NetworkPath,
+  WindowMetrics,
+} from './HanzioDevice.nitro';
 
-export type { HanzioDevice, WindowMetrics };
+export type { AppShortcutItem, HanzioDevice, NetworkPath, WindowMetrics };
 
 export type AppState = 'active' | 'background';
 export type HapticImpactStyle = 'light' | 'medium' | 'heavy';
 export type HapticNotificationKind = 'success' | 'warning' | 'error';
 export type PushPermissionStatus = 'granted' | 'denied' | 'undetermined';
 export type StatusBarStyle = 'light' | 'dark' | 'auto';
+export type DigestAlgorithm = 'SHA-256' | 'SHA-384' | 'SHA-512';
 
 export interface InAppBrowserOptions {
   barTintHex?: string;
@@ -33,6 +39,8 @@ export interface DeviceAdapter {
   getSecureItem(key: string): string | undefined;
   setSecureItem(key: string, value: string): void;
   deleteSecureItem(key: string): void;
+  randomBytes(length: number): ArrayBuffer;
+  digest(algorithm: DigestAlgorithm, data: ArrayBuffer): ArrayBuffer;
   impact(style?: HapticImpactStyle): void;
   selection(): void;
   notification(kind?: HapticNotificationKind): void;
@@ -47,6 +55,12 @@ export interface DeviceAdapter {
   requestPushPermission(): Promise<PushPermissionStatus>;
   getPushPermissionStatus(): Promise<PushPermissionStatus>;
   getDevicePushToken(): Promise<string | undefined>;
+  getApsEnvironment(): 'sandbox' | 'production';
+  setNotificationResponseListener(callback?: (bodyJson: string) => void): void;
+  setAppShortcuts(items: AppShortcutItem[]): void;
+  setAppShortcutListener(callback?: (href: string) => void): void;
+  getNetworkPath(): NetworkPath;
+  setNetworkPathListener(callback?: (path: NetworkPath) => void): void;
   getPlatform(): 'ios' | 'android';
   getAppVersion(): string;
   getBuildNumber(): string;
@@ -71,6 +85,27 @@ function normalizePushStatus(value: string): PushPermissionStatus {
   return 'undetermined';
 }
 
+function fallbackRandomBytes(length: number): ArrayBuffer {
+  const bytes = new Uint8Array(Math.max(0, Math.floor(length)));
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  }
+  return bytes.buffer;
+}
+
+function fallbackDigest(algorithm: DigestAlgorithm, data: ArrayBuffer): ArrayBuffer {
+  if (typeof Bun !== 'undefined' && typeof Bun.CryptoHasher === 'function') {
+    const algo = algorithm === 'SHA-256' ? 'sha256' : algorithm === 'SHA-384' ? 'sha384' : 'sha512';
+    const hasher = new Bun.CryptoHasher(algo);
+    hasher.update(new Uint8Array(data));
+    const digest = hasher.digest();
+    const copy = new Uint8Array(digest.byteLength);
+    copy.set(digest);
+    return copy.buffer;
+  }
+  return new ArrayBuffer(0);
+}
+
 function createMemoryFallback(): DeviceAdapter {
   const secure = new Map<string, string>();
   const startedAt = Date.now();
@@ -83,6 +118,8 @@ function createMemoryFallback(): DeviceAdapter {
     deleteSecureItem: (key) => {
       secure.delete(key);
     },
+    randomBytes: fallbackRandomBytes,
+    digest: fallbackDigest,
     impact: () => {},
     selection: () => {},
     notification: () => {},
@@ -97,6 +134,12 @@ function createMemoryFallback(): DeviceAdapter {
     requestPushPermission: async () => 'denied',
     getPushPermissionStatus: async () => 'undetermined',
     getDevicePushToken: async () => undefined,
+    getApsEnvironment: () => 'sandbox',
+    setNotificationResponseListener: () => {},
+    setAppShortcuts: () => {},
+    setAppShortcutListener: () => {},
+    getNetworkPath: () => ({ status: 'online', kind: 'wifi' }),
+    setNetworkPathListener: () => {},
     getPlatform: () => 'ios',
     getAppVersion: () => '0.0.0',
     getBuildNumber: () => '1',
@@ -117,6 +160,8 @@ function wrapNativeDevice(native: HanzioDevice): DeviceAdapter {
     getSecureItem: (key) => native.getSecureItem(key),
     setSecureItem: (key, value) => native.setSecureItem(key, value),
     deleteSecureItem: (key) => native.deleteSecureItem(key),
+    randomBytes: (length) => native.randomBytes(length),
+    digest: (algorithm, data) => native.digest(algorithm, data),
     impact: (style = 'medium') => native.impact(style),
     selection: () => native.selection(),
     notification: (kind = 'success') => native.notification(kind),
@@ -150,6 +195,12 @@ function wrapNativeDevice(native: HanzioDevice): DeviceAdapter {
     requestPushPermission: async () => normalizePushStatus(await native.requestPushPermission()),
     getPushPermissionStatus: async () => normalizePushStatus(await native.getPushPermissionStatus()),
     getDevicePushToken: () => native.getDevicePushToken(),
+    getApsEnvironment: () => (native.getApsEnvironment() === 'sandbox' ? 'sandbox' : 'production'),
+    setNotificationResponseListener: (cb) => native.setNotificationResponseListener(cb),
+    setAppShortcuts: (items) => native.setAppShortcuts(items),
+    setAppShortcutListener: (cb) => native.setAppShortcutListener(cb),
+    getNetworkPath: () => native.getNetworkPath(),
+    setNetworkPathListener: (cb) => native.setNetworkPathListener(cb),
     getPlatform: () => (native.getPlatform() === 'android' ? 'android' : 'ios'),
     getAppVersion: () => native.getAppVersion(),
     getBuildNumber: () => native.getBuildNumber(),
@@ -208,6 +259,9 @@ export function resetDeviceAdapter(): void {
 
 const appStateListeners = new Set<(state: AppState) => void>();
 const urlListeners = new Set<(url: string) => void>();
+const networkPathListeners = new Set<(path: NetworkPath) => void>();
+const notificationListeners = new Set<(bodyJson: string) => void>();
+const shortcutListeners = new Set<(href: string) => void>();
 
 export function subscribeAppState(listener: (state: AppState) => void): () => void {
   const first = appStateListeners.size === 0;
@@ -241,11 +295,61 @@ export function subscribeIncomingUrl(listener: (url: string) => void): () => voi
   };
 }
 
+export function subscribeNetworkPath(listener: (path: NetworkPath) => void): () => void {
+  const first = networkPathListeners.size === 0;
+  networkPathListeners.add(listener);
+  if (first) {
+    getDevice().setNetworkPathListener((path) => {
+      for (const fn of networkPathListeners) fn(path);
+    });
+  }
+  return () => {
+    networkPathListeners.delete(listener);
+    if (networkPathListeners.size === 0) {
+      getDevice().setNetworkPathListener(undefined);
+    }
+  };
+}
+
+export function subscribeNotificationResponse(listener: (bodyJson: string) => void): () => void {
+  const first = notificationListeners.size === 0;
+  notificationListeners.add(listener);
+  if (first) {
+    getDevice().setNotificationResponseListener((body) => {
+      for (const fn of notificationListeners) fn(body);
+    });
+  }
+  return () => {
+    notificationListeners.delete(listener);
+    if (notificationListeners.size === 0) {
+      getDevice().setNotificationResponseListener(undefined);
+    }
+  };
+}
+
+export function subscribeAppShortcut(listener: (href: string) => void): () => void {
+  const first = shortcutListeners.size === 0;
+  shortcutListeners.add(listener);
+  if (first) {
+    getDevice().setAppShortcutListener((href) => {
+      for (const fn of shortcutListeners) fn(href);
+    });
+  }
+  return () => {
+    shortcutListeners.delete(listener);
+    if (shortcutListeners.size === 0) {
+      getDevice().setAppShortcutListener(undefined);
+    }
+  };
+}
+
 /** Convenience facade delegating every call to the active device adapter. */
 export const device: DeviceAdapter = {
   getSecureItem: (key) => getDevice().getSecureItem(key),
   setSecureItem: (key, value) => getDevice().setSecureItem(key, value),
   deleteSecureItem: (key) => getDevice().deleteSecureItem(key),
+  randomBytes: (length) => getDevice().randomBytes(length),
+  digest: (algorithm, data) => getDevice().digest(algorithm, data),
   impact: (style) => getDevice().impact(style),
   selection: () => getDevice().selection(),
   notification: (kind) => getDevice().notification(kind),
@@ -260,6 +364,12 @@ export const device: DeviceAdapter = {
   requestPushPermission: () => getDevice().requestPushPermission(),
   getPushPermissionStatus: () => getDevice().getPushPermissionStatus(),
   getDevicePushToken: () => getDevice().getDevicePushToken(),
+  getApsEnvironment: () => getDevice().getApsEnvironment(),
+  setNotificationResponseListener: (cb) => getDevice().setNotificationResponseListener(cb),
+  setAppShortcuts: (items) => getDevice().setAppShortcuts(items),
+  setAppShortcutListener: (cb) => getDevice().setAppShortcutListener(cb),
+  getNetworkPath: () => getDevice().getNetworkPath(),
+  setNetworkPathListener: (cb) => getDevice().setNetworkPathListener(cb),
   getPlatform: () => getDevice().getPlatform(),
   getAppVersion: () => getDevice().getAppVersion(),
   getBuildNumber: () => getDevice().getBuildNumber(),

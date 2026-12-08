@@ -12,6 +12,7 @@
 // instead. Must precede every -Swift.h include.
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdollar-in-identifier-extension"
+#pragma redefine_extname $sSo7margeloO5nitroO0083Callback__cxxLRef__cxxConstHanzioDeviceNetworkPathVoid_koCJvaGCbaFhgCvvbDHdlakAnadgVMa _nitro_HanzioDevice_metadata_Callback_void___HanzioDevice__NetworkPath
 #pragma redefine_extname $sSo7margeloO5nitroO0071Callback__cxxLRef__cxxConstswiftStringVoid_ixBFqaCEaaBfgEqqbBJclakEjadgVMa _nitro_HanzioDevice_metadata_Callback_void_swift__String
 #pragma clang diagnostic pop
 // Private C++ implementation includes. Never import this umbrella from Swift.
@@ -38,8 +39,11 @@
 #include <NitroModules/NitroModules-Swift-Cxx-Umbrella.hpp>
 #include <NitroModules/JSIConverter+SwiftString.hpp>
 #include <NitroModules/JSIConverter+SwiftOptional.hpp>
+#include <NitroModules/ArrayBuffer.hpp>
 #include <NitroModules/Promise.hpp>
+#include <HanzioDevice/private/NetworkPath-Swift.hpp>
 #include <HanzioDevice/private/WindowMetrics-Swift.hpp>
 #include <NitroModules/JSIConverter+SwiftArray.hpp>
 #include <NitroModules/Callback.hpp>
+#include <HanzioDevice/private/AppShortcutItem-Swift.hpp>
 #include <NitroModules/Result.hpp>

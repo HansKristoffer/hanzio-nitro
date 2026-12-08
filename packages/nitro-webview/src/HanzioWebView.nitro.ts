@@ -8,8 +8,17 @@ export * from '#nitro/HanzioWebView';
 export declare class HanzioWebView extends View {
   public constructor();
   uri: string;
+  html: string;
+  baseUrl: string;
+  injectedScript: string;
+  scrollEnabled: boolean;
+  nested: boolean;
+  opensLinksExternally: boolean;
+  postToPage(json: string): void;
+  runScript(source: string): void;
   onMessage?: (data: string) => void;
   onNavigationUrl?: (url: string) => boolean;
-  onLoadEnd?: () => void;
-  onLoadError?: (message: string) => void;
+  onLoadEnd?: (url: string) => void;
+  onLoadError?: (statusCode: number, message: string) => void;
+  onTerminate?: () => void;
 }

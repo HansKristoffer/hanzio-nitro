@@ -1,5 +1,7 @@
+internal import CryptoKit
 internal import Darwin
 internal import Foundation
+internal import Network
 internal import NitroModules
 internal import SafariServices
 internal import Security
@@ -8,14 +10,18 @@ internal import UIKit
 internal import UserNotifications
 
 /// Shared process-wide bridge so host `AppDelegate` and `SceneDelegate` can forward
-/// incoming URLs, universal links, and APNs device tokens to the active HybridObject.
+/// incoming URLs, universal links, APNs device tokens, notification taps, and Quick Actions.
 public enum HanzioDeviceEvents {
   private static let lock = NSLock()
   private static let initialUrlDefaultsKey = "hanzio.nitro.initial.url"
   private static let apnsTokenDefaultsKey = "hanzio.nitro.apns.token"
   private static var initialUrl: String?
   private static var apnsToken: String?
+  private static var pendingNotificationBody: String?
+  private static var pendingShortcutHref: String?
   private static var urlListeners: [ObjectIdentifier: (String) -> Void] = [:]
+  private static var notificationListeners: [ObjectIdentifier: (String) -> Void] = [:]
+  private static var shortcutListeners: [ObjectIdentifier: (String) -> Void] = [:]
 
   public static func handleIncomingUrl(_ url: URL) {
     let value = url.absoluteString
@@ -54,6 +60,35 @@ public enum HanzioDeviceEvents {
     return apnsToken ?? UserDefaults.standard.string(forKey: apnsTokenDefaultsKey)
   }
 
+  public static func handleNotificationResponse(_ bodyJson: String) {
+    lock.lock()
+    let callbacks = Array(notificationListeners.values)
+    if callbacks.isEmpty {
+      pendingNotificationBody = bodyJson
+    }
+    lock.unlock()
+    for callback in callbacks {
+      callback(bodyJson)
+    }
+  }
+
+  public static func handleShortcutItem(_ item: UIApplicationShortcutItem) {
+    let href = (item.userInfo?["href"] as? String) ?? item.type
+    handleShortcutHref(href)
+  }
+
+  public static func handleShortcutHref(_ href: String) {
+    lock.lock()
+    let callbacks = Array(shortcutListeners.values)
+    if callbacks.isEmpty {
+      pendingShortcutHref = href
+    }
+    lock.unlock()
+    for callback in callbacks {
+      callback(href)
+    }
+  }
+
   internal static func registerUrlListener(id: ObjectIdentifier, callback: ((String) -> Void)?) {
     lock.lock()
     defer { lock.unlock() }
@@ -62,6 +97,38 @@ public enum HanzioDeviceEvents {
     } else {
       urlListeners.removeValue(forKey: id)
     }
+  }
+
+  internal static func registerNotificationListener(
+    id: ObjectIdentifier,
+    callback: ((String) -> Void)?
+  ) -> String? {
+    lock.lock()
+    defer { lock.unlock() }
+    if let callback {
+      notificationListeners[id] = callback
+      let pending = pendingNotificationBody
+      pendingNotificationBody = nil
+      return pending
+    }
+    notificationListeners.removeValue(forKey: id)
+    return nil
+  }
+
+  internal static func registerShortcutListener(
+    id: ObjectIdentifier,
+    callback: ((String) -> Void)?
+  ) -> String? {
+    lock.lock()
+    defer { lock.unlock() }
+    if let callback {
+      shortcutListeners[id] = callback
+      let pending = pendingShortcutHref
+      pendingShortcutHref = nil
+      return pending
+    }
+    shortcutListeners.removeValue(forKey: id)
+    return nil
   }
 }
 
@@ -83,18 +150,31 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
     Bundle.main.bundleIdentifier ?? "com.hanzio.nitro"
   private var appStateCallback: (any Callback<(String), Void>)?
   private var incomingUrlCallback: (any Callback<(String), Void>)?
+  private var notificationCallback: (any Callback<(String), Void>)?
+  private var shortcutCallback: (any Callback<(String), Void>)?
+  private var networkPathCallback: (any Callback<(NetworkPath), Void>)?
   private var lifecycleObservers: [NSObjectProtocol] = []
+
+  private let pathMonitor = NWPathMonitor()
+  private let pathQueue = DispatchQueue(label: "com.hanzio.nitro.network-path", qos: .utility)
+  private let pathLock = NSLock()
+  private var latestNetworkPath = NetworkPath(status: "unknown", kind: "none")
 
   override init() throws {
     try super.init()
     installLifecycleObservers()
+    installNetworkMonitor()
   }
 
   deinit {
+    pathMonitor.cancel()
     for observer in lifecycleObservers {
       NotificationCenter.default.removeObserver(observer)
     }
-    HanzioDeviceEvents.registerUrlListener(id: ObjectIdentifier(self), callback: nil)
+    let id = ObjectIdentifier(self)
+    HanzioDeviceEvents.registerUrlListener(id: id, callback: nil)
+    _ = HanzioDeviceEvents.registerNotificationListener(id: id, callback: nil)
+    _ = HanzioDeviceEvents.registerShortcutListener(id: id, callback: nil)
   }
 
   private func installLifecycleObservers() {
@@ -114,6 +194,40 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
       self?.appStateCallback?.callAndForget("background")
     }
     lifecycleObservers = [activeObs, backgroundObs]
+  }
+
+  private func installNetworkMonitor() {
+    pathMonitor.pathUpdateHandler = { [weak self] nwPath in
+      guard let self else { return }
+      let next = Self.mapNetworkPath(nwPath)
+      self.pathLock.lock()
+      self.latestNetworkPath = next
+      self.pathLock.unlock()
+      self.networkPathCallback?.callAndForget(next)
+    }
+    pathMonitor.start(queue: pathQueue)
+  }
+
+  private static func mapNetworkPath(_ path: NWPath) -> NetworkPath {
+    let status: String
+    switch path.status {
+    case .satisfied: status = "online"
+    case .unsatisfied: status = "offline"
+    default: status = "unknown"
+    }
+    let kind: String
+    if path.usesInterfaceType(.wifi) {
+      kind = "wifi"
+    } else if path.usesInterfaceType(.cellular) {
+      kind = "cellular"
+    } else if path.usesInterfaceType(.wiredEthernet) {
+      kind = "wired"
+    } else if path.status == .satisfied {
+      kind = "other"
+    } else {
+      kind = "none"
+    }
+    return NetworkPath(status: status, kind: kind)
   }
 
   // MARK: - Keychain Secure Storage
@@ -155,6 +269,43 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
       kSecAttrAccount as String: key,
     ]
     SecItemDelete(query as CFDictionary)
+  }
+
+  // MARK: - Crypto Primitives
+
+  func randomBytes(length: Double) throws -> ArrayBuffer {
+    let count = max(0, Int(length))
+    var bytes = Data(count: count)
+    if count > 0 {
+      let status = bytes.withUnsafeMutableBytes { ptr -> Int32 in
+        guard let base = ptr.baseAddress else { return errSecParam }
+        return SecRandomCopyBytes(kSecRandomDefault, count, base)
+      }
+      guard status == errSecSuccess else {
+        throw NSError(domain: "HanzioDevice", code: Int(status))
+      }
+    }
+    return ArrayBuffer.copy(data: bytes)
+  }
+
+  func digest(algorithm: String, data: ArrayBuffer) throws -> ArrayBuffer {
+    let input = data.toData(copyIfNeeded: false)
+    let output: Data
+    switch algorithm.uppercased() {
+    case "SHA-256", "SHA256":
+      output = Data(SHA256.hash(data: input))
+    case "SHA-384", "SHA384":
+      output = Data(SHA384.hash(data: input))
+    case "SHA-512", "SHA512":
+      output = Data(SHA512.hash(data: input))
+    default:
+      throw NSError(
+        domain: "HanzioDevice",
+        code: -1,
+        userInfo: [NSLocalizedDescriptionKey: "Unsupported digest algorithm: \(algorithm)"]
+      )
+    }
+    return ArrayBuffer.copy(data: output)
   }
 
   // MARK: - Haptics
@@ -238,7 +389,7 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
     }
   }
 
-  // MARK: - Native Dialogs & Share Sheet
+  // MARK: - Native Dialogs, Share Sheet & Review
 
   func showAlert(
     title: String,
@@ -314,7 +465,7 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
     }
   }
 
-  // MARK: - Push Notifications
+  // MARK: - Push Notifications & Quick Actions
 
   func requestPushPermission() throws -> any Promise<String> {
     Promise.async {
@@ -344,6 +495,73 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
     Promise.async {
       HanzioDeviceEvents.getDevicePushToken()
     }
+  }
+
+  func getApsEnvironment() throws -> String {
+    #if DEBUG
+      return "sandbox"
+    #else
+      return "production"
+    #endif
+  }
+
+  func setNotificationResponseListener(callback: (any Callback<(String), Void>)?) throws {
+    notificationCallback = callback
+    let id = ObjectIdentifier(self)
+    if let callback {
+      let pending = HanzioDeviceEvents.registerNotificationListener(id: id) { body in
+        callback.callAndForget(body)
+      }
+      if let pending {
+        callback.callAndForget(pending)
+      }
+    } else {
+      _ = HanzioDeviceEvents.registerNotificationListener(id: id, callback: nil)
+    }
+  }
+
+  func setAppShortcuts(items: [AppShortcutItem]) throws {
+    DispatchQueue.main.async {
+      UIApplication.shared.shortcutItems = items.map { item in
+        let icon: UIApplicationShortcutIcon? = item.icon.isEmpty
+          ? nil
+          : UIApplicationShortcutIcon(systemImageName: item.icon)
+        return UIApplicationShortcutItem(
+          type: item.id,
+          localizedTitle: item.title,
+          localizedSubtitle: item.subtitle.isEmpty ? nil : item.subtitle,
+          icon: icon,
+          userInfo: ["href": item.href as NSSecureCoding]
+        )
+      }
+    }
+  }
+
+  func setAppShortcutListener(callback: (any Callback<(String), Void>)?) throws {
+    shortcutCallback = callback
+    let id = ObjectIdentifier(self)
+    if let callback {
+      let pending = HanzioDeviceEvents.registerShortcutListener(id: id) { href in
+        callback.callAndForget(href)
+      }
+      if let pending {
+        callback.callAndForget(pending)
+      }
+    } else {
+      _ = HanzioDeviceEvents.registerShortcutListener(id: id, callback: nil)
+    }
+  }
+
+  // MARK: - Network Reachability
+
+  func getNetworkPath() throws -> NetworkPath {
+    pathLock.lock()
+    defer { pathLock.unlock() }
+    return latestNetworkPath
+  }
+
+  func setNetworkPathListener(callback: (any Callback<(NetworkPath), Void>)?) throws {
+    networkPathCallback = callback
   }
 
   // MARK: - App, Device & Diagnostics

@@ -16,9 +16,9 @@ import com.margelo.nitro.core.CxxCallback
 import com.margelo.nitro.core.callSync
 
 /**
- * The JNI representation of `Callback<(state: String) -> Unit>`, for the JavaScript callback `(state: string) => void`.
+ * The JNI representation of `Callback<(bodyJson: String) -> Unit>`, for the JavaScript callback `(bodyJson: string) => void`.
  * It holds a C++ `Callback<...>`, which calls either a JS function or a native function.
- * Use `Callback<(state: String) -> Unit>` instead of this class in your code.
+ * Use `Callback<(bodyJson: String) -> Unit>` instead of this class in your code.
  */
 @DoNotStrip
 @Keep
@@ -29,16 +29,16 @@ import com.margelo.nitro.core.callSync
   "PARAMETER_NAME_CHANGED_ON_OVERRIDE",
 )
 class Callback_void_std__string @DoNotStrip @Keep private constructor(hybridData: HybridData): CxxCallback(hybridData), Callback.Arity1<String, Unit> {
-  override fun callSync(state: String): Unit {
-    callSync_cxx(state)
+  override fun callSync(bodyJson: String): Unit {
+    callSync_cxx(bodyJson)
   }
 
-  override fun callAsync(state: String): Promise<Unit> {
-    return callAsync_cxx(state)
+  override fun callAsync(bodyJson: String): Promise<Unit> {
+    return callAsync_cxx(bodyJson)
   }
 
-  override fun callAndForget(state: String): Unit {
-    callAndForget_cxx(state)
+  override fun callAndForget(bodyJson: String): Unit {
+    callAndForget_cxx(bodyJson)
   }
 
   /**
@@ -47,23 +47,23 @@ class Callback_void_std__string @DoNotStrip @Keep private constructor(hybridData
    */
   @DoNotStrip
   @Keep
-  private class Function_cxx(private val callback: Callback<(state: String) -> Unit>) {
+  private class Function_cxx(private val callback: Callback<(bodyJson: String) -> Unit>) {
     @DoNotStrip
     @Keep
-    fun call(state: String): Unit {
-      this.callback.callSync(state)
+    fun call(bodyJson: String): Unit {
+      this.callback.callSync(bodyJson)
     }
   }
 
   @DoNotStrip
   @Keep
-  private external fun callSync_cxx(state: String): Unit
+  private external fun callSync_cxx(bodyJson: String): Unit
 
   @DoNotStrip
   @Keep
-  private external fun callAsync_cxx(state: String): Promise<Unit>
+  private external fun callAsync_cxx(bodyJson: String): Promise<Unit>
 
   @DoNotStrip
   @Keep
-  private external fun callAndForget_cxx(state: String): Unit
+  private external fun callAndForget_cxx(bodyJson: String): Unit
 }

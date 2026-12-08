@@ -1,0 +1,117 @@
+{
+  "version": 2,
+  "classes": {
+    "HanzioActivityIndicatorView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioActivityIndicatorView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioActivityIndicatorView"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioContextMenuView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioContextMenuView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioContextMenuView"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioMenuButton": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioMenuButton"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioMenuButton"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioModalScreen": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioModalScreen"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioModalScreen"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioSegmentedControlView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioSegmentedControlView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioSegmentedControlView"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioSwipeActionsView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioSwipeActionsView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioSwipeActionsView"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioSymbolIconView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioSymbolIconView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioSymbolIconView"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioUITools": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioUITools"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioUITools"
+        },
+        "language": "swift"
+      }
+    }
+  }
+}

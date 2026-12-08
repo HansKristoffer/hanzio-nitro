@@ -102,6 +102,35 @@ describe('@hanskristoffer/nitro-kit/queue', () => {
     expect(ran).toEqual(['check-in']);
     detach();
   });
+
+  test('attachNetworkPath auto-flushes when connectivity comes back online', async () => {
+    let emitPath: ((p: { status: string }) => void) | undefined;
+    const ran: string[] = [];
+
+    const q = createOfflineQueue<string>({
+      id: 'net.queue',
+      process: async (item) => {
+        ran.push(item.payload);
+      },
+    });
+
+    const detach = q.attachNetworkPath((listener) => {
+      emitPath = listener;
+      return () => {
+        emitPath = undefined;
+      };
+    });
+
+    q.enqueue('fault-report');
+    emitPath?.({ status: 'offline' });
+    await Promise.resolve();
+    expect(ran).toEqual([]);
+
+    emitPath?.({ status: 'online' });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ran).toEqual(['fault-report']);
+    detach();
+  });
 });
 
 describe('@hanskristoffer/nitro-kit/deeplink', () => {

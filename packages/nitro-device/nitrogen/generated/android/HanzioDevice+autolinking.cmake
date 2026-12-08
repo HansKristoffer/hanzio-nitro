@@ -13,8 +13,11 @@ target_include_directories(HanzioDevice PRIVATE
 )
 target_sources(HanzioDevice PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/HanzioDeviceOnLoad.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JAppShortcutItem.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void_NetworkPath.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void_std__string.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridHanzioDeviceSpec.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JNetworkPath.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JWindowMetrics.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HanzioDeviceCxxModule.cpp"
 )

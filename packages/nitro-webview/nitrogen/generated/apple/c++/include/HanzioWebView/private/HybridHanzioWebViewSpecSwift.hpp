@@ -58,15 +58,31 @@ namespace margelo::nitro::hanzio::webview {
     // Properties
     swift::String getUri();
     void setUri(const swift::String& uri);
+    swift::String getHtml();
+    void setHtml(const swift::String& html);
+    swift::String getBaseUrl();
+    void setBaseUrl(const swift::String& baseUrl);
+    swift::String getInjectedScript();
+    void setInjectedScript(const swift::String& injectedScript);
+    bool getScrollEnabled();
+    void setScrollEnabled(bool scrollEnabled);
+    bool getNested();
+    void setNested(bool nested);
+    bool getOpensLinksExternally();
+    void setOpensLinksExternally(bool opensLinksExternally);
     swift::Optional<Callback<void(const swift::String&)>> getOnMessage();
     void setOnMessage(const swift::Optional<Callback<void(const swift::String&)>>& onMessage);
     swift::Optional<Callback<bool(const swift::String&)>> getOnNavigationUrl();
     void setOnNavigationUrl(const swift::Optional<Callback<bool(const swift::String&)>>& onNavigationUrl);
-    swift::Optional<Callback<void()>> getOnLoadEnd();
-    void setOnLoadEnd(const swift::Optional<Callback<void()>>& onLoadEnd);
-    swift::Optional<Callback<void(const swift::String&)>> getOnLoadError();
-    void setOnLoadError(const swift::Optional<Callback<void(const swift::String&)>>& onLoadError);
+    swift::Optional<Callback<void(const swift::String&)>> getOnLoadEnd();
+    void setOnLoadEnd(const swift::Optional<Callback<void(const swift::String&)>>& onLoadEnd);
+    swift::Optional<Callback<void(double, const swift::String&)>> getOnLoadError();
+    void setOnLoadError(const swift::Optional<Callback<void(double, const swift::String&)>>& onLoadError);
+    swift::Optional<Callback<void()>> getOnTerminate();
+    void setOnTerminate(const swift::Optional<Callback<void()>>& onTerminate);
     // Methods
+    void postToPage(const swift::String& json);
+    void runScript(const swift::String& source);
     // Constructor
     static ::HanzioWebView::HybridHanzioWebViewSpec_cxx constructor();
 

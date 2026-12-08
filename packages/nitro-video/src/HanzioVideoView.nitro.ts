@@ -11,7 +11,10 @@ export declare class HanzioVideoView extends View {
   paused: boolean;
   muted: boolean;
   loop: boolean;
-  onReady?: () => void;
+  showsControls: boolean;
+  play(): void;
+  pause(): void;
+  onReady?: (width: number, height: number, durationSeconds: number) => void;
   onLoadError?: (message: string) => void;
   onEnded?: () => void;
 }

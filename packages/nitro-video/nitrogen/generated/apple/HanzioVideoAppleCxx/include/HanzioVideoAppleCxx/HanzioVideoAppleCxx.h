@@ -10,6 +10,12 @@
 // treats the namespace as owned by one of them. Re-export the modules this one
 // uses, so Swift files that import this module can name the namespace.
 #include <NitroUIRendererAppleCxx/NitroUIRendererAppleCxx.h>
+// Forward declaration of `HybridHanzioVideoToolsSpec_cxx` to properly resolve imports.
+namespace HanzioVideo { class HybridHanzioVideoToolsSpec_cxx; }
+#include <NitroModules/ArrayBuffer.hpp>
+#include <NitroModules/Promise.hpp>
+namespace swift { class String; }
+#include <NitroModules/Result.hpp>
 // Forward declaration of `HybridViewSpec_cxx` to properly resolve imports.
 namespace NitroUIRenderer { class HybridViewSpec_cxx; }
 #ifndef SWIFT_SWIFT_H
@@ -35,23 +41,34 @@ namespace NitroUIRenderer { class HybridGestureRecognizerSpec_cxx; }
 // Forward declaration of `AnimationCurve` to properly resolve imports.
 namespace NitroUIRenderer { class AnimationCurve; }
 #include <NitroModules/Callback.hpp>
-#include <NitroModules/Result.hpp>
 // Forward declaration of `HybridHanzioVideoViewSpec_cxx` to properly resolve imports.
 namespace HanzioVideo { class HybridHanzioVideoViewSpec_cxx; }
-namespace swift { class String; }
 #include <NitroModules/HybridObject.hpp>
+// Forward declaration of `HybridHanzioVideoToolsSpecSwift` to properly resolve imports.
+namespace margelo::nitro::hanzio::video { class HybridHanzioVideoToolsSpecSwift; }
+#include <NitroModules/NitroDefines.hpp>
 // Forward declaration of `HybridViewSpecSwift` to properly resolve imports.
 namespace margelo::nitro::renderer { class HybridViewSpecSwift; }
-#include <NitroModules/NitroDefines.hpp>
 // Forward declaration of `HybridAnimatorSpecSwift` to properly resolve imports.
 namespace margelo::nitro::renderer { class HybridAnimatorSpecSwift; }
 // Forward declaration of `HybridGestureRecognizerSpecSwift` to properly resolve imports.
 namespace margelo::nitro::renderer { class HybridGestureRecognizerSpecSwift; }
 // Forward declaration of `HybridHanzioVideoViewSpecSwift` to properly resolve imports.
 namespace margelo::nitro::hanzio::video { class HybridHanzioVideoViewSpecSwift; }
-#include <NitroModules/Promise.hpp>
 
 namespace margelo::nitro::hanzio::video::swift_bridge {
+  using std__shared_ptr_margelo__nitro__hanzio__video__HybridHanzioVideoToolsSpec_ = std::shared_ptr<margelo::nitro::hanzio::video::HybridHanzioVideoToolsSpecSwift>;
+  using std__weak_ptr_margelo__nitro__hanzio__video__HybridHanzioVideoToolsSpec_ = std::weak_ptr<margelo::nitro::hanzio::video::HybridHanzioVideoToolsSpecSwift>;
+  inline std__weak_ptr_margelo__nitro__hanzio__video__HybridHanzioVideoToolsSpec_ weakify_std__shared_ptr_margelo__nitro__hanzio__video__HybridHanzioVideoToolsSpec_(const std__shared_ptr_margelo__nitro__hanzio__video__HybridHanzioVideoToolsSpec_& value) {
+    return value;
+  }
+  std__shared_ptr_margelo__nitro__hanzio__video__HybridHanzioVideoToolsSpec_ create_std__shared_ptr_margelo__nitro__hanzio__video__HybridHanzioVideoToolsSpec_(void* NON_NULL pointer);
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__video__HybridHanzioVideoToolsSpec_(const std::shared_ptr<HybridObject>& value);
+  using Promise_ArrayBuffer = Promise<ArrayBuffer>;
+  // Distinct specializations prevent duplicate Swift metadata across module headers.
+  struct ResultTag {};
+  using Result_void = Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag>;
+  using Result_void_ = Result<void*, margelo::nitro::hanzio::video::swift_bridge::ResultTag>;
   using std__shared_ptr_margelo__nitro__renderer__HybridViewSpec_ = std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift>;
   using std__weak_ptr_margelo__nitro__renderer__HybridViewSpec_ = std::weak_ptr<margelo::nitro::renderer::HybridViewSpecSwift>;
   inline std__weak_ptr_margelo__nitro__renderer__HybridViewSpec_ weakify_std__shared_ptr_margelo__nitro__renderer__HybridViewSpec_(const std__shared_ptr_margelo__nitro__renderer__HybridViewSpec_& value) {
@@ -82,16 +99,15 @@ namespace margelo::nitro::hanzio::video::swift_bridge {
   void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__video__HybridHanzioVideoViewSpec_(const std::shared_ptr<HybridObject>& value);
   std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioVideoView_to_View(const std__shared_ptr_margelo__nitro__hanzio__video__HybridHanzioVideoViewSpec_& value);
   using Promise_void = Promise<void>;
-  // Distinct specializations prevent duplicate Swift metadata across module headers.
-  struct ResultTag {};
-  using Result_void = Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag>;
-  using Callback_void = Callback<void()>;
-  Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag> callSync_Callback_void(const Callback_void& callback) noexcept;
-  Callback_void create_Callback_void(std::function<Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag>()> closure);
+  using Callback_void_double_double_double = Callback<void(double, double, double)>;
+  Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag> callSync_Callback_void_double_double_double(const Callback_void_double_double_double& callback, double param0, double param1, double param2) noexcept;
+  Callback_void_double_double_double create_Callback_void_double_double_double(std::function<Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag>(double param0, double param1, double param2)> closure);
   using Callback_void_swift__String = Callback<void(const swift::String&)>;
   Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag> callSync_Callback_void_swift__String(const Callback_void_swift__String& callback, const void* NON_NULL param0) noexcept;
   Promise<void> callAsync_Callback_void_swift__String(const Callback_void_swift__String& callback, const void* NON_NULL param0);
   void callAndForget_Callback_void_swift__String(const Callback_void_swift__String& callback, const void* NON_NULL param0);
   Callback_void_swift__String create_Callback_void_swift__String(std::function<Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag>(const void* NON_NULL param0)> closure);
-  using Result_void_ = Result<void*, margelo::nitro::hanzio::video::swift_bridge::ResultTag>;
+  using Callback_void = Callback<void()>;
+  Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag> callSync_Callback_void(const Callback_void& callback) noexcept;
+  Callback_void create_Callback_void(std::function<Result<void, margelo::nitro::hanzio::video::swift_bridge::ResultTag>()> closure);
 } // namespace margelo::nitro::hanzio::video::swift_bridge

@@ -57,7 +57,13 @@ abstract class HybridHanzioVideoViewSpec: com.margelo.nitro.renderer.HybridViewS
   @get:Keep
   @set:DoNotStrip
   @set:Keep
-  abstract var onReady: Callback<() -> Unit>?
+  abstract var showsControls: Boolean
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var onReady: Callback<(width: Double, height: Double, durationSeconds: Double) -> Unit>?
 
   @get:DoNotStrip
   @get:Keep
@@ -72,7 +78,13 @@ abstract class HybridHanzioVideoViewSpec: com.margelo.nitro.renderer.HybridViewS
   abstract var onEnded: Callback<() -> Unit>?
 
   // Methods
+  @DoNotStrip
+  @Keep
+  abstract fun play(): Unit
 
+  @DoNotStrip
+  @Keep
+  abstract fun pause(): Unit
 
   // Default implementation of `HybridObject.toString()`
   override fun toString(): String {

@@ -58,6 +58,23 @@ namespace margelo::nitro::hanzio::widgets {
     }
   }
 
+  void HybridHanzioWidgetsSpecSwift::publishWidgetSnapshot(const swift::String& suiteName, const swift::String& key, const swift::String& kind, const swift::String& json) {
+    auto __result = _swiftPart.publishWidgetSnapshot(suiteName, key, kind, json);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
+  Promise<bool> HybridHanzioWidgetsSpecSwift::hasInstalledWidget(const swift::String& kind) {
+    auto __result = withCxxResult<Promise<bool>>([&](void* __outResult) {
+      return _swiftPart.hasInstalledWidget(kind, __outResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
   bool HybridHanzioWidgetsSpecSwift::isLiveActivitySupported() {
     auto __result = _swiftPart.isLiveActivitySupported();
     if (__result.hasError()) [[unlikely]] {
@@ -94,6 +111,23 @@ namespace margelo::nitro::hanzio::widgets {
       std::rethrow_exception(__result.error());
     }
     return std::move(__result.value());
+  }
+
+  Promise<void> HybridHanzioWidgetsSpecSwift::endAllLiveActivities() {
+    auto __result = withCxxResult<Promise<void>>([&](void* __outResult) {
+      return _swiftPart.endAllLiveActivities(__outResult);
+    });
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
+  void HybridHanzioWidgetsSpecSwift::dismissEndedLiveActivities() {
+    auto __result = _swiftPart.dismissEndedLiveActivities();
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
   }
 
   swift::Array<swift::String> HybridHanzioWidgetsSpecSwift::listActiveLiveActivityIds() {
@@ -137,10 +171,14 @@ namespace margelo::nitro::hanzio::widgets {
       clazz.registerHybridMethod("removeWidgetItem", &HybridHanzioWidgetsSpecSwift::removeWidgetItem);
       clazz.registerHybridMethod("reloadAllTimelines", &HybridHanzioWidgetsSpecSwift::reloadAllTimelines);
       clazz.registerHybridMethod("reloadTimelines", &HybridHanzioWidgetsSpecSwift::reloadTimelines);
+      clazz.registerHybridMethod("publishWidgetSnapshot", &HybridHanzioWidgetsSpecSwift::publishWidgetSnapshot);
+      clazz.registerHybridMethod("hasInstalledWidget", &HybridHanzioWidgetsSpecSwift::hasInstalledWidget);
       clazz.registerHybridMethod("isLiveActivitySupported", &HybridHanzioWidgetsSpecSwift::isLiveActivitySupported);
       clazz.registerHybridMethod("startLiveActivity", &HybridHanzioWidgetsSpecSwift::startLiveActivity);
       clazz.registerHybridMethod("updateLiveActivity", &HybridHanzioWidgetsSpecSwift::updateLiveActivity);
       clazz.registerHybridMethod("endLiveActivity", &HybridHanzioWidgetsSpecSwift::endLiveActivity);
+      clazz.registerHybridMethod("endAllLiveActivities", &HybridHanzioWidgetsSpecSwift::endAllLiveActivities);
+      clazz.registerHybridMethod("dismissEndedLiveActivities", &HybridHanzioWidgetsSpecSwift::dismissEndedLiveActivities);
       clazz.registerHybridMethod("listActiveLiveActivityIds", &HybridHanzioWidgetsSpecSwift::listActiveLiveActivityIds);
       clazz.registerHybridMethod("setPushTokenListener", &HybridHanzioWidgetsSpecSwift::setPushTokenListener);
       clazz.registerHybridMethod("setPushToStartTokenListener", &HybridHanzioWidgetsSpecSwift::setPushToStartTokenListener);
