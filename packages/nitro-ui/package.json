@@ -1,6 +1,6 @@
 {
   "name": "@hanskristoffer/nitro-ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Native OS UI components for NitroUI: ModalScreen (UISheetPresentationController), ContextMenuView, MenuButton, SymbolIconView (SF Symbols), SwipeActionsView, SegmentedControlView, ActivityIndicatorView, and full-screen ImageViewer.",
   "type": "module",
   "license": "MIT",

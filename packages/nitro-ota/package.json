@@ -1,6 +1,6 @@
 {
   "name": "@hanskristoffer/nitro-ota",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Self-hosted ECDSA-signed OTA updates for NitroUI (iOS & Android) backed by static S3/R2 files, CLI-owned major.minor versioning, crash/render rollback, PR previews, and dev switcher.",
   "type": "module",
   "license": "MIT",

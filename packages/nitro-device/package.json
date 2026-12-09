@@ -1,6 +1,6 @@
 {
   "name": "@hanskristoffer/nitro-device",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Core native device primitives for NitroUI: Keychain, haptics, native alerts, clipboard, Safari/in-app browser, share sheet, push permissions, diagnostics, and lifecycle events.",
   "type": "module",
   "license": "MIT",

@@ -1,6 +1,6 @@
 {
   "name": "@hanskristoffer/nitro-qr",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Opt-in native QR & barcode scanner HybridView (AVCaptureSession on iOS) plus camera permission helpers for NitroUI. Requires NSCameraUsageDescription on iOS.",
   "type": "module",
   "license": "MIT",

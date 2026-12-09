@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.1.0...v0.2.0) (2026-12-09)
+
+
+### Features
+
+* **ota:** add @hanskristoffer/nitro-ota self-hosted OTA package ([9325b86](https://github.com/HansKristoffer/hanzio-nitro/commit/9325b8693d07bc30597d9f65338f1607f53fc189))
+* **ota:** add @hanskristoffer/nitro-ota self-hosted OTA package ([298d131](https://github.com/HansKristoffer/hanzio-nitro/commit/298d131315e8f8cab152f356241abceae17a8c7c))
+
+
+### Bug Fixes
+
+* **kit:** remove DOM globals, fix Better Auth plugin types, add KVStore.getAllKeys ([261deb9](https://github.com/HansKristoffer/hanzio-nitro/commit/261deb9714377cfd453512cd432d745a551fe6c5))
+* **kit:** remove DOM lib globals, fix Better Auth plugin typing, add KVStore.getAllKeys and combined bundler plugin ([e9acc34](https://github.com/HansKristoffer/hanzio-nitro/commit/e9acc34bee4efce58735316258a31a5ead45b7e7))
+* **kit:** support Better Auth URL/set-auth-cookie/Headers and Pressable disabled alias ([21d5f20](https://github.com/HansKristoffer/hanzio-nitro/commit/21d5f20065480c9e82659706cd8cbe92c8755288))
+* **nitro-ota:** address dual-model review findings and harden workflows ([2174df5](https://github.com/HansKristoffer/hanzio-nitro/commit/2174df569e5bc3980b5ab1c40fd332e9cbf6a031))
+
 ## 0.1.0 (2026-12-08)
 
 

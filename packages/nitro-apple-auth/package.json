@@ -1,6 +1,6 @@
 {
   "name": "@hanskristoffer/nitro-apple-auth",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Native Sign in with Apple (ASAuthorizationController on iOS) for NitroUI.",
   "type": "module",
   "license": "MIT",
