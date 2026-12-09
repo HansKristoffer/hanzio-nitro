@@ -40,7 +40,7 @@ const SKIP_DIRS = new Set([
   'android-tests',
 ]);
 
-const NATIVE_EXT_RE = /\.(?:swift|h|hpp|hh|c|cc|cpp|cxx|m|mm|kt|java|gradle|kts|cmake|plist|xml|pbxproj|xcconfig|entitlements|pro|json|lock|ttf|otf|png|jpg|jpeg|webp|svg|xcassets)$/i;
+const NATIVE_EXT_RE = /\.(?:swift|h|hpp|hh|c|cc|cpp|cxx|m|mm|kt|java|gradle|kts|cmake|plist|xml|pbxproj|xcconfig|entitlements|pro|properties|storyboard|xib|xcprivacy|xcscheme|strings|xcstrings|modulemap|json|lock|ttf|otf|png|jpg|jpeg|webp|svg|xcassets)$/i;
 const BUILD_FILES = new Set(['CMakeLists.txt', 'Package.swift', 'nitro.json', 'Podfile', 'Podfile.lock']);
 
 export interface BundleRunnerOptions {
@@ -102,7 +102,7 @@ export function normalizeNativeFileContent(filename: string, raw: Buffer): Buffe
   if (base === 'build.gradle.kts' || base === 'build.gradle') {
     const text = raw
       .toString('utf8')
-      .replace(/^\s*(versionCode|versionName)\s*=?\s*.*$/gm, '$1 = <normalized>');
+      .replace(/^\s*(versionCode|versionName)\b\s*(?:=\s*|\s+).*$/gm, '$1 = <normalized>');
     return Buffer.from(text, 'utf8');
   }
   return raw;
@@ -281,6 +281,10 @@ function discoverNativePackages(root: string, appJson: AppJsonShape): Map<string
     const dir = fromApp ?? fromCli;
     if (dir) {
       found.set(`pkg:${name}`, dir);
+    } else if (cliDir) {
+      console.warn(
+        `[nitro-ota] Warning: core NitroUI native package "${name}" could not be resolved from ${root}`,
+      );
     }
   }
 
@@ -303,8 +307,8 @@ function discoverNativePackages(root: string, appJson: AppJsonShape): Map<string
     }
   }
 
-  // Discover bare Nitro modules referenced via `app.json` `modules` globs (nativeModules.ts:67-75).
-  for (const pattern of appJson.modules ?? []) {
+  // Discover bare Nitro modules referenced via `app.json` `modules` globs (defaults to ['Modules/*'] per nitro-ui-cli/src/appConfig.ts:13).
+  for (const pattern of appJson.modules ?? ['Modules/*']) {
     const glob = new Bun.Glob(posix.join(pattern, 'nitro.json'));
     for (const match of glob.scanSync({ cwd: root, absolute: true })) {
       const dir = realpathSync(dirname(match));

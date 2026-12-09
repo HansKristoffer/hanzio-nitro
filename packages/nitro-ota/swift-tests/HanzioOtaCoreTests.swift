@@ -246,4 +246,107 @@ final class HanzioOtaCoreTests: XCTestCase {
     XCTAssertEqual(snap2.lastVerifiedPolicyRevision, 500)
     XCTAssertEqual(snap2.cachedMinMajor, 1)
   }
+
+  func testReloadAfterRollbackClearsStatusAndConfirmedEvalDeathDoesNotBlacklist() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("hanzio-ota-swift-reload-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let cfg = HanzioOtaStampedConfig(
+      app: "demo",
+      baseUrl: "https://ota.example.com",
+      channel: "staging",
+      platform: "ios",
+      major: 1,
+      fingerprint: "fp_1",
+      buildId: "sha1:t1",
+      allowDevMenu: true,
+      publicKeys: ["k1": "pub"],
+      previewPublicKeys: ["p1": "preview-pub"]
+    )
+
+    let store = HanzioOtaStore(baseDirectory: dir, config: cfg)
+
+    // Stage & confirm 1.1
+    let b11 = Data("bundle-1.1".utf8)
+    let sha11 = HanzioOtaCrypto.sha256Hex(b11)
+    try store.stageDownloadedBundle(sha256: sha11, version: "1.1", expectedSize: b11.count, data: b11)
+    _ = store.selectBundleForLaunch()
+    store.markEvaluationSucceeded()
+    store.recordForegroundMount()
+    store.markReady()
+
+    // Confirmed bundle interrupted during evaluation MUST NOT be blacklisted or rolled back!
+    _ = store.selectBundleForLaunch() // sets evaluatingInProgress = true on confirmed 1.1
+    let reopened = HanzioOtaStore(baseDirectory: dir, config: cfg)
+    let bootConfirmed = reopened.selectBundleForLaunch()
+    XCTAssertEqual(bootConfirmed.activeSha256, sha11)
+    XCTAssertEqual(bootConfirmed.launchStatus, "ok")
+    reopened.markEvaluationSucceeded()
+
+    // Stage bad 1.2 -> triggerRollback -> reload into fallback sees "rolled_back"
+    let b12 = Data("bundle-1.2-bad".utf8)
+    let sha12 = HanzioOtaCrypto.sha256Hex(b12)
+    try reopened.stageDownloadedBundle(sha256: sha12, version: "1.2", expectedSize: b12.count, data: b12)
+    XCTAssertTrue(reopened.promoteStagedForReload())
+    _ = reopened.selectBundleForLaunch()
+    reopened.markEvaluationSucceeded()
+    XCTAssertTrue(reopened.triggerRollback(onlyIfUnconfirmed: true))
+    let fallbackBoot = reopened.selectBundleForLaunch()
+    XCTAssertEqual(fallbackBoot.launchStatus, "rolled_back")
+    XCTAssertEqual(fallbackBoot.activeSha256, sha11)
+    reopened.markEvaluationSucceeded()
+
+    // Now download healthy 1.3 and reload in the SAME process -> launchStatus MUST reset to "ok"!
+    let b13 = Data("bundle-1.3-good".utf8)
+    let sha13 = HanzioOtaCrypto.sha256Hex(b13)
+    try reopened.stageDownloadedBundle(sha256: sha13, version: "1.3", expectedSize: b13.count, data: b13)
+    XCTAssertTrue(reopened.promoteStagedForReload())
+    let boot13 = reopened.selectBundleForLaunch()
+    XCTAssertEqual(boot13.launchStatus, "ok")
+    XCTAssertEqual(boot13.activeSha256, sha13)
+    XCTAssertNil(reopened.currentSnapshot().state.rolledBackSha256)
+    reopened.markEvaluationSucceeded()
+    reopened.markReady()
+
+    // Prune removed old unreferenced bundle 1.2 after 1.3 confirmed.
+    XCTAssertFalse(FileManager.default.fileExists(atPath: reopened.bundleFileURL(fingerprint: "fp_1", sha256: sha12).path))
+
+    // Size and SHA mismatch rejected.
+    XCTAssertThrowsError(try reopened.stageDownloadedBundle(sha256: sha13, version: "1.3", expectedSize: 999, data: b13))
+    XCTAssertThrowsError(try reopened.stageDownloadedBundle(sha256: "0000", version: "1.3", expectedSize: b13.count, data: b13))
+
+    // Dev channel switch validates channel name, switches channel, and resetDevTarget returns cleanly to embedded.
+    XCTAssertThrowsError(try reopened.applyDevChannelSwitch(channel: "../production", pinnedSha256: nil))
+    try reopened.applyDevChannelSwitch(channel: "pr-102", pinnedSha256: sha13)
+    XCTAssertEqual(reopened.effectiveChannel, "pr-102")
+    XCTAssertTrue(reopened.resetDevTarget())
+    XCTAssertTrue(reopened.promoteStagedForReload())
+    let bootEmbedded = reopened.selectBundleForLaunch()
+    XCTAssertEqual(bootEmbedded.launchStatus, "embedded")
+    XCTAssertEqual(reopened.effectiveChannel, "staging")
+
+    // Same fingerprint with new buildId resets OTA state cleanly.
+    try reopened.stageDownloadedBundle(sha256: sha13, version: "1.3", expectedSize: b13.count, data: b13)
+    let cfgNewBuild = HanzioOtaStampedConfig(
+      app: "demo",
+      baseUrl: "https://ota.example.com",
+      channel: "staging",
+      platform: "ios",
+      major: 1,
+      fingerprint: "fp_1",
+      buildId: "sha1:t2",
+      allowDevMenu: true,
+      publicKeys: ["k1": "pub"]
+    )
+    let rebuiltStore = HanzioOtaStore(baseDirectory: dir, config: cfgNewBuild)
+    XCTAssertNil(rebuiltStore.currentSnapshot().state.stagedTargetSha256)
+    XCTAssertNil(rebuiltStore.currentSnapshot().state.activeSha256)
+
+    // Corrupt state.json recovers cleanly preserving installId.
+    let savedInstallId = rebuiltStore.currentSnapshot().state.installId
+    try Data("{\"installId\":\"\(savedInstallId)\",\"confirmed\":\"not-a-bool\"}".utf8).write(to: rebuiltStore.stateFileURL)
+    let healedStore = HanzioOtaStore(baseDirectory: dir, config: cfgNewBuild)
+    XCTAssertEqual(healedStore.currentSnapshot().state.installId, savedInstallId)
+    XCTAssertEqual(healedStore.selectBundleForLaunch().launchStatus, "embedded")
+  }
 }

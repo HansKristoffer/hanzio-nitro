@@ -51,16 +51,20 @@ function hmacSha256(key: Uint8Array | string, data: string): Uint8Array {
   return new Uint8Array(createHmac('sha256', key).update(data).digest());
 }
 
+function encodeRfc3986(value: string): string {
+  return encodeURIComponent(value).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
 function encodeS3Key(key: string): string {
   return key
     .replace(/^\/+/, '')
     .split('/')
-    .map((segment) => encodeURIComponent(segment))
+    .map((segment) => encodeRfc3986(segment))
     .join('/');
 }
 
 function encodeQueryParam(value: string): string {
-  return encodeURIComponent(value).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return encodeRfc3986(value);
 }
 
 function formatAmzDate(date: Date): { amzDate: string; dateStamp: string } {

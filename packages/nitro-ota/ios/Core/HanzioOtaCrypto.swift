@@ -27,7 +27,7 @@ public enum HanzioOtaCryptoError: Error, LocalizedError, Equatable {
   }
 }
 
-public struct HanzioOtaVerifiedEnvelope: Sendable {
+public struct HanzioOtaVerifiedEnvelope: @unchecked Sendable {
   public let rawJsonString: String
   public let jsonObject: [String: Any]
   public let revision: Int
@@ -37,6 +37,18 @@ public struct HanzioOtaVerifiedEnvelope: Sendable {
     self.jsonObject = jsonObject
     self.revision = revision
   }
+}
+
+private func strictInt(_ value: Any?) -> Int? {
+  guard let num = value as? NSNumber else { return nil }
+  #if canImport(CoreFoundation)
+  if CFGetTypeID(num) == CFBooleanGetTypeID() {
+    return nil
+  }
+  #endif
+  let d = num.doubleValue
+  let i = num.intValue
+  return Double(i) == d ? i : nil
 }
 
 public enum HanzioOtaCrypto {
@@ -106,7 +118,7 @@ public enum HanzioOtaCrypto {
       throw HanzioOtaCryptoError.invalidPayloadJson
     }
 
-    let schema = (jsonObject["schema"] as? NSNumber)?.intValue ?? -1
+    let schema = strictInt(jsonObject["schema"]) ?? -1
     guard schema == 1 else {
       throw HanzioOtaCryptoError.schemaMismatch(schema)
     }
@@ -141,7 +153,7 @@ public enum HanzioOtaCrypto {
     }
 
     if let expectedMajor {
-      let actualMajor = (jsonObject["major"] as? NSNumber)?.intValue ?? -1
+      let actualMajor = strictInt(jsonObject["major"]) ?? -1
       guard actualMajor == expectedMajor else {
         throw HanzioOtaCryptoError.fieldMismatch(
           field: "major",
@@ -151,7 +163,7 @@ public enum HanzioOtaCrypto {
       }
     }
 
-    let revision = (jsonObject["revision"] as? NSNumber)?.intValue ?? 0
+    let revision = strictInt(jsonObject["revision"]) ?? 0
     guard revision >= 1 else {
       throw HanzioOtaCryptoError.revisionRegression(actual: revision, minExpected: 1)
     }

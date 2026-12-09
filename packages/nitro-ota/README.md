@@ -126,7 +126,7 @@ const state = ota.getState();
 posthog.register({ ota_version: state.version, ota_major: state.major, ota_channel: state.channel });
 posthog.capture('ota_boot', state);
 
-// In your root ErrorBoundary componentDidCatch:
+// In your root ErrorBoundary (e.g. OtaErrorBoundary) componentDidCatch:
 ota.reportBootError(error.message);
 
 // Background check on launch / foreground:
@@ -149,16 +149,59 @@ switch (result.status) {
 }
 ```
 
+### Root React ErrorBoundary
+
+Wrap your root tree so uncaught React render errors trigger an automatic rollback while the OTA boot is still unconfirmed (calling `ota.reportBootError()` is a no-op once `markReady()` has confirmed the boot):
+
+```tsx
+import { Component, type ReactNode } from 'react';
+import { getOta } from '@hanskristoffer/nitro-ota';
+
+export class OtaErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error) {
+    getOta().reportBootError(error.message);
+  }
+
+  render() {
+    return this.state.hasError ? null : this.props.children;
+  }
+}
+```
+
+### Developer channel & version switcher
+
+When a non-production build is stamped with `--allow-dev-menu` (refused on `productionChannel`), developers can switch channels (including `pr-<number>` previews) and pin a specific release (`sha256`), `'latest'`, or `OTA_EMBEDDED_TARGET` (`'__embedded__'`):
+
+```ts
+import { getOta, OTA_EMBEDDED_TARGET } from '@hanskristoffer/nitro-ota';
+
+const ota = getOta();
+if (ota.getState().allowDevMenu) {
+  const tracks = await ota.listDevTargets();
+  const compatible = tracks.filter((t) => t.compatible); // matches this binary's fingerprint
+  await ota.selectDevTarget('pr-102', 'latest'); // fetches, verifies, downloads & reloads
+  await ota.selectDevTarget('staging', compatible[0]!.releases[1]!.sha256); // pin older minor
+  await ota.selectDevTarget('staging', OTA_EMBEDDED_TARGET); // pin embedded <major>.0
+  ota.resetDevTarget(); // return to defaultChannel + embedded
+}
+```
+
 ## 5. GitHub Actions workflows
 
 Copy both templates into `.github/workflows/`:
 
 - `templates/nitro-release.yml` — push-to-`main` deploys (auto Minor vs Major + `sync-policy`), `release/*` `--ota-only` hotfixes, and `workflow_dispatch` (`deploy`, `rollback`, `prune`).
-- `templates/nitro-pr-check.yml` — checks out `refs/pull/<n>/merge`, posts one sticky PR comment (`<!-- nitro-ota-status -->`) with exact changed native inputs or rebase fix instructions, optionally publishes isolated `pr-<number>` previews signed with `OTA_PREVIEW_SIGNING_PRIVATE_KEY`, and cleans up on PR close.
+- `templates/nitro-pr-check.yml` — checks out `refs/pull/<n>/merge`, posts one sticky PR comment (`<!-- nitro-ota-status -->`) with exact changed native inputs or rebase fix instructions, optionally publishes isolated `pr-<number>` previews signed with `OTA_PREVIEW_SIGNING_PRIVATE_KEY`, and cleans up on PR close. (For strict bucket isolation between PR code and production objects, use a dedicated preview R2 bucket with `OTA_PREVIEW_R2_*` credentials.)
 
 ## Runbooks
 
 - **Hotfixing `1.x` after `2.0` ships (`1.0 -> 1.1 -> 2.0 -> 2.1 -> 1.2`):** Branch `release/1.x` from the live `1.1` commit, apply your JS fix, and push. `nitro-release.yml` runs `--ota-only`, resolves `fp_1` → Major `1`, verifies `1.1` is an ancestor of `HEAD`, and publishes `1.2` without touching `2.0` (`fp_2`) or `policy.json`.
 - **Sunsetting `1.x`:** Set `policy.ios.minMajor = 2` (and Android) in `ota.json` on `main`. `sync-policy` updates `policy.json` in seconds; all `1.x` devices show the blocking store-update screen (persisted across airplane mode).
 - **Forcing a new Major with no native file changes:** Bump `nativeEpoch` in `ota.json` (`1 -> 2`).
-- **Zero-downtime key rotation:** Generate `k2`, add `k2` to `publicKeys` and set `signingKeyIds: ["k1", "k2"]`, ship a new Major, wait until `minMajor` passes older binaries, then drop `k1`.
+- **Zero-downtime key rotation:** Generate `k2`, add `k2` to `publicKeys` and set `signingKeyIds: ["k1", "k2"]`, bind per-key env vars `OTA_SIGNING_PRIVATE_KEY_K1` and `OTA_SIGNING_PRIVATE_KEY_K2` in `nitro-release.yml` (under `jobs.release.env`), ship a new Major, wait until `minMajor` passes older binaries, then drop `k1` and revert to single-key `OTA_SIGNING_PRIVATE_KEY`.

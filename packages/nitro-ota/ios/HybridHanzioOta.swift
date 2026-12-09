@@ -98,37 +98,41 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
         } catch {
           offline = true
         }
+      } else {
+        verificationError = "Refusing non-HTTPS OTA policy URL."
       }
 
       // 2. Track fetch (accepts previewPublicKeys ONLY on non-default channels when allowDevMenu == true).
-      if verificationError.isEmpty,
-         let url = URL(string: trackURLString),
-         url.scheme?.lowercased() == "https" {
-        do {
-          let (data, response) = try await session.data(from: url)
-          let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-          if status == 200 {
-            let verified = try HanzioOtaCrypto.verifyEnvelope(
-              envelopeData: data,
-              expectedKind: "track",
-              trustedPublicKeys: store.trustedKeysForChannel(channel),
-              expectedApp: config.app,
-              expectedPlatform: config.platform,
-              expectedChannel: channel,
-              expectedFingerprint: config.fingerprint,
-              expectedMajor: config.major,
-              minRevision: snap.lastVerifiedTrackRevision
-            )
-            trackJson = verified.rawJsonString
-            let releases = Self.parseReleaseRecords(from: verified.jsonObject)
-            store.recordVerifiedTrack(revision: verified.revision, releases: releases)
-          } else if status != 404 {
+      if verificationError.isEmpty {
+        if let url = URL(string: trackURLString), url.scheme?.lowercased() == "https" {
+          do {
+            let (data, response) = try await session.data(from: url)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 200 {
+              let verified = try HanzioOtaCrypto.verifyEnvelope(
+                envelopeData: data,
+                expectedKind: "track",
+                trustedPublicKeys: store.trustedKeysForChannel(channel),
+                expectedApp: config.app,
+                expectedPlatform: config.platform,
+                expectedChannel: channel,
+                expectedFingerprint: config.fingerprint,
+                expectedMajor: config.major,
+                minRevision: snap.lastVerifiedTrackRevision
+              )
+              trackJson = verified.rawJsonString
+              let releases = Self.parseReleaseRecords(from: verified.jsonObject)
+              store.recordVerifiedTrack(revision: verified.revision, releases: releases)
+            } else if status != 404 {
+              offline = true
+            }
+          } catch let err as HanzioOtaCryptoError {
+            verificationError = err.localizedDescription
+          } catch {
             offline = true
           }
-        } catch let err as HanzioOtaCryptoError {
-          verificationError = err.localizedDescription
-        } catch {
-          offline = true
+        } else {
+          verificationError = "Refusing non-HTTPS OTA track URL."
         }
       }
 
@@ -212,10 +216,13 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
       guard let config = store.config, config.allowDevMenu else {
         throw RuntimeError("Dev menu is disabled on this build.")
       }
+      guard HanzioOtaStore.isValidChannel(channel) else {
+        throw RuntimeError("Invalid OTA channel name: \(channel)")
+      }
       let pinValue: String? = pinnedSha256.isEmpty ? nil : pinnedSha256
-      try store.applyDevChannelSwitch(channel: channel, pinnedSha256: pinValue)
 
       if pinValue == hanzioOtaEmbeddedTarget {
+        try store.applyDevChannelSwitch(channel: channel, pinnedSha256: pinValue)
         store.stageRevertToEmbedded()
         if store.promoteStagedForReload() {
           HanzioOtaBoot.requestReload()
@@ -223,6 +230,7 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
         return true
       }
 
+      // Fetch and verify the target track + bundle BEFORE mutating persisted channel/LKG state.
       let base = config.baseUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
       let trackURLString = "\(base)/\(config.app)/\(config.platform)/\(channel)/tracks/\(config.fingerprint).json"
       guard let url = URL(string: trackURLString), url.scheme?.lowercased() == "https" else {
@@ -244,11 +252,16 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
         expectedMajor: config.major
       )
       let releases = Self.parseReleaseRecords(from: verified.jsonObject)
-      store.recordVerifiedTrack(revision: verified.revision, releases: releases)
 
       let target: HanzioOtaVerifiedReleaseRecord? =
         pinValue != nil ? releases.first(where: { $0.sha256 == pinValue }) : releases.first
+      if pinValue != nil && target == nil {
+        throw RuntimeError("Pinned release \(pinValue!) was not found on channel \(channel).")
+      }
+
       guard let selected = target else {
+        try store.applyDevChannelSwitch(channel: channel, pinnedSha256: nil)
+        store.recordVerifiedTrack(revision: verified.revision, releases: releases)
         store.stageRevertToEmbedded()
         if store.promoteStagedForReload() {
           HanzioOtaBoot.requestReload()
@@ -264,6 +277,15 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
       guard bundleStatus == 200 else {
         throw RuntimeError("Failed to download OTA bundle (HTTP \(bundleStatus)).")
       }
+      guard bundleData.count == selected.size, selected.size > 0 else {
+        throw RuntimeError("Downloaded OTA bundle size mismatch.")
+      }
+      guard HanzioOtaCrypto.sha256Hex(bundleData) == selected.sha256 else {
+        throw RuntimeError("Downloaded OTA bundle SHA-256 mismatch.")
+      }
+
+      try store.applyDevChannelSwitch(channel: channel, pinnedSha256: pinValue)
+      store.recordVerifiedTrack(revision: verified.revision, releases: releases)
       try store.stageDownloadedBundle(
         sha256: selected.sha256,
         version: selected.version,
@@ -288,10 +310,10 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
     guard let list = jsonObject["releases"] as? [[String: Any]] else { return [] }
     return list.compactMap { item in
       guard
-        let sha256 = item["sha256"] as? String,
-        let version = item["version"] as? String,
-        let size = (item["size"] as? NSNumber)?.intValue,
-        let url = item["url"] as? String
+        let sha256 = item["sha256"] as? String, !sha256.isEmpty,
+        let version = item["version"] as? String, !version.isEmpty,
+        let size = (item["size"] as? NSNumber)?.intValue, size > 0,
+        let url = item["url"] as? String, !url.isEmpty
       else {
         return nil
       }

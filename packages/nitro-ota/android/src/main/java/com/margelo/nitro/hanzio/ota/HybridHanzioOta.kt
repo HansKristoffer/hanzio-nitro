@@ -4,6 +4,7 @@ import com.margelo.nitro.core.Promise
 import com.margelo.nitro.hanzio.ota.core.HANZIO_OTA_EMBEDDED_TARGET
 import com.margelo.nitro.hanzio.ota.core.HanzioOtaCrypto
 import com.margelo.nitro.hanzio.ota.core.HanzioOtaCryptoException
+import com.margelo.nitro.hanzio.ota.core.HanzioOtaStore
 import com.margelo.nitro.hanzio.ota.core.HanzioOtaVerifiedReleaseRecord
 import java.net.HttpURLConnection
 import java.net.URL
@@ -88,6 +89,8 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
         }
       } catch (e: HanzioOtaCryptoException) {
         verificationError = e.message ?: "Policy verification failed"
+      } catch (e: IllegalArgumentException) {
+        verificationError = e.message ?: "Refusing non-HTTPS OTA policy URL."
       } catch (_: Exception) {
         offline = true
       }
@@ -115,6 +118,8 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
           }
         } catch (e: HanzioOtaCryptoException) {
           verificationError = e.message ?: "Track verification failed"
+        } catch (e: IllegalArgumentException) {
+          verificationError = e.message ?: "Refusing non-HTTPS OTA track URL."
         } catch (_: Exception) {
           offline = true
         }
@@ -177,10 +182,13 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
       if (cfg == null || !cfg.allowDevMenu) {
         throw IllegalStateException("Dev menu is disabled on this build.")
       }
+      if (!HanzioOtaStore.isValidChannel(channel)) {
+        throw IllegalArgumentException("Invalid OTA channel name: $channel")
+      }
       val pinValue = pinnedSha256.ifEmpty { null }
-      store.applyDevChannelSwitch(channel, pinValue)
 
       if (pinValue == HANZIO_OTA_EMBEDDED_TARGET) {
+        store.applyDevChannelSwitch(channel, pinValue)
         store.stageRevertToEmbedded()
         if (store.promoteStagedForReload()) {
           HanzioOtaBoot.requestReload()
@@ -188,6 +196,7 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
         return@async true
       }
 
+      // Fetch and verify the target track + bundle BEFORE mutating persisted channel/LKG state.
       val base = cfg.baseUrl.trimEnd('/')
       val trackUrl = "$base/${cfg.app}/${cfg.platform}/$channel/tracks/${cfg.fingerprint}.json"
       val (status, bytes) = fetchHttps(trackUrl)
@@ -205,10 +214,15 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
         expectedMajor = cfg.major,
       )
       val releases = parseReleaseRecords(verified.jsonObject)
-      store.recordVerifiedTrack(verified.revision, releases)
 
       val selected = if (pinValue != null) releases.firstOrNull { it.sha256 == pinValue } else releases.firstOrNull()
+      if (pinValue != null && selected == null) {
+        throw IllegalArgumentException("Pinned release $pinValue was not found on channel $channel.")
+      }
+
       if (selected == null) {
+        store.applyDevChannelSwitch(channel, null)
+        store.recordVerifiedTrack(verified.revision, releases)
         store.stageRevertToEmbedded()
         if (store.promoteStagedForReload()) {
           HanzioOtaBoot.requestReload()
@@ -220,6 +234,15 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
       if (bundleStatus != 200 || bundleBytes == null) {
         throw IllegalStateException("Failed to download OTA bundle (HTTP $bundleStatus).")
       }
+      if (bundleBytes.size != selected.size || selected.size <= 0) {
+        throw IllegalArgumentException("Downloaded OTA bundle size mismatch.")
+      }
+      if (HanzioOtaCrypto.sha256Hex(bundleBytes) != selected.sha256) {
+        throw IllegalArgumentException("Downloaded OTA bundle SHA-256 mismatch.")
+      }
+
+      store.applyDevChannelSwitch(channel, pinValue)
+      store.recordVerifiedTrack(verified.revision, releases)
       store.stageDownloadedBundle(selected.sha256, selected.version, selected.size, bundleBytes)
       if (store.promoteStagedForReload()) {
         HanzioOtaBoot.requestReload()

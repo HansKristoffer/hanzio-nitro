@@ -144,6 +144,8 @@ export interface OtaTrackPayload {
   revision: number;
   /** Ordered newest-first, capped at max 10 entries. Empty array means embedded "<major>.0" only. */
   releases: OtaRelease[];
+  /** When true and `releases` is empty, clients revert to the embedded bundle and reload immediately. */
+  revertMandatory?: boolean;
 }
 
 export interface OtaDevIndexReleaseSummary {

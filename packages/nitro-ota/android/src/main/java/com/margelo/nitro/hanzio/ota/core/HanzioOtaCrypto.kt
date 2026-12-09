@@ -16,6 +16,17 @@ data class HanzioOtaVerifiedEnvelope(
 )
 
 object HanzioOtaCrypto {
+  private fun strictInt(obj: JSONObject, key: String): Int? {
+    val raw = obj.opt(key) ?: return null
+    if (raw is Int) return raw
+    if (raw is Number) {
+      val d = raw.toDouble()
+      val i = raw.toInt()
+      if (i.toDouble() == d) return i
+    }
+    return null
+  }
+
   fun sha256Hex(data: ByteArray): String {
     val digest = MessageDigest.getInstance("SHA-256").digest(data)
     val sb = StringBuilder(digest.size * 2)
@@ -99,7 +110,7 @@ object HanzioOtaCrypto {
         throw HanzioOtaCryptoException("OTA envelope payload is not valid JSON")
       }
 
-    val schema = obj.optInt("schema", -1)
+    val schema = strictInt(obj, "schema") ?: -1
     if (schema != 1) {
       throw HanzioOtaCryptoException("Unsupported OTA payload schema: $schema")
     }
@@ -134,13 +145,13 @@ object HanzioOtaCrypto {
     }
 
     if (expectedMajor != null) {
-      val actualMajor = obj.optInt("major", -1)
+      val actualMajor = strictInt(obj, "major") ?: -1
       if (actualMajor != expectedMajor) {
         throw HanzioOtaCryptoException("OTA payload major mismatch: expected $expectedMajor, got $actualMajor")
       }
     }
 
-    val revision = obj.optInt("revision", 0)
+    val revision = strictInt(obj, "revision") ?: 0
     if (revision < 1 || (minRevision > 0 && revision < minRevision)) {
       throw HanzioOtaCryptoException("OTA payload revision regression: $revision < $minRevision")
     }

@@ -15,8 +15,8 @@ export function readOtaConfig(root: string): OtaAppConfig {
   if (!raw.app || typeof raw.app !== 'string') {
     throw new Error('ota.json: "app" must be a non-empty string');
   }
-  if (!raw.baseUrl || typeof raw.baseUrl !== 'string' || !/^https?:\/\//.test(raw.baseUrl)) {
-    throw new Error('ota.json: "baseUrl" must be an http(s) URL');
+  if (!raw.baseUrl || typeof raw.baseUrl !== 'string' || !/^https:\/\//.test(raw.baseUrl)) {
+    throw new Error('ota.json: "baseUrl" must be an https:// URL');
   }
   const productionChannel = raw.productionChannel ?? raw.channel ?? 'production';
   const channel = raw.channel ?? productionChannel;

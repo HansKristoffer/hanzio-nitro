@@ -93,6 +93,77 @@ public struct HanzioOtaPersistedState: Codable, Equatable, Sendable {
       pinnedSha256: nil
     )
   }
+
+  public init(
+    installId: String,
+    storedFingerprint: String,
+    storedBuildId: String,
+    activeSha256: String?,
+    activeVersion: String?,
+    lastKnownGoodSha256: String?,
+    lastKnownGoodVersion: String?,
+    stagedTargetSha256: String?,
+    stagedVersion: String?,
+    confirmed: Bool,
+    unconfirmedForegroundBoots: Int,
+    evaluatingInProgress: Bool,
+    blacklistedSha256s: [String],
+    rolledBackSha256: String?,
+    rolledBackVersion: String?,
+    lastVerifiedPolicyRevision: Int,
+    lastVerifiedTrackRevision: Int,
+    cachedMinMajor: Int,
+    cachedStoreUrl: String?,
+    channelOverride: String?,
+    pinnedSha256: String?
+  ) {
+    self.installId = installId
+    self.storedFingerprint = storedFingerprint
+    self.storedBuildId = storedBuildId
+    self.activeSha256 = activeSha256
+    self.activeVersion = activeVersion
+    self.lastKnownGoodSha256 = lastKnownGoodSha256
+    self.lastKnownGoodVersion = lastKnownGoodVersion
+    self.stagedTargetSha256 = stagedTargetSha256
+    self.stagedVersion = stagedVersion
+    self.confirmed = confirmed
+    self.unconfirmedForegroundBoots = unconfirmedForegroundBoots
+    self.evaluatingInProgress = evaluatingInProgress
+    self.blacklistedSha256s = blacklistedSha256s
+    self.rolledBackSha256 = rolledBackSha256
+    self.rolledBackVersion = rolledBackVersion
+    self.lastVerifiedPolicyRevision = lastVerifiedPolicyRevision
+    self.lastVerifiedTrackRevision = lastVerifiedTrackRevision
+    self.cachedMinMajor = cachedMinMajor
+    self.cachedStoreUrl = cachedStoreUrl
+    self.channelOverride = channelOverride
+    self.pinnedSha256 = pinnedSha256
+  }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    self.installId = try c.decode(String.self, forKey: .installId)
+    self.storedFingerprint = try c.decodeIfPresent(String.self, forKey: .storedFingerprint) ?? ""
+    self.storedBuildId = try c.decodeIfPresent(String.self, forKey: .storedBuildId) ?? ""
+    self.activeSha256 = try c.decodeIfPresent(String.self, forKey: .activeSha256)
+    self.activeVersion = try c.decodeIfPresent(String.self, forKey: .activeVersion)
+    self.lastKnownGoodSha256 = try c.decodeIfPresent(String.self, forKey: .lastKnownGoodSha256)
+    self.lastKnownGoodVersion = try c.decodeIfPresent(String.self, forKey: .lastKnownGoodVersion)
+    self.stagedTargetSha256 = try c.decodeIfPresent(String.self, forKey: .stagedTargetSha256)
+    self.stagedVersion = try c.decodeIfPresent(String.self, forKey: .stagedVersion)
+    self.confirmed = try c.decodeIfPresent(Bool.self, forKey: .confirmed) ?? true
+    self.unconfirmedForegroundBoots = try c.decodeIfPresent(Int.self, forKey: .unconfirmedForegroundBoots) ?? 0
+    self.evaluatingInProgress = try c.decodeIfPresent(Bool.self, forKey: .evaluatingInProgress) ?? false
+    self.blacklistedSha256s = try c.decodeIfPresent([String].self, forKey: .blacklistedSha256s) ?? []
+    self.rolledBackSha256 = try c.decodeIfPresent(String.self, forKey: .rolledBackSha256)
+    self.rolledBackVersion = try c.decodeIfPresent(String.self, forKey: .rolledBackVersion)
+    self.lastVerifiedPolicyRevision = try c.decodeIfPresent(Int.self, forKey: .lastVerifiedPolicyRevision) ?? 0
+    self.lastVerifiedTrackRevision = try c.decodeIfPresent(Int.self, forKey: .lastVerifiedTrackRevision) ?? 0
+    self.cachedMinMajor = try c.decodeIfPresent(Int.self, forKey: .cachedMinMajor) ?? 0
+    self.cachedStoreUrl = try c.decodeIfPresent(String.self, forKey: .cachedStoreUrl)
+    self.channelOverride = try c.decodeIfPresent(String.self, forKey: .channelOverride)
+    self.pinnedSha256 = try c.decodeIfPresent(String.self, forKey: .pinnedSha256)
+  }
 }
 
 public struct HanzioOtaLaunchSelection: Equatable, Sendable {
@@ -127,7 +198,18 @@ public final class HanzioOtaStore {
   private var launchStatus: String = "disabled"
   private var countedCurrentRuntimeLaunch = false
   private var rollbackPending = false
+  private var pendingRollbackLaunch = false
   private var verifiedReleasesBySha: [String: HanzioOtaVerifiedReleaseRecord] = [:]
+
+  public static func isValidChannel(_ channel: String) -> Bool {
+    guard !channel.isEmpty, channel.count <= 64 else { return false }
+    guard let first = channel.unicodeScalars.first,
+          CharacterSet.alphanumerics.contains(first) else {
+      return false
+    }
+    let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "._-"))
+    return channel.unicodeScalars.allSatisfy { allowed.contains($0) }
+  }
 
   public init(baseDirectory: URL, config: HanzioOtaStampedConfig?) {
     self.baseDirectory = baseDirectory
@@ -146,15 +228,30 @@ public final class HanzioOtaStore {
 
     let stateURL = self.stateFileURL
     if fileManager.fileExists(atPath: stateURL.path) {
+      let data: Data
       do {
-        let data = try Data(contentsOf: stateURL)
-        let decoded = try JSONDecoder().decode(HanzioOtaPersistedState.self, from: data)
-        self.state = decoded
+        data = try Data(contentsOf: stateURL)
       } catch {
         // Pre-first-unlock or unreadable file: fail closed to embedded without overwriting state.
         self.stateLoadUnreadable = true
         self.launchStatus = "embedded"
         return
+      }
+      do {
+        self.state = try JSONDecoder().decode(HanzioOtaPersistedState.self, from: data)
+      } catch {
+        // Corrupt or schema-incompatible JSON on a readable file: recover cleanly so the install heals.
+        var recovered = HanzioOtaPersistedState.initial(
+          fingerprint: config.fingerprint,
+          buildId: config.buildId
+        )
+        if let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let existingInstallId = raw["installId"] as? String,
+           !existingInstallId.isEmpty {
+          recovered.installId = existingInstallId
+        }
+        self.state = recovered
+        persistLocked()
       }
     } else {
       persistLocked()
@@ -228,9 +325,14 @@ public final class HanzioOtaStore {
 
     countedCurrentRuntimeLaunch = false
     rollbackPending = false
+    var rolledBackThisLaunch = pendingRollbackLaunch
+    pendingRollbackLaunch = false
 
     // 1. Promote staged target on cold start.
     if let staged = state.stagedTargetSha256 {
+      rolledBackThisLaunch = false
+      state.rolledBackSha256 = nil
+      state.rolledBackVersion = nil
       if staged == hanzioOtaEmbeddedTarget {
         state.activeSha256 = nil
         state.activeVersion = nil
@@ -259,11 +361,12 @@ public final class HanzioOtaStore {
       let fileURL = bundleFileURL(fingerprint: config.fingerprint, sha256: active)
       let missingFile = !fileManager.fileExists(atPath: fileURL.path)
       let isBlacklisted = state.blacklistedSha256s.contains(active)
-      let evalDied = state.evaluatingInProgress
+      let evalDied = !state.confirmed && state.evaluatingInProgress
       let exceededForegroundThreshold = !state.confirmed && state.unconfirmedForegroundBoots >= 2
 
       if missingFile || isBlacklisted || evalDied || exceededForegroundThreshold {
         applyRollbackLocked(failedSha256: active, config: config)
+        rolledBackThisLaunch = true
       }
     }
 
@@ -273,9 +376,7 @@ public final class HanzioOtaStore {
       if fileManager.fileExists(atPath: fileURL.path) {
         state.evaluatingInProgress = true
         persistLocked()
-        if launchStatus != "rolled_back" {
-          launchStatus = "ok"
-        }
+        launchStatus = rolledBackThisLaunch ? "rolled_back" : "ok"
         return HanzioOtaLaunchSelection(bundleURL: fileURL, launchStatus: launchStatus, activeSha256: active)
       }
       // Fallback if file vanished unexpectedly.
@@ -285,9 +386,7 @@ public final class HanzioOtaStore {
       persistLocked()
     }
 
-    if launchStatus != "rolled_back" {
-      launchStatus = "embedded"
-    }
+    launchStatus = rolledBackThisLaunch ? "rolled_back" : "embedded"
     return HanzioOtaLaunchSelection(bundleURL: nil, launchStatus: launchStatus, activeSha256: nil)
   }
 
@@ -330,6 +429,7 @@ public final class HanzioOtaStore {
       return false
     }
     rollbackPending = true
+    pendingRollbackLaunch = true
     applyRollbackLocked(failedSha256: active, config: config)
     return true
   }
@@ -434,6 +534,10 @@ public final class HanzioOtaStore {
     guard config != nil, !stateLoadUnreadable else { return false }
     guard let staged = state.stagedTargetSha256 else { return false }
 
+    pendingRollbackLaunch = false
+    state.rolledBackSha256 = nil
+    state.rolledBackVersion = nil
+
     if staged == hanzioOtaEmbeddedTarget {
       state.activeSha256 = nil
       state.activeVersion = nil
@@ -442,6 +546,7 @@ public final class HanzioOtaStore {
       state.confirmed = true
       state.unconfirmedForegroundBoots = 0
       state.evaluatingInProgress = false
+      launchStatus = "embedded"
     } else {
       state.activeSha256 = staged
       state.activeVersion = state.stagedVersion
@@ -450,6 +555,7 @@ public final class HanzioOtaStore {
       state.confirmed = false
       state.unconfirmedForegroundBoots = 0
       state.evaluatingInProgress = false
+      launchStatus = "ok"
     }
     persistLocked()
     return true
@@ -461,6 +567,9 @@ public final class HanzioOtaStore {
     guard let config, config.allowDevMenu else {
       throw NSError(domain: "HanzioOta", code: 3, userInfo: [NSLocalizedDescriptionKey: "Dev menu is disabled on this build"])
     }
+    guard Self.isValidChannel(channel) else {
+      throw NSError(domain: "HanzioOta", code: 4, userInfo: [NSLocalizedDescriptionKey: "Invalid OTA channel name"])
+    }
     guard !stateLoadUnreadable else { return }
 
     let currentChannel = state.channelOverride ?? config.channel
@@ -471,6 +580,8 @@ public final class HanzioOtaStore {
       state.lastVerifiedTrackRevision = 0
       state.lastVerifiedPolicyRevision = 0
       state.channelOverride = (channel == config.channel) ? nil : channel
+    } else if let pin = pinnedSha256, pin != hanzioOtaEmbeddedTarget {
+      state.blacklistedSha256s.removeAll { $0 == pin }
     }
     state.pinnedSha256 = pinnedSha256
     persistLocked()
@@ -480,15 +591,19 @@ public final class HanzioOtaStore {
     lock.lock()
     defer { lock.unlock() }
     guard let config, config.allowDevMenu, !stateLoadUnreadable else { return false }
+    pendingRollbackLaunch = false
     state.channelOverride = nil
     state.pinnedSha256 = nil
     state.lastKnownGoodSha256 = nil
     state.lastKnownGoodVersion = nil
     state.blacklistedSha256s = []
+    state.rolledBackSha256 = nil
+    state.rolledBackVersion = nil
     state.lastVerifiedTrackRevision = 0
     state.lastVerifiedPolicyRevision = 0
     state.stagedTargetSha256 = hanzioOtaEmbeddedTarget
     state.stagedVersion = nil
+    launchStatus = "embedded"
     persistLocked()
     return true
   }

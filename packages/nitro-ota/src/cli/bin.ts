@@ -55,6 +55,15 @@ function boolFlag(flags: Record<string, string | boolean>, key: string): boolean
   return flags[key] === true || flags[key] === 'true';
 }
 
+function intFlag(flags: Record<string, string | boolean>, key: string): number | undefined {
+  const raw = strFlag(flags, key);
+  if (raw === undefined) return undefined;
+  if (!/^-?\d+$/.test(raw)) {
+    throw new Error(`--${key} must be an integer (got "${raw}")`);
+  }
+  return Number.parseInt(raw, 10);
+}
+
 function requirePlatform(flags: Record<string, string | boolean>): OtaPlatform {
   const value = strFlag(flags, 'platform');
   if (value !== 'ios' && value !== 'android') {
@@ -134,8 +143,7 @@ async function main(): Promise<void> {
 
     case 'stamp': {
       const platform = requirePlatform(flags);
-      const majorRaw = strFlag(flags, 'major');
-      const major = majorRaw ? Number.parseInt(majorRaw, 10) : Number.NaN;
+      const major = intFlag(flags, 'major') ?? Number.NaN;
       const res = await stampCommand({
         root,
         platform,
@@ -201,13 +209,12 @@ async function main(): Promise<void> {
 
     case 'publish': {
       const platform = requirePlatform(flags);
-      const rolloutRaw = strFlag(flags, 'rollout');
       const res = await publishCommand({
         root,
         platform,
         channel: strFlag(flags, 'channel'),
         preview: boolFlag(flags, 'preview'),
-        rollout: rolloutRaw ? Number.parseInt(rolloutRaw, 10) : undefined,
+        rollout: intFlag(flags, 'rollout'),
         mandatory: boolFlag(flags, 'mandatory'),
         message: strFlag(flags, 'message'),
         otaOnly: boolFlag(flags, 'ota-only'),
@@ -247,13 +254,12 @@ async function main(): Promise<void> {
 
     case 'prune': {
       const platform = requirePlatform(flags);
-      const keepRaw = strFlag(flags, 'keep-tracks');
       const res = await pruneCommand({
         root,
         platform,
         channel: strFlag(flags, 'channel'),
         deleteChannel: boolFlag(flags, 'delete-channel'),
-        keepTracks: keepRaw ? Number.parseInt(keepRaw, 10) : undefined,
+        keepTracks: intFlag(flags, 'keep-tracks'),
         preview: boolFlag(flags, 'preview'),
         dryRun: boolFlag(flags, 'dry-run'),
       });

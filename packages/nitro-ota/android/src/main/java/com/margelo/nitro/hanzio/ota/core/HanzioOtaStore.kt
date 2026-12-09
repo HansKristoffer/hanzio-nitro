@@ -207,9 +207,16 @@ class HanzioOtaStore(
   private var launchStatus: String = "disabled"
   private var countedCurrentRuntimeLaunch = false
   private var rollbackPending = false
+  private var pendingRollbackLaunch = false
   private val verifiedReleasesBySha = mutableMapOf<String, HanzioOtaVerifiedReleaseRecord>()
 
   val stateFile: File = File(baseDirectory, "state.json")
+
+  companion object {
+    private val CHANNEL_REGEX = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+
+    fun isValidChannel(channel: String): Boolean = CHANNEL_REGEX.matches(channel)
+  }
 
   init {
     baseDirectory.mkdirs()
@@ -217,13 +224,29 @@ class HanzioOtaStore(
       launchStatus = "disabled"
     } else {
       if (stateFile.exists()) {
-        try {
-          state = HanzioOtaPersistedState.fromJson(stateFile.readText(Charsets.UTF_8))
+        val rawText =
+          try {
+            stateFile.readText(Charsets.UTF_8)
+          } catch (_: Exception) {
+            stateLoadUnreadable = true
+            launchStatus = "embedded"
+            null
+          }
+        if (rawText != null) {
+          try {
+            state = HanzioOtaPersistedState.fromJson(rawText)
+          } catch (_: Exception) {
+            val recovered = HanzioOtaPersistedState.initial(config.fingerprint, config.buildId)
+            try {
+              val obj = JSONObject(rawText)
+              val existingId = obj.optString("installId", "")
+              if (existingId.isNotEmpty()) recovered.installId = existingId
+            } catch (_: Exception) {}
+            state = recovered
+            persistLocked()
+          }
           launchStatus = if (state.activeSha256 == null) "embedded" else "ok"
           reconcileBinaryIdentityLocked(config)
-        } catch (_: Exception) {
-          stateLoadUnreadable = true
-          launchStatus = "embedded"
         }
       } else {
         launchStatus = "embedded"
@@ -282,10 +305,15 @@ class HanzioOtaStore(
 
     countedCurrentRuntimeLaunch = false
     rollbackPending = false
+    var rolledBackThisLaunch = pendingRollbackLaunch
+    pendingRollbackLaunch = false
 
     // 1. Promote staged target on cold start.
     val staged = state.stagedTargetSha256
     if (staged != null) {
+      rolledBackThisLaunch = false
+      state.rolledBackSha256 = null
+      state.rolledBackVersion = null
       if (staged == HANZIO_OTA_EMBEDDED_TARGET) {
         state.activeSha256 = null
         state.activeVersion = null
@@ -309,16 +337,17 @@ class HanzioOtaStore(
       }
     }
 
-    // 2. Check crash-loop or interrupted evaluation BEFORE evaluating.
+    // 2. Check crash-loop or interrupted evaluation on unconfirmed active bundle BEFORE evaluating.
     val active = state.activeSha256
     if (active != null) {
       val file = bundleFile(cfg.fingerprint, active)
       val missingFile = !file.isFile
       val isBlacklisted = state.blacklistedSha256s.contains(active)
-      val evalDied = state.evaluatingInProgress
+      val evalDied = !state.confirmed && state.evaluatingInProgress
       val exceededThreshold = !state.confirmed && state.unconfirmedForegroundBoots >= 2
       if (missingFile || isBlacklisted || evalDied || exceededThreshold) {
         applyRollbackLocked(active, cfg)
+        rolledBackThisLaunch = true
       }
     }
 
@@ -329,9 +358,7 @@ class HanzioOtaStore(
       if (file.isFile) {
         state.evaluatingInProgress = true
         persistLocked()
-        if (launchStatus != "rolled_back") {
-          launchStatus = "ok"
-        }
+        launchStatus = if (rolledBackThisLaunch) "rolled_back" else "ok"
         return HanzioOtaLaunchSelection(file, launchStatus, nextActive)
       }
       state.activeSha256 = null
@@ -340,9 +367,7 @@ class HanzioOtaStore(
       persistLocked()
     }
 
-    if (launchStatus != "rolled_back") {
-      launchStatus = "embedded"
-    }
+    launchStatus = if (rolledBackThisLaunch) "rolled_back" else "embedded"
     return HanzioOtaLaunchSelection(null, launchStatus, null)
   }
 
@@ -370,6 +395,7 @@ class HanzioOtaStore(
     val active = state.activeSha256 ?: return false
     if (onlyIfUnconfirmed && state.confirmed) return false
     rollbackPending = true
+    pendingRollbackLaunch = true
     applyRollbackLocked(active, cfg)
     return true
   }
@@ -457,6 +483,9 @@ class HanzioOtaStore(
   fun promoteStagedForReload(): Boolean = synchronized(lock) {
     if (config == null || stateLoadUnreadable) return false
     val staged = state.stagedTargetSha256 ?: return false
+    pendingRollbackLaunch = false
+    state.rolledBackSha256 = null
+    state.rolledBackVersion = null
     if (staged == HANZIO_OTA_EMBEDDED_TARGET) {
       state.activeSha256 = null
       state.activeVersion = null
@@ -465,6 +494,7 @@ class HanzioOtaStore(
       state.confirmed = true
       state.unconfirmedForegroundBoots = 0
       state.evaluatingInProgress = false
+      launchStatus = "embedded"
     } else {
       state.activeSha256 = staged
       state.activeVersion = state.stagedVersion
@@ -473,6 +503,7 @@ class HanzioOtaStore(
       state.confirmed = false
       state.unconfirmedForegroundBoots = 0
       state.evaluatingInProgress = false
+      launchStatus = "ok"
     }
     persistLocked()
     return true
@@ -483,6 +514,9 @@ class HanzioOtaStore(
     if (cfg == null || !cfg.allowDevMenu) {
       throw IllegalStateException("Dev menu is disabled on this build")
     }
+    if (!isValidChannel(channel)) {
+      throw IllegalArgumentException("Invalid OTA channel name: $channel")
+    }
     if (stateLoadUnreadable) return
     val current = state.channelOverride ?: cfg.channel
     if (channel != current) {
@@ -492,6 +526,8 @@ class HanzioOtaStore(
       state.lastVerifiedTrackRevision = 0
       state.lastVerifiedPolicyRevision = 0
       state.channelOverride = if (channel == cfg.channel) null else channel
+    } else if (pinnedSha256 != null && pinnedSha256 != HANZIO_OTA_EMBEDDED_TARGET) {
+      state.blacklistedSha256s.removeAll { it == pinnedSha256 }
     }
     state.pinnedSha256 = pinnedSha256
     persistLocked()
@@ -500,15 +536,19 @@ class HanzioOtaStore(
   fun resetDevTarget(): Boolean = synchronized(lock) {
     val cfg = config
     if (cfg == null || !cfg.allowDevMenu || stateLoadUnreadable) return false
+    pendingRollbackLaunch = false
     state.channelOverride = null
     state.pinnedSha256 = null
     state.lastKnownGoodSha256 = null
     state.lastKnownGoodVersion = null
     state.blacklistedSha256s.clear()
+    state.rolledBackSha256 = null
+    state.rolledBackVersion = null
     state.lastVerifiedTrackRevision = 0
     state.lastVerifiedPolicyRevision = 0
     state.stagedTargetSha256 = HANZIO_OTA_EMBEDDED_TARGET
     state.stagedVersion = null
+    launchStatus = "embedded"
     persistLocked()
     return true
   }

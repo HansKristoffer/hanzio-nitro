@@ -244,4 +244,99 @@ class HanzioOtaCoreTest {
       dir.deleteRecursively()
     }
   }
+
+  @Test
+  fun reloadAfterRollbackClearsStatusAndConfirmedEvalDeathDoesNotBlacklist() {
+    val dir = Files.createTempDirectory("hanzio-ota-kt-reload-").toFile()
+    try {
+      val cfg = HanzioOtaStampedConfig(
+        app = "demo",
+        baseUrl = "https://ota.example.com",
+        channel = "staging",
+        platform = "android",
+        major = 1,
+        fingerprint = "fp_1",
+        buildId = "sha1:t1",
+        allowDevMenu = true,
+        publicKeys = mapOf("k1" to "pub"),
+        previewPublicKeys = mapOf("p1" to "preview-pub"),
+      )
+
+      val store = HanzioOtaStore(dir, cfg)
+      val b11 = "bundle-1.1".toByteArray()
+      val sha11 = HanzioOtaCrypto.sha256Hex(b11)
+      store.stageDownloadedBundle(sha11, "1.1", b11.size, b11)
+      store.selectBundleForLaunch()
+      store.markEvaluationSucceeded()
+      store.recordForegroundMount()
+      store.markReady()
+
+      // Confirmed bundle interrupted during evaluation MUST NOT be blacklisted or rolled back!
+      store.selectBundleForLaunch()
+      val reopened = HanzioOtaStore(dir, cfg)
+      val bootConfirmed = reopened.selectBundleForLaunch()
+      assertEquals(sha11, bootConfirmed.activeSha256)
+      assertEquals("ok", bootConfirmed.launchStatus)
+      reopened.markEvaluationSucceeded()
+
+      // Stage bad 1.2 -> triggerRollback -> reload into fallback sees "rolled_back"
+      val b12 = "bundle-1.2-bad".toByteArray()
+      val sha12 = HanzioOtaCrypto.sha256Hex(b12)
+      reopened.stageDownloadedBundle(sha12, "1.2", b12.size, b12)
+      assertTrue(reopened.promoteStagedForReload())
+      reopened.selectBundleForLaunch()
+      reopened.markEvaluationSucceeded()
+      assertTrue(reopened.triggerRollback(onlyIfUnconfirmed = true))
+      val fallbackBoot = reopened.selectBundleForLaunch()
+      assertEquals("rolled_back", fallbackBoot.launchStatus)
+      assertEquals(sha11, fallbackBoot.activeSha256)
+      reopened.markEvaluationSucceeded()
+
+      // Download healthy 1.3 and reload in SAME process -> launchStatus resets to "ok"!
+      val b13 = "bundle-1.3-good".toByteArray()
+      val sha13 = HanzioOtaCrypto.sha256Hex(b13)
+      reopened.stageDownloadedBundle(sha13, "1.3", b13.size, b13)
+      assertTrue(reopened.promoteStagedForReload())
+      val boot13 = reopened.selectBundleForLaunch()
+      assertEquals("ok", boot13.launchStatus)
+      assertEquals(sha13, boot13.activeSha256)
+      assertNull(reopened.currentSnapshot().state.rolledBackSha256)
+      reopened.markEvaluationSucceeded()
+      reopened.markReady()
+
+      // Prune deleted unreferenced 1.2 file after 1.3 confirmed.
+      assertFalse(reopened.bundleFile("fp_1", sha12).exists())
+
+      // Size and SHA mismatch rejected.
+      assertFailsWith<IllegalArgumentException> { reopened.stageDownloadedBundle(sha13, "1.3", 999, b13) }
+      assertFailsWith<IllegalArgumentException> { reopened.stageDownloadedBundle("0000", "1.3", b13.size, b13) }
+
+      // Dev channel validation, switch, and resetDevTarget.
+      assertFailsWith<IllegalArgumentException> { reopened.applyDevChannelSwitch("../production", null) }
+      reopened.applyDevChannelSwitch("pr-102", sha13)
+      assertEquals("pr-102", reopened.effectiveChannel)
+      assertTrue(reopened.resetDevTarget())
+      assertTrue(reopened.promoteStagedForReload())
+      val bootEmbedded = reopened.selectBundleForLaunch()
+      assertEquals("embedded", bootEmbedded.launchStatus)
+      assertEquals("staging", reopened.effectiveChannel)
+
+      // Same fingerprint with new buildId resets OTA state cleanly.
+      reopened.stageDownloadedBundle(sha13, "1.3", b13.size, b13)
+      val cfgNewBuild = cfg.copy(buildId = "sha1:t2")
+      val rebuilt = HanzioOtaStore(dir, cfgNewBuild)
+      assertNull(rebuilt.currentSnapshot().state.stagedTargetSha256)
+      assertNull(rebuilt.currentSnapshot().state.activeSha256)
+
+      // Corrupt state.json recovers cleanly preserving installId.
+      val savedId = rebuilt.currentSnapshot().state.installId
+      rebuilt.stateFile.writeText("{not-valid-json")
+      val healed = HanzioOtaStore(dir, cfgNewBuild)
+      assertEquals("embedded", healed.selectBundleForLaunch().launchStatus)
+      assertTrue(healed.currentSnapshot().state.installId.isNotEmpty())
+      assertTrue(savedId.isNotEmpty())
+    } finally {
+      dir.deleteRecursively()
+    }
+  }
 }

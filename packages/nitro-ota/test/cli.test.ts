@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   decideCommand,
   fingerprintCommand,
+  initPatchCommand,
   inspectCommand,
   prReportCommand,
   pruneCommand,
@@ -16,10 +17,11 @@ import {
   syncPolicyCommand,
   type CommandRuntime,
 } from '../src/cli/commands';
-import { devIndexKey, majorsKey, policyKey, trackKey } from '../src/cli/config';
-import type { BundleRunner } from '../src/cli/fingerprint';
+import { devIndexKey, majorsKey, policyKey, readOtaConfig, trackKey } from '../src/cli/config';
+import { normalizeNativeFileContent, type BundleRunner } from '../src/cli/fingerprint';
 import { SigV4S3Client } from '../src/cli/r2';
-import { generateKeyPair, verifyEnvelope } from '../src/core/crypto';
+import { generateKeyPair, sha256Hex, verifyEnvelope } from '../src/core/crypto';
+import { selectOtaAction } from '../src/core/selection';
 import type { OtaDevIndexPayload, OtaPolicyPayload, OtaSignedEnvelope, OtaTrackPayload } from '../src/core/types';
 
 interface FakeS3Object {
@@ -29,9 +31,66 @@ interface FakeS3Object {
   cacheControl: string;
 }
 
-function startFakeS3Server() {
+function verifySigV4Request(
+  req: Request,
+  url: URL,
+  bodyBytes: Uint8Array,
+  expectedAccessKey: string,
+  secretAccessKey: string,
+): boolean {
+  const auth = req.headers.get('authorization');
+  if (!auth?.startsWith('AWS4-HMAC-SHA256 ')) return false;
+  const match = auth.match(
+    /^AWS4-HMAC-SHA256 Credential=([^/]+)\/(\d{8})\/([^/]+)\/s3\/aws4_request, SignedHeaders=([^,]+), Signature=([0-9a-f]{64})$/,
+  );
+  if (!match) return false;
+  const [, accessKey, dateStamp, region, signedHeadersRaw, providedSig] = match;
+  if (accessKey !== expectedAccessKey) return false;
+  const amzDate = req.headers.get('x-amz-date') ?? '';
+  const payloadHash = createHash('sha256').update(bodyBytes).digest('hex');
+  if (req.headers.get('x-amz-content-sha256') !== payloadHash) return false;
+
+  const signedHeaderList = signedHeadersRaw!.split(';');
+  const canonicalHeaders = signedHeaderList
+    .map((h) => {
+      const val = h === 'host' ? url.host : (req.headers.get(h) ?? '');
+      return `${h}:${val.trim()}\n`;
+    })
+    .join('');
+
+  const canonicalQuery = url.search.startsWith('?') ? url.search.slice(1) : '';
+  const canonicalRequest = [
+    req.method,
+    url.pathname,
+    canonicalQuery,
+    canonicalHeaders,
+    signedHeadersRaw!,
+    payloadHash,
+  ].join('\n');
+
+  const scope = `${dateStamp}/${region}/s3/aws4_request`;
+  const stringToSign = [
+    'AWS4-HMAC-SHA256',
+    amzDate,
+    scope,
+    createHash('sha256').update(canonicalRequest).digest('hex'),
+  ].join('\n');
+
+  const hmac = (key: string | Uint8Array, data: string) =>
+    new Uint8Array(createHmac('sha256', key).update(data).digest());
+  const kDate = hmac(`AWS4${secretAccessKey}`, dateStamp!);
+  const kRegion = hmac(kDate, region!);
+  const kService = hmac(kRegion, 's3');
+  const kSigning = hmac(kService, 'aws4_request');
+  const expectedSig = createHmac('sha256', kSigning).update(stringToSign).digest('hex');
+  return expectedSig === providedSig;
+}
+
+function startFakeS3Server(accessKey = 'test-access', secretKey = 'test-secret') {
   const store = new Map<string, FakeS3Object>();
   let failNextPutWith412Key: string | null = null;
+  let on412Injected: (() => void) | null = null;
+  let listPageSize = 1000;
 
   const server = Bun.serve({
     port: 0,
@@ -40,20 +99,26 @@ function startFakeS3Server() {
       const parts = url.pathname.replace(/^\/+/, '').split('/');
       const _bucket = parts[0];
       const key = parts.slice(1).map(decodeURIComponent).join('/');
+      const bodyBytes = req.method === 'PUT' ? new Uint8Array(await req.arrayBuffer()) : new Uint8Array(0);
 
-      // Verify SigV4 Authorization header is always present.
-      if (!req.headers.get('authorization')?.startsWith('AWS4-HMAC-SHA256 ')) {
-        return new Response('Missing SigV4 auth', { status: 403 });
+      // Cryptographically verify SigV4 HMAC-SHA256 signature on every request.
+      if (!verifySigV4Request(req, url, bodyBytes, accessKey, secretKey)) {
+        return new Response('Invalid SigV4 signature', { status: 403 });
       }
 
-      // ListObjectsV2
+      // ListObjectsV2 with optional pagination
       if (req.method === 'GET' && url.searchParams.get('list-type') === '2') {
         const prefix = url.searchParams.get('prefix') ?? '';
+        const token = Number.parseInt(url.searchParams.get('continuation-token') ?? '0', 10) || 0;
         const matching = Array.from(store.keys())
           .filter((k) => k.startsWith(prefix))
           .sort();
-        const contents = matching.map((k) => `<Contents><Key>${k}</Key></Contents>`).join('');
-        const xml = `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><IsTruncated>false</IsTruncated>${contents}</ListBucketResult>`;
+        const slice = matching.slice(token, token + listPageSize);
+        const nextIndex = token + slice.length;
+        const truncated = nextIndex < matching.length;
+        const contents = slice.map((k) => `<Contents><Key>${k}</Key></Contents>`).join('');
+        const nextXml = truncated ? `<NextContinuationToken>${nextIndex}</NextContinuationToken>` : '';
+        const xml = `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><IsTruncated>${truncated}</IsTruncated>${nextXml}${contents}</ListBucketResult>`;
         return new Response(xml, { headers: { 'content-type': 'application/xml' } });
       }
 
@@ -88,6 +153,9 @@ function startFakeS3Server() {
         const ifNoneMatch = req.headers.get('if-none-match');
         if (failNextPutWith412Key === key) {
           failNextPutWith412Key = null;
+          const hook = on412Injected;
+          on412Injected = null;
+          hook?.();
           return new Response('Injected 412', { status: 412 });
         }
         if (ifMatch && (!existing || existing.etag !== ifMatch)) {
@@ -96,10 +164,9 @@ function startFakeS3Server() {
         if (ifNoneMatch === '*' && existing) {
           return new Response('Precondition Failed', { status: 412 });
         }
-        const buf = new Uint8Array(await req.arrayBuffer());
-        const etag = `"${createHash('md5').update(buf).digest('hex')}"`;
+        const etag = `"${createHash('md5').update(bodyBytes).digest('hex')}"`;
         store.set(key, {
-          body: buf,
+          body: bodyBytes,
           etag,
           contentType: req.headers.get('content-type') ?? 'application/octet-stream',
           cacheControl: req.headers.get('cache-control') ?? '',
@@ -120,8 +187,12 @@ function startFakeS3Server() {
     server,
     store,
     endpoint: `http://127.0.0.1:${server.port}`,
-    inject412Once(key: string) {
+    inject412Once(key: string, sideEffect?: () => void) {
       failNextPutWith412Key = key;
+      on412Injected = sideEffect ?? null;
+    },
+    setListPageSize(size: number) {
+      listPageSize = size;
     },
     close() {
       server.stop(true);
@@ -461,5 +532,198 @@ describe('nitro-ota CLI & SigV4 R2 integration lifecycle', () => {
     expect(inspected.policy?.minMajor).toBe(3);
     expect(existsSync(join(workDir, 'ios/NitroUI/hanzio-ota.json'))).toBe(true);
     expect(fakeS3.store.has(majorsKey('lasauna', 'ios'))).toBe(true);
+  });
+
+  test('in-place rollout ramp, concurrent 412 ancestry re-check, mandatory embedded rollback, diverged preview, prune safety, init-patch, pagination, and fingerprint edges', async () => {
+    const rt = makeRuntime();
+    const tDir = mkdtempSync(join(tmpdir(), 'nitro-ota-edge-'));
+    try {
+      // 1. readOtaConfig rejects http:// baseUrl
+      writeFileSync(
+        join(tDir, 'ota.json'),
+        JSON.stringify({
+          app: 'edge',
+          baseUrl: 'http://insecure.example.com',
+          productionChannel: 'production',
+          channel: 'production',
+          publicKeys: { [prodKey1.keyId]: prodKey1.publicKeyBase64 },
+          signingKeyIds: [prodKey1.keyId],
+          policy: { ios: {}, android: {} },
+        }),
+      );
+      expect(() => readOtaConfig(tDir)).toThrow(/https:\/\//);
+
+      // 2. normalizeNativeFileContent preserves versionNameSuffix while normalizing versionCode/versionName
+      const gradle = 'versionCode = 7\nversionName = "2.0"\nversionNameSuffix = "-beta"\n';
+      const normalized = normalizeNativeFileContent('build.gradle.kts', Buffer.from(gradle)).toString('utf8');
+      expect(normalized).toContain('versionCode = <normalized>');
+      expect(normalized).toContain('versionName = <normalized>');
+      expect(normalized).toContain('versionNameSuffix = "-beta"');
+
+      // 3. initPatchCommand copies patch and registers patchedDependencies at lockfile root
+      writeFileSync(join(tDir, 'bun.lock'), '');
+      writeFileSync(join(tDir, 'package.json'), JSON.stringify({ name: 'root-app' }, null, 2));
+      const patched = initPatchCommand({ root: tDir });
+      expect(existsSync(patched.patchPath)).toBe(true);
+      const updatedPkg = JSON.parse(readFileSync(patched.packageJsonPath, 'utf8')) as {
+        patchedDependencies?: Record<string, string>;
+      };
+      expect(updatedPkg.patchedDependencies?.['nitro-ui-runtime@0.4.0']).toBe(
+        'patches/nitro-ui-runtime@0.4.0.patch',
+      );
+
+      // 4. ListObjectsV2 pagination with small page size returns all keys
+      fakeS3.setListPageSize(2);
+      const paginated = await storage.listObjects('lasauna/ios/');
+      expect(paginated.length).toBeGreaterThan(2);
+      fakeS3.setListPageSize(1000);
+
+      // 5. Set up isolated repo for rollout ramp, 412 ancestry race, mandatory embedded rollback, diverged preview, prune safety, and Modules/*
+      const repo = mkdtempSync(join(tmpdir(), 'nitro-ota-edge-repo-'));
+      try {
+        git(repo, ['init', '-b', 'main']);
+        mkdirSync(join(repo, 'ios/NitroUI'), { recursive: true });
+        mkdirSync(join(repo, 'android/app'), { recursive: true });
+        mkdirSync(join(repo, 'Modules/LocalFoo'), { recursive: true });
+        mkdirSync(join(repo, 'src'), { recursive: true });
+        mkdirSync(join(repo, 'assets'), { recursive: true });
+        writeFileSync(join(repo, 'assets/logo.txt'), 'logo-v1');
+        writeFileSync(join(repo, 'app.json'), JSON.stringify({ name: 'Edge' }));
+        writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: 'edge' }));
+        writeFileSync(join(repo, 'ios/NitroUI/PrivacyInfo.xcprivacy'), '<plist>v1</plist>\n');
+        writeFileSync(join(repo, 'android/gradle.properties'), 'org.gradle.jvmargs=-Xmx2g\n');
+        writeFileSync(join(repo, 'Modules/LocalFoo/nitro.json'), JSON.stringify({ cxxNamespace: ['foo'] }));
+        writeFileSync(join(repo, 'Modules/LocalFoo/Foo.swift'), 'struct Foo { let v = 1 }\n');
+        writeFileSync(join(repo, 'src/index.ts'), 'export const v = 1;\n');
+        writeFileSync(
+          join(repo, 'ota.json'),
+          JSON.stringify({
+            app: 'edgeapp',
+            baseUrl: 'https://ota.example.com',
+            productionChannel: 'production',
+            channel: 'production',
+            publicKeys: { [prodKey1.keyId]: prodKey1.publicKeyBase64 },
+            signingKeyIds: [prodKey1.keyId],
+            previewPublicKeys: { [previewKey.keyId]: previewKey.publicKeyBase64 },
+            previewSigningKeyIds: [previewKey.keyId],
+            policy: { ios: {}, android: {} },
+          }),
+        );
+        git(repo, ['add', '.']);
+        git(repo, ['commit', '-m', 'init']);
+
+        // Default Modules/* and .xcprivacy/.properties affect fingerprint!
+        const fpIos1 = await fingerprintCommand({ root: repo, platform: 'ios' }, rt);
+        expect(Object.keys(fpIos1.sources)).toContain('module:Modules/LocalFoo');
+        const fpAnd1 = await fingerprintCommand({ root: repo, platform: 'android' }, rt);
+        writeFileSync(join(repo, 'android/gradle.properties'), 'org.gradle.jvmargs=-Xmx4g\n');
+        const fpAnd2 = await fingerprintCommand({ root: repo, platform: 'android' }, rt);
+        expect(fpAnd2.fingerprint).not.toBe(fpAnd1.fingerprint);
+        writeFileSync(join(repo, 'android/gradle.properties'), 'org.gradle.jvmargs=-Xmx2g\n');
+
+        await reserveMajorCommand({ root: repo, platform: 'ios' }, rt);
+
+        // Publish 1.1 at rollout=10, then ramp rollout=100 + mandatory=true on SAME commit -> updates in place (stays 1.1)!
+        const p10 = await publishCommand({ root: repo, platform: 'ios', rollout: 10 }, rt);
+        expect(p10.release.version).toBe('1.1');
+        expect(p10.release.rollout).toBe(10);
+        expect(p10.release.mandatory).toBe(false);
+
+        const p100 = await publishCommand({ root: repo, platform: 'ios', rollout: 100, mandatory: true }, rt);
+        expect(p100.deduplicated).toBe(false);
+        expect(p100.release.version).toBe('1.1');
+        expect(p100.release.rollout).toBe(100);
+        expect(p100.release.mandatory).toBe(true);
+
+        // Second diverged publish on pr-200 preview channel succeeds!
+        git(repo, ['checkout', '-b', 'pr-a']);
+        writeFileSync(join(repo, 'src/index.ts'), 'export const v = "pr-a";\n');
+        git(repo, ['add', 'src/index.ts']);
+        git(repo, ['commit', '-m', 'pr a']);
+        const pr1 = await publishCommand({ root: repo, platform: 'ios', channel: 'pr-200', preview: true }, rt);
+        expect(pr1.release.version).toBe('1.pr-200.1');
+
+        git(repo, ['checkout', 'main']);
+        git(repo, ['checkout', '-b', 'pr-b']);
+        writeFileSync(join(repo, 'src/index.ts'), 'export const v = "pr-b";\n');
+        git(repo, ['add', 'src/index.ts']);
+        git(repo, ['commit', '-m', 'pr b']);
+        const pr2 = await publishCommand({ root: repo, platform: 'ios', channel: 'pr-200', preview: true }, rt);
+        expect(pr2.release.version).toBe('1.pr-200.2');
+
+        // Concurrent 412 race: commit A passes pre-check, then commit B (diverged) lands on track before A's PUT -> A's retry MUST reject!
+        const shaA = git(repo, ['rev-parse', 'pr-a']);
+        const shaB = git(repo, ['rev-parse', 'pr-b']);
+        const prodTrackKey = trackKey('edgeapp', 'ios', 'production', fpIos1.fingerprint);
+        // Simulate B already landing during A's PUT conflict by overwriting the track on the injected 412.
+        const bPubPromise = async () => {
+          await publishCommand(
+            { root: repo, platform: 'ios', channel: 'production', gitSha: shaB, allowDiverged: true },
+            rt,
+          );
+        };
+        await bPubPromise();
+        // Now make another commit C on pr-a (ancestor of nothing relative to shaB) and test direct 412 re-check by injecting B on retry.
+        // Roll track back to 1.1 first so shaA passes pre-check, then swap in shaB's track when 412 fires!
+        const trackWithB = fakeS3.store.get(prodTrackKey)!;
+        await rollbackCommand({ root: repo, platform: 'ios', to: '1.1' }, rt);
+        fakeS3.inject412Once(prodTrackKey, () => {
+          fakeS3.store.set(prodTrackKey, trackWithB);
+        });
+        await expect(
+          publishCommand({ root: repo, platform: 'ios', channel: 'production', gitSha: shaA }, rt),
+        ).rejects.toThrow(/does not contain live OTA/i);
+
+        // Mandatory rollback to embedded propagates revertMandatory: true into selectOtaAction!
+        const rbEmb = await rollbackCommand(
+          { root: repo, platform: 'ios', to: 'embedded', mandatory: true },
+          rt,
+        );
+        expect(rbEmb.track.releases).toEqual([]);
+        expect(rbEmb.track.revertMandatory).toBe(true);
+        const sel = selectOtaAction({
+          disabled: false,
+          major: 1,
+          activeSha256: p100.release.sha256,
+          stagedTargetSha256: null,
+          pinnedSha256: null,
+          allowDevMenu: false,
+          installId: 'dev-1',
+          blacklistedSha256s: [],
+          policy: null,
+          cachedMinMajor: 0,
+          cachedStoreUrl: null,
+          track: rbEmb.track,
+          offline: false,
+          sha256Hex,
+        });
+        expect(sel).toEqual({ status: 'revert-to-embedded', mandatory: true });
+
+        // Prune rejects --keep-tracks 0 and skips bundle deletion when an unverified track is present.
+        await expect(
+          pruneCommand({ root: repo, platform: 'ios', channel: 'production', keepTracks: 0 }, rt),
+        ).rejects.toThrow(/--keep-tracks/);
+
+        fakeS3.store.set(trackKey('edgeapp', 'ios', 'production', 'deadbeef'.repeat(8)), {
+          body: new TextEncoder().encode('{"payload":"e30=","signatures":[]}'),
+          etag: '"corrupt"',
+          contentType: 'application/json',
+          cacheControl: '',
+        });
+        const bundleCountBefore = Array.from(fakeS3.store.keys()).filter((k) =>
+          k.startsWith('edgeapp/ios/production/bundles/'),
+        ).length;
+        expect(bundleCountBefore).toBeGreaterThan(0);
+        await pruneCommand({ root: repo, platform: 'ios', channel: 'production' }, rt);
+        const bundleCountAfter = Array.from(fakeS3.store.keys()).filter((k) =>
+          k.startsWith('edgeapp/ios/production/bundles/'),
+        ).length;
+        expect(bundleCountAfter).toBe(bundleCountBefore);
+      } finally {
+        rmSync(repo, { recursive: true, force: true });
+      }
+    } finally {
+      rmSync(tDir, { recursive: true, force: true });
+    }
   });
 });

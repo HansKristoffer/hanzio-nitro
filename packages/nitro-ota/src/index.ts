@@ -153,7 +153,8 @@ function parseBlacklisted(json: string): string[] {
   }
 }
 
-function wrapNativeOta(native: HanzioOtaNative): OtaClient {
+/** Wrap a `HanzioOtaNative` binding into an `OtaClient` (exported for tests). */
+export function wrapNativeOta(native: HanzioOtaNative): OtaClient {
   return {
     getState() {
       return mapNativeState(native.getState());

@@ -78,7 +78,7 @@ export interface SelectionInput {
   policy: Pick<OtaPolicyPayload, 'minMajor' | 'storeUrl'> | null;
   cachedMinMajor: number;
   cachedStoreUrl: string | null;
-  track: Pick<OtaTrackPayload, 'major' | 'releases'> | null;
+  track: Pick<OtaTrackPayload, 'major' | 'releases' | 'revertMandatory'> | null;
   offline: boolean;
   sha256Hex: (input: string) => string;
 }
@@ -156,7 +156,7 @@ export function selectOtaAction(input: SelectionInput): OtaCheckResult {
       return { status: 'up-to-date' };
     }
     // Track has no eligible release (e.g. rolled back to embedded or rollout pulled to 0).
-    return { status: 'revert-to-embedded', mandatory: false };
+    return { status: 'revert-to-embedded', mandatory: Boolean(input.track.revertMandatory) };
   }
 
   if (selected.sha256 === input.activeSha256) {
