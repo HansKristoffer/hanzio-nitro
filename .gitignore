@@ -5,3 +5,5 @@ node_modules/
 *.log
 coverage/
 dist/
+.gradle/
+packages/nitro-ota/android-tests/build/

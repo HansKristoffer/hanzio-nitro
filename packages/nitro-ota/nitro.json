@@ -1,0 +1,13 @@
+{
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "environment": "bare",
+  "cxxNamespace": ["hanzio", "ota"],
+  "apple": {
+    "moduleName": "HanzioOta"
+  },
+  "android": {
+    "namespace": ["hanzio", "ota"],
+    "cxxLibName": "HanzioOta"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm", "**/swift-tests", "**/android-tests"]
+}

@@ -1,0 +1,164 @@
+diff --git a/Sources/NitroUIRuntime/NitroUIAppDelegate.swift b/Sources/NitroUIRuntime/NitroUIAppDelegate.swift
+index 93dd014..fffaea4 100644
+--- a/Sources/NitroUIRuntime/NitroUIAppDelegate.swift
++++ b/Sources/NitroUIRuntime/NitroUIAppDelegate.swift
+@@ -56,16 +56,65 @@ open class NitroUIAppDelegate: UIResponder, UIApplicationDelegate, @MainActor Ru
+     }
+   }
+ 
++  /// Selects the release JavaScript bytecode URL. Defaults to embedded `main.hbc`.
++  open func releaseBundleURL() -> URL {
++    Bundle.main.bundleURL.appendingPathComponent("main.hbc")
++  }
++
++  /// Called immediately after release JavaScript evaluation succeeds.
++  open func didEvaluateReleaseBundle(at url: URL) {}
++
++  /// Called when release JavaScript evaluation fails. Return `true` to recreate `JSRuntime` and retry `releaseBundleURL()`.
++  open func shouldRetryReleaseBundle(at url: URL, after error: Error) -> Bool {
++    false
++  }
++
++  /// Called right before `RegisterRootCallback.onSceneCreated` mounts a release window.
++  open func willMountReleaseRootWindow() {}
++
++  /// Called if `RegisterRootCallback.onSceneCreated` throws in Release. Return `true` to recreate `JSRuntime` with fallback `releaseBundleURL()` and retry once.
++  open func shouldRetryReleaseMount(after error: Error) -> Bool {
++    false
++  }
++
++  internal func recoverReleaseRuntimeForMountRetry() {
++    #if !DEBUG
++    runtime = JSRuntime()
++    let fallbackURL = releaseBundleURL()
++    do {
++      _ = try runtime.runJavaScript(fromFileURL: fallbackURL, sourceURL: fallbackURL)
++      didEvaluateReleaseBundle(at: fallbackURL)
++    } catch {
++      fatalError("Could not start fallback NitroUI release: \(error)")
++    }
++    #endif
++  }
++
+   private func runJavaScript() {
+     #if DEBUG
+-    let file = "main.js"
++    let url = Bundle.main.bundleURL.appendingPathComponent("main.js")
+     #else
+-    let file = "main.hbc"
++    let url = releaseBundleURL()
+     #endif
+-    let url = Bundle.main.bundleURL.appendingPathComponent(file)
+     do {
+       _ = try runtime.runJavaScript(fromFileURL: url, sourceURL: url)
++      #if !DEBUG
++      didEvaluateReleaseBundle(at: url)
++      #endif
+     } catch {
++      #if !DEBUG
++      if shouldRetryReleaseBundle(at: url, after: error) {
++        runtime = JSRuntime()
++        let fallbackURL = releaseBundleURL()
++        do {
++          _ = try runtime.runJavaScript(fromFileURL: fallbackURL, sourceURL: fallbackURL)
++          didEvaluateReleaseBundle(at: fallbackURL)
++          return
++        } catch {
++          fatalError("Could not start fallback NitroUI release: \(error)")
++        }
++      }
++      #endif
+       fatalError("Could not start NitroUI: \(error)")
+     }
+   }
+diff --git a/Sources/NitroUIRuntime/NitroUISceneDelegate.swift b/Sources/NitroUIRuntime/NitroUISceneDelegate.swift
+index fa0ca59..bcc37cb 100644
+--- a/Sources/NitroUIRuntime/NitroUISceneDelegate.swift
++++ b/Sources/NitroUIRuntime/NitroUISceneDelegate.swift
+@@ -29,11 +29,29 @@ open class NitroUISceneDelegate: UIResponder, UIWindowSceneDelegate {
+   }
+ 
+   func mountRoot(in scene: UIWindowScene) {
++    #if !DEBUG
++    let appDelegate = UIApplication.shared.delegate as? NitroUIAppDelegate
++    appDelegate?.willMountReleaseRootWindow()
++    #endif
+     do {
+       let window = try RegisterRootCallback.onSceneCreated(scene)
+       window.makeKeyAndVisible()
+       self.window = window
+     } catch {
++      #if !DEBUG
++      if let appDelegate = UIApplication.shared.delegate as? NitroUIAppDelegate,
++         appDelegate.shouldRetryReleaseMount(after: error) {
++        appDelegate.recoverReleaseRuntimeForMountRetry()
++        do {
++          let window = try RegisterRootCallback.onSceneCreated(scene)
++          window.makeKeyAndVisible()
++          self.window = window
++          return
++        } catch {
++          fatalError("Could not mount fallback NitroUI: \(error)")
++        }
++      }
++      #endif
+       fatalError("Could not mount NitroUI: \(error)")
+     }
+   }
+diff --git a/android/src/main/java/com/margelo/nitroui/runtime/NitroActivity.kt b/android/src/main/java/com/margelo/nitroui/runtime/NitroActivity.kt
+index a7b16bd..42647ae 100644
+--- a/android/src/main/java/com/margelo/nitroui/runtime/NitroActivity.kt
++++ b/android/src/main/java/com/margelo/nitroui/runtime/NitroActivity.kt
+@@ -14,6 +14,7 @@ import androidx.lifecycle.LifecycleEventObserver
+ import androidx.lifecycle.ViewModelProvider
+ import com.margelo.nitro.renderer.AndroidHost
+ import com.margelo.nitro.renderer.HybridApplication
++import java.io.File
+ 
+ /** Hosts a JS application whose runtime survives Activity recreation. */
+ open class NitroActivity : AppCompatActivity() {
+@@ -60,14 +61,42 @@ open class NitroActivity : AppCompatActivity() {
+     if (BuildConfig.DEBUG) DevServerStart.start(this) else startBundled()
+   }
+ 
+-  private fun startBundled() {
++  /** Returns an on-disk OTA bytecode file to evaluate, or null to run the embedded APK asset. */
++  protected open fun releaseBundleFile(): File? = null
++
++  /** Called after release bundle evaluation and initial window creation succeed. */
++  protected open fun didStartReleaseBundle(file: File?) {}
++
++  /** Called when evaluating an OTA file or creating its window fails. Return true to retry with a fresh JSRuntime. */
++  protected open fun shouldRetryReleaseBundle(file: File, error: Throwable): Boolean = false
++
++  private fun evaluateAndMount(file: File?) {
+     session.close()
+     val runtime = JSRuntime(this)
+     session.runtime = runtime
+-    runtime.evaluateAsset(applicationContext.assets, bundleAsset)
++    if (file != null) {
++      runtime.evaluateFile(file.absolutePath)
++    } else {
++      runtime.evaluateAsset(applicationContext.assets, bundleAsset)
++    }
+     val window = HybridApplication.createWindow()
+     session.window = window
+     window.makeKeyAndVisible()
++    didStartReleaseBundle(file)
++  }
++
++  private fun startBundled() {
++    val selected = releaseBundleFile()
++    try {
++      evaluateAndMount(selected)
++    } catch (error: Throwable) {
++      if (selected != null && shouldRetryReleaseBundle(selected, error)) {
++        val fallback = releaseBundleFile()
++        evaluateAndMount(fallback)
++        return
++      }
++      throw error
++    }
+   }
+ 
+   private fun reload() {

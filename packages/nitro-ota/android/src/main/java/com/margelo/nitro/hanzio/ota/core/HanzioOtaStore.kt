@@ -1,0 +1,618 @@
+package com.margelo.nitro.hanzio.ota.core
+
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
+
+const val HANZIO_OTA_EMBEDDED_TARGET = "__embedded__"
+
+data class HanzioOtaStampedConfig(
+  val schema: Int = 1,
+  val app: String,
+  val baseUrl: String,
+  val channel: String,
+  val platform: String,
+  val major: Int,
+  val fingerprint: String,
+  val buildId: String,
+  val allowDevMenu: Boolean,
+  val publicKeys: Map<String, String>,
+  val previewPublicKeys: Map<String, String>? = null,
+  val bootWatchdogMs: Int = 10_000,
+) {
+  companion object {
+    fun fromJson(json: String): HanzioOtaStampedConfig? {
+      return try {
+        val obj = JSONObject(json)
+        val schema = obj.optInt("schema", -1)
+        val major = obj.optInt("major", 0)
+        val fp = obj.optString("fingerprint", "")
+        val pubObj = obj.optJSONObject("publicKeys") ?: return null
+        if (schema != 1 || major < 1 || fp.isEmpty() || pubObj.length() == 0) return null
+
+        val publicKeys = mutableMapOf<String, String>()
+        val keys = pubObj.keys()
+        while (keys.hasNext()) {
+          val k = keys.next()
+          publicKeys[k] = pubObj.getString(k)
+        }
+
+        val previewObj = obj.optJSONObject("previewPublicKeys")
+        val previewKeys =
+          if (previewObj != null && previewObj.length() > 0) {
+            val map = mutableMapOf<String, String>()
+            val pk = previewObj.keys()
+            while (pk.hasNext()) {
+              val k = pk.next()
+              map[k] = previewObj.getString(k)
+            }
+            map
+          } else {
+            null
+          }
+
+        HanzioOtaStampedConfig(
+          schema = schema,
+          app = obj.getString("app"),
+          baseUrl = obj.getString("baseUrl"),
+          channel = obj.getString("channel"),
+          platform = obj.getString("platform"),
+          major = major,
+          fingerprint = fp,
+          buildId = obj.optString("buildId", ""),
+          allowDevMenu = obj.optBoolean("allowDevMenu", false),
+          publicKeys = publicKeys,
+          previewPublicKeys = previewKeys,
+          bootWatchdogMs = obj.optInt("bootWatchdogMs", 10_000),
+        )
+      } catch (_: Exception) {
+        null
+      }
+    }
+  }
+}
+
+data class HanzioOtaPersistedState(
+  var installId: String,
+  var storedFingerprint: String,
+  var storedBuildId: String,
+  var activeSha256: String? = null,
+  var activeVersion: String? = null,
+  var lastKnownGoodSha256: String? = null,
+  var lastKnownGoodVersion: String? = null,
+  var stagedTargetSha256: String? = null,
+  var stagedVersion: String? = null,
+  var confirmed: Boolean = true,
+  var unconfirmedForegroundBoots: Int = 0,
+  var evaluatingInProgress: Boolean = false,
+  var blacklistedSha256s: MutableList<String> = mutableListOf(),
+  var rolledBackSha256: String? = null,
+  var rolledBackVersion: String? = null,
+  var lastVerifiedPolicyRevision: Int = 0,
+  var lastVerifiedTrackRevision: Int = 0,
+  var cachedMinMajor: Int = 0,
+  var cachedStoreUrl: String? = null,
+  var channelOverride: String? = null,
+  var pinnedSha256: String? = null,
+) {
+  fun toJsonString(): String {
+    val obj = JSONObject()
+    obj.put("installId", installId)
+    obj.put("storedFingerprint", storedFingerprint)
+    obj.put("storedBuildId", storedBuildId)
+    putNullable(obj, "activeSha256", activeSha256)
+    putNullable(obj, "activeVersion", activeVersion)
+    putNullable(obj, "lastKnownGoodSha256", lastKnownGoodSha256)
+    putNullable(obj, "lastKnownGoodVersion", lastKnownGoodVersion)
+    putNullable(obj, "stagedTargetSha256", stagedTargetSha256)
+    putNullable(obj, "stagedVersion", stagedVersion)
+    obj.put("confirmed", confirmed)
+    obj.put("unconfirmedForegroundBoots", unconfirmedForegroundBoots)
+    obj.put("evaluatingInProgress", evaluatingInProgress)
+    obj.put("blacklistedSha256s", JSONArray(blacklistedSha256s))
+    putNullable(obj, "rolledBackSha256", rolledBackSha256)
+    putNullable(obj, "rolledBackVersion", rolledBackVersion)
+    obj.put("lastVerifiedPolicyRevision", lastVerifiedPolicyRevision)
+    obj.put("lastVerifiedTrackRevision", lastVerifiedTrackRevision)
+    obj.put("cachedMinMajor", cachedMinMajor)
+    putNullable(obj, "cachedStoreUrl", cachedStoreUrl)
+    putNullable(obj, "channelOverride", channelOverride)
+    putNullable(obj, "pinnedSha256", pinnedSha256)
+    return obj.toString()
+  }
+
+  companion object {
+    private fun putNullable(obj: JSONObject, key: String, value: String?) {
+      if (value != null) obj.put(key, value) else obj.put(key, JSONObject.NULL)
+    }
+
+    private fun optNullableString(obj: JSONObject, key: String): String? {
+      if (!obj.has(key) || obj.isNull(key)) return null
+      return obj.optString(key, "").ifEmpty { null }
+    }
+
+    fun initial(fingerprint: String, buildId: String): HanzioOtaPersistedState =
+      HanzioOtaPersistedState(
+        installId = UUID.randomUUID().toString().lowercase(),
+        storedFingerprint = fingerprint,
+        storedBuildId = buildId,
+      )
+
+    fun fromJson(json: String): HanzioOtaPersistedState {
+      val obj = JSONObject(json)
+      val bl = mutableListOf<String>()
+      val arr = obj.optJSONArray("blacklistedSha256s")
+      if (arr != null) {
+        for (i in 0 until arr.length()) {
+          val item = arr.optString(i, "")
+          if (item.isNotEmpty()) bl.add(item)
+        }
+      }
+      return HanzioOtaPersistedState(
+        installId = obj.getString("installId"),
+        storedFingerprint = obj.optString("storedFingerprint", ""),
+        storedBuildId = obj.optString("storedBuildId", ""),
+        activeSha256 = optNullableString(obj, "activeSha256"),
+        activeVersion = optNullableString(obj, "activeVersion"),
+        lastKnownGoodSha256 = optNullableString(obj, "lastKnownGoodSha256"),
+        lastKnownGoodVersion = optNullableString(obj, "lastKnownGoodVersion"),
+        stagedTargetSha256 = optNullableString(obj, "stagedTargetSha256"),
+        stagedVersion = optNullableString(obj, "stagedVersion"),
+        confirmed = obj.optBoolean("confirmed", true),
+        unconfirmedForegroundBoots = obj.optInt("unconfirmedForegroundBoots", 0),
+        evaluatingInProgress = obj.optBoolean("evaluatingInProgress", false),
+        blacklistedSha256s = bl,
+        rolledBackSha256 = optNullableString(obj, "rolledBackSha256"),
+        rolledBackVersion = optNullableString(obj, "rolledBackVersion"),
+        lastVerifiedPolicyRevision = obj.optInt("lastVerifiedPolicyRevision", 0),
+        lastVerifiedTrackRevision = obj.optInt("lastVerifiedTrackRevision", 0),
+        cachedMinMajor = obj.optInt("cachedMinMajor", 0),
+        cachedStoreUrl = optNullableString(obj, "cachedStoreUrl"),
+        channelOverride = optNullableString(obj, "channelOverride"),
+        pinnedSha256 = optNullableString(obj, "pinnedSha256"),
+      )
+    }
+  }
+}
+
+data class HanzioOtaLaunchSelection(
+  val bundleFile: File?,
+  val launchStatus: String,
+  val activeSha256: String?,
+)
+
+data class HanzioOtaVerifiedReleaseRecord(
+  val sha256: String,
+  val version: String,
+  val size: Int,
+  val url: String,
+)
+
+data class HanzioOtaSnapshot(
+  val state: HanzioOtaPersistedState,
+  val launchStatus: String,
+  val disabled: Boolean,
+)
+
+class HanzioOtaStore(
+  val baseDirectory: File,
+  val config: HanzioOtaStampedConfig?,
+) {
+  private val lock = Any()
+  private var state: HanzioOtaPersistedState =
+    HanzioOtaPersistedState.initial(config?.fingerprint ?: "", config?.buildId ?: "")
+  private var stateLoadUnreadable = false
+  private var launchStatus: String = "disabled"
+  private var countedCurrentRuntimeLaunch = false
+  private var rollbackPending = false
+  private val verifiedReleasesBySha = mutableMapOf<String, HanzioOtaVerifiedReleaseRecord>()
+
+  val stateFile: File = File(baseDirectory, "state.json")
+
+  init {
+    baseDirectory.mkdirs()
+    if (config == null) {
+      launchStatus = "disabled"
+    } else {
+      if (stateFile.exists()) {
+        try {
+          state = HanzioOtaPersistedState.fromJson(stateFile.readText(Charsets.UTF_8))
+          launchStatus = if (state.activeSha256 == null) "embedded" else "ok"
+          reconcileBinaryIdentityLocked(config)
+        } catch (_: Exception) {
+          stateLoadUnreadable = true
+          launchStatus = "embedded"
+        }
+      } else {
+        launchStatus = "embedded"
+        persistLocked()
+      }
+    }
+  }
+
+  fun bundlesDirectory(fingerprint: String): File = File(File(baseDirectory, "bundles"), fingerprint)
+
+  fun bundleFile(fingerprint: String, sha256: String): File =
+    File(bundlesDirectory(fingerprint), "$sha256.hbc")
+
+  val effectiveChannel: String
+    get() = synchronized(lock) {
+      val cfg = config ?: return ""
+      if (cfg.allowDevMenu && !state.channelOverride.isNullOrEmpty()) {
+        state.channelOverride!!
+      } else {
+        cfg.channel
+      }
+    }
+
+  fun trustedKeysForChannel(channel: String): Map<String, String> {
+    val cfg = config ?: return emptyMap()
+    if (cfg.allowDevMenu && channel != cfg.channel && cfg.previewPublicKeys != null) {
+      return cfg.publicKeys + cfg.previewPublicKeys
+    }
+    return cfg.publicKeys
+  }
+
+  fun trustedKeysForDevIndex(): Map<String, String> {
+    val cfg = config ?: return emptyMap()
+    if (!cfg.allowDevMenu) return emptyMap()
+    return if (cfg.previewPublicKeys != null) cfg.publicKeys + cfg.previewPublicKeys else cfg.publicKeys
+  }
+
+  fun currentSnapshot(): HanzioOtaSnapshot = synchronized(lock) {
+    HanzioOtaSnapshot(
+      state = state.copy(blacklistedSha256s = state.blacklistedSha256s.toMutableList()),
+      launchStatus = launchStatus,
+      disabled = config == null,
+    )
+  }
+
+  fun selectBundleForLaunch(): HanzioOtaLaunchSelection = synchronized(lock) {
+    val cfg = config
+    if (cfg == null) {
+      launchStatus = "disabled"
+      return HanzioOtaLaunchSelection(null, "disabled", null)
+    }
+    if (stateLoadUnreadable) {
+      launchStatus = "embedded"
+      return HanzioOtaLaunchSelection(null, "embedded", null)
+    }
+
+    countedCurrentRuntimeLaunch = false
+    rollbackPending = false
+
+    // 1. Promote staged target on cold start.
+    val staged = state.stagedTargetSha256
+    if (staged != null) {
+      if (staged == HANZIO_OTA_EMBEDDED_TARGET) {
+        state.activeSha256 = null
+        state.activeVersion = null
+        state.stagedTargetSha256 = null
+        state.stagedVersion = null
+        state.confirmed = true
+        state.unconfirmedForegroundBoots = 0
+        state.evaluatingInProgress = false
+        persistLocked()
+        launchStatus = "embedded"
+        return HanzioOtaLaunchSelection(null, "embedded", null)
+      } else {
+        state.activeSha256 = staged
+        state.activeVersion = state.stagedVersion
+        state.stagedTargetSha256 = null
+        state.stagedVersion = null
+        state.confirmed = false
+        state.unconfirmedForegroundBoots = 0
+        state.evaluatingInProgress = false
+        persistLocked()
+      }
+    }
+
+    // 2. Check crash-loop or interrupted evaluation BEFORE evaluating.
+    val active = state.activeSha256
+    if (active != null) {
+      val file = bundleFile(cfg.fingerprint, active)
+      val missingFile = !file.isFile
+      val isBlacklisted = state.blacklistedSha256s.contains(active)
+      val evalDied = state.evaluatingInProgress
+      val exceededThreshold = !state.confirmed && state.unconfirmedForegroundBoots >= 2
+      if (missingFile || isBlacklisted || evalDied || exceededThreshold) {
+        applyRollbackLocked(active, cfg)
+      }
+    }
+
+    // 3. Return active file (marking evaluatingInProgress = true) or null for embedded APK asset.
+    val nextActive = state.activeSha256
+    if (nextActive != null) {
+      val file = bundleFile(cfg.fingerprint, nextActive)
+      if (file.isFile) {
+        state.evaluatingInProgress = true
+        persistLocked()
+        if (launchStatus != "rolled_back") {
+          launchStatus = "ok"
+        }
+        return HanzioOtaLaunchSelection(file, launchStatus, nextActive)
+      }
+      state.activeSha256 = null
+      state.activeVersion = null
+      state.evaluatingInProgress = false
+      persistLocked()
+    }
+
+    if (launchStatus != "rolled_back") {
+      launchStatus = "embedded"
+    }
+    return HanzioOtaLaunchSelection(null, launchStatus, null)
+  }
+
+  fun markEvaluationSucceeded() = synchronized(lock) {
+    if (config == null || stateLoadUnreadable) return
+    if (state.evaluatingInProgress) {
+      state.evaluatingInProgress = false
+      persistLocked()
+    }
+  }
+
+  fun recordForegroundMount(): Boolean = synchronized(lock) {
+    if (config == null || stateLoadUnreadable) return false
+    if (state.activeSha256 == null || state.confirmed) return false
+    if (countedCurrentRuntimeLaunch) return true
+    countedCurrentRuntimeLaunch = true
+    state.unconfirmedForegroundBoots += 1
+    persistLocked()
+    return true
+  }
+
+  fun triggerRollback(onlyIfUnconfirmed: Boolean): Boolean = synchronized(lock) {
+    val cfg = config ?: return false
+    if (stateLoadUnreadable) return false
+    val active = state.activeSha256 ?: return false
+    if (onlyIfUnconfirmed && state.confirmed) return false
+    rollbackPending = true
+    applyRollbackLocked(active, cfg)
+    return true
+  }
+
+  fun markReady() = synchronized(lock) {
+    val cfg = config ?: return
+    if (stateLoadUnreadable || rollbackPending) return
+    val active = state.activeSha256 ?: return
+    state.confirmed = true
+    state.lastKnownGoodSha256 = active
+    state.lastKnownGoodVersion = state.activeVersion
+    state.unconfirmedForegroundBoots = 0
+    state.evaluatingInProgress = false
+    if (launchStatus != "rolled_back") {
+      launchStatus = "ok"
+    }
+    persistLocked()
+    pruneBundlesLocked(cfg.fingerprint)
+  }
+
+  fun recordVerifiedPolicy(revision: Int, minMajor: Int?, storeUrl: String?) = synchronized(lock) {
+    if (config == null || stateLoadUnreadable) return
+    if (revision > state.lastVerifiedPolicyRevision) {
+      state.lastVerifiedPolicyRevision = revision
+    }
+    state.cachedMinMajor = minMajor ?: 0
+    state.cachedStoreUrl = storeUrl
+    persistLocked()
+  }
+
+  fun recordVerifiedTrack(revision: Int, releases: List<HanzioOtaVerifiedReleaseRecord>) = synchronized(lock) {
+    if (config == null || stateLoadUnreadable) return
+    if (revision > state.lastVerifiedTrackRevision) {
+      state.lastVerifiedTrackRevision = revision
+    }
+    verifiedReleasesBySha.clear()
+    for (rel in releases) {
+      verifiedReleasesBySha[rel.sha256] = rel
+    }
+    persistLocked()
+  }
+
+  fun verifiedRelease(sha256: String): HanzioOtaVerifiedReleaseRecord? = synchronized(lock) {
+    verifiedReleasesBySha[sha256]
+  }
+
+  fun stageDownloadedBundle(sha256: String, version: String, expectedSize: Int, data: ByteArray) {
+    if (data.size != expectedSize || expectedSize <= 0) {
+      throw IllegalArgumentException("Downloaded bundle size mismatch")
+    }
+    val actualSha = HanzioOtaCrypto.sha256Hex(data)
+    if (actualSha != sha256) {
+      throw IllegalArgumentException("Downloaded bundle SHA-256 mismatch")
+    }
+
+    synchronized(lock) {
+      val cfg = config ?: return
+      if (stateLoadUnreadable) return
+      val dir = bundlesDirectory(cfg.fingerprint)
+      dir.mkdirs()
+      val tmp = File(dir, ".tmp-${UUID.randomUUID()}.hbc")
+      val dst = bundleFile(cfg.fingerprint, sha256)
+      FileOutputStream(tmp).use { fos ->
+        fos.write(data)
+        fos.fd.sync()
+      }
+      if (dst.exists()) dst.delete()
+      if (!tmp.renameTo(dst)) {
+        tmp.delete()
+        throw IllegalStateException("Failed to move downloaded OTA bundle into place")
+      }
+      state.stagedTargetSha256 = sha256
+      state.stagedVersion = version
+      persistLocked()
+    }
+  }
+
+  fun stageRevertToEmbedded() = synchronized(lock) {
+    if (config == null || stateLoadUnreadable) return
+    state.stagedTargetSha256 = HANZIO_OTA_EMBEDDED_TARGET
+    state.stagedVersion = null
+    persistLocked()
+  }
+
+  fun promoteStagedForReload(): Boolean = synchronized(lock) {
+    if (config == null || stateLoadUnreadable) return false
+    val staged = state.stagedTargetSha256 ?: return false
+    if (staged == HANZIO_OTA_EMBEDDED_TARGET) {
+      state.activeSha256 = null
+      state.activeVersion = null
+      state.stagedTargetSha256 = null
+      state.stagedVersion = null
+      state.confirmed = true
+      state.unconfirmedForegroundBoots = 0
+      state.evaluatingInProgress = false
+    } else {
+      state.activeSha256 = staged
+      state.activeVersion = state.stagedVersion
+      state.stagedTargetSha256 = null
+      state.stagedVersion = null
+      state.confirmed = false
+      state.unconfirmedForegroundBoots = 0
+      state.evaluatingInProgress = false
+    }
+    persistLocked()
+    return true
+  }
+
+  fun applyDevChannelSwitch(channel: String, pinnedSha256: String?) = synchronized(lock) {
+    val cfg = config
+    if (cfg == null || !cfg.allowDevMenu) {
+      throw IllegalStateException("Dev menu is disabled on this build")
+    }
+    if (stateLoadUnreadable) return
+    val current = state.channelOverride ?: cfg.channel
+    if (channel != current) {
+      state.lastKnownGoodSha256 = null
+      state.lastKnownGoodVersion = null
+      state.blacklistedSha256s.clear()
+      state.lastVerifiedTrackRevision = 0
+      state.lastVerifiedPolicyRevision = 0
+      state.channelOverride = if (channel == cfg.channel) null else channel
+    }
+    state.pinnedSha256 = pinnedSha256
+    persistLocked()
+  }
+
+  fun resetDevTarget(): Boolean = synchronized(lock) {
+    val cfg = config
+    if (cfg == null || !cfg.allowDevMenu || stateLoadUnreadable) return false
+    state.channelOverride = null
+    state.pinnedSha256 = null
+    state.lastKnownGoodSha256 = null
+    state.lastKnownGoodVersion = null
+    state.blacklistedSha256s.clear()
+    state.lastVerifiedTrackRevision = 0
+    state.lastVerifiedPolicyRevision = 0
+    state.stagedTargetSha256 = HANZIO_OTA_EMBEDDED_TARGET
+    state.stagedVersion = null
+    persistLocked()
+    return true
+  }
+
+  private fun reconcileBinaryIdentityLocked(cfg: HanzioOtaStampedConfig) {
+    if (state.storedFingerprint != cfg.fingerprint) {
+      val bundlesRoot = File(baseDirectory, "bundles")
+      bundlesRoot.listFiles()?.forEach { child ->
+        if (child.name != cfg.fingerprint) child.deleteRecursively()
+      }
+      state.storedFingerprint = cfg.fingerprint
+      state.storedBuildId = cfg.buildId
+      state.activeSha256 = null
+      state.activeVersion = null
+      state.lastKnownGoodSha256 = null
+      state.lastKnownGoodVersion = null
+      state.stagedTargetSha256 = null
+      state.stagedVersion = null
+      state.confirmed = true
+      state.unconfirmedForegroundBoots = 0
+      state.evaluatingInProgress = false
+      state.blacklistedSha256s.clear()
+      state.rolledBackSha256 = null
+      state.rolledBackVersion = null
+      state.channelOverride = null
+      state.pinnedSha256 = null
+      state.lastVerifiedTrackRevision = 0
+      launchStatus = "embedded"
+      persistLocked()
+      return
+    }
+
+    if (state.storedBuildId != cfg.buildId) {
+      state.storedBuildId = cfg.buildId
+      state.activeSha256 = null
+      state.activeVersion = null
+      state.lastKnownGoodSha256 = null
+      state.lastKnownGoodVersion = null
+      state.stagedTargetSha256 = null
+      state.stagedVersion = null
+      state.confirmed = true
+      state.unconfirmedForegroundBoots = 0
+      state.evaluatingInProgress = false
+      state.blacklistedSha256s.clear()
+      state.rolledBackSha256 = null
+      state.rolledBackVersion = null
+      launchStatus = "embedded"
+      persistLocked()
+    }
+  }
+
+  private fun applyRollbackLocked(failedSha256: String, cfg: HanzioOtaStampedConfig) {
+    if (!state.blacklistedSha256s.contains(failedSha256)) {
+      state.blacklistedSha256s.add(failedSha256)
+    }
+    if (state.pinnedSha256 == failedSha256) {
+      state.pinnedSha256 = null
+    }
+    state.rolledBackSha256 = failedSha256
+    state.rolledBackVersion = state.activeVersion
+    state.unconfirmedForegroundBoots = 0
+    state.evaluatingInProgress = false
+
+    val lkg = state.lastKnownGoodSha256
+    if (lkg != null && lkg != failedSha256 && !state.blacklistedSha256s.contains(lkg) && bundleFile(cfg.fingerprint, lkg).isFile) {
+      state.activeSha256 = lkg
+      state.activeVersion = state.lastKnownGoodVersion
+      state.confirmed = true
+    } else {
+      state.activeSha256 = null
+      state.activeVersion = null
+      state.confirmed = true
+    }
+    launchStatus = "rolled_back"
+    persistLocked()
+  }
+
+  private fun pruneBundlesLocked(fingerprint: String) {
+    val dir = bundlesDirectory(fingerprint)
+    val keep = mutableSetOf<String>()
+    state.activeSha256?.let { keep.add("$it.hbc") }
+    state.lastKnownGoodSha256?.let { keep.add("$it.hbc") }
+    state.stagedTargetSha256?.let { if (it != HANZIO_OTA_EMBEDDED_TARGET) keep.add("$it.hbc") }
+    dir.listFiles()?.forEach { child ->
+      if (!keep.contains(child.name)) child.delete()
+    }
+  }
+
+  private fun persistLocked() {
+    if (stateLoadUnreadable) return
+    baseDirectory.mkdirs()
+    val tmp = File(baseDirectory, ".state-${UUID.randomUUID()}.tmp")
+    val bytes = state.toJsonString().toByteArray(Charsets.UTF_8)
+    try {
+      FileOutputStream(tmp).use { fos ->
+        fos.write(bytes)
+        fos.fd.sync()
+      }
+      if (!tmp.renameTo(stateFile)) {
+        stateFile.delete()
+        tmp.renameTo(stateFile)
+      }
+    } catch (_: Exception) {
+      tmp.delete()
+    }
+  }
+}
