@@ -1,0 +1,188 @@
+# =============================================================================
+# Nitro OTA PR Check & Preview Workflow (template — copy to .github/workflows/nitro-pr-check.yml)
+# =============================================================================
+# Runs on every pull_request using GitHub's default test merge commit (refs/pull/<n>/merge):
+# - Teammates merging OTAs into `main` never turn other open PRs red.
+# - Upserts one sticky PR comment (<!-- nitro-ota-status -->) showing None / Minor / Major
+#   (naming exact changed native inputs) / Blocked (with concrete fix) / Failed.
+# - Optionally publishes JS-only PR previews to an isolated `pr-<number>` channel signed ONLY
+#   with OTA_PREVIEW_SIGNING_PRIVATE_KEY (never holds the production signing key!), and prunes
+#   `pr-<number>` automatically when the PR closes.
+# =============================================================================
+
+name: Nitro OTA PR Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - 'apps/app-nitro/**' # consumer: adjust to your NitroUI app path
+      - 'bun.lock'
+
+concurrency:
+  group: nitro-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  APP_DIR: apps/app-nitro # consumer: adjust to your NitroUI app directory
+  IMPACT_PATHS: apps/app-nitro,bun.lock
+  PREVIEW_SCHEME: '' # consumer: optional deep-link scheme for staging builds (e.g. lasauna-staging)
+  ENABLE_PR_PREVIEW: 'false' # consumer: set to 'true' once previewPublicKeys + OTA_PREVIEW_SIGNING_PRIVATE_KEY are configured
+
+jobs:
+  check-and-preview:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    env:
+      OTA_R2_ACCOUNT_ID: ${{ secrets.OTA_R2_ACCOUNT_ID }}
+      OTA_R2_BUCKET: ${{ secrets.OTA_R2_BUCKET }}
+      OTA_R2_ACCESS_KEY_ID: ${{ secrets.OTA_PREVIEW_R2_ACCESS_KEY_ID || secrets.OTA_R2_ACCESS_KEY_ID }}
+      OTA_R2_SECRET_ACCESS_KEY: ${{ secrets.OTA_PREVIEW_R2_SECRET_ACCESS_KEY || secrets.OTA_R2_SECRET_ACCESS_KEY }}
+      OTA_PREVIEW_SIGNING_PRIVATE_KEY: ${{ secrets.OTA_PREVIEW_SIGNING_PRIVATE_KEY }}
+      HAS_PREVIEW_KEY: ${{ secrets.OTA_PREVIEW_SIGNING_PRIVATE_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # default ref is refs/pull/<n>/merge (includes latest target branch!)
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - run: bun install --frozen-lockfile
+
+      - name: Run nitro-ota pr-report
+        id: report
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          args=(
+            --root "$APP_DIR"
+            --platforms ios,android
+            --base "$PR_BASE_SHA"
+            --head HEAD
+            --impact-paths "$IMPACT_PATHS"
+          )
+          if [[ "${GITHUB_BASE_REF}" == release/* ]]; then
+            args+=(--ota-only)
+          fi
+          if [[ "$ENABLE_PR_PREVIEW" == "true" ]]; then
+            args+=(--preview-channel "pr-${PR_NUMBER}")
+            if [[ -n "$PREVIEW_SCHEME" ]]; then
+              args+=(--preview-scheme "$PREVIEW_SCHEME")
+            fi
+          fi
+          set +e
+          JSON=$(bunx @hanskristoffer/nitro-ota pr-report "${args[@]}")
+          EXIT_CODE=$?
+          set -e
+          printf '%s\n' "$JSON" > /tmp/nitro-ota-pr-report.json
+          echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+          OUTCOME=$(jq -r '.outcome // "fail"' /tmp/nitro-ota-pr-report.json 2>/dev/null || echo "fail")
+          echo "outcome=$OUTCOME" >> "$GITHUB_OUTPUT"
+
+      - name: Publish isolated PR preview (JS-only minor, signed with preview key only)
+        if: ${{ env.ENABLE_PR_PREVIEW == 'true' && steps.report.outputs.outcome == 'pass' && env.HAS_PREVIEW_KEY == 'true' }}
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          PR_CH="pr-${PR_NUMBER}"
+          for platform in ios android; do
+            STATUS=$(jq -r --arg p "$platform" '.platforms[] | select(.platform == $p) | .status' /tmp/nitro-ota-pr-report.json)
+            if [[ "$STATUS" == "minor" ]]; then
+              bunx @hanskristoffer/nitro-ota publish \
+                --root "$APP_DIR" \
+                --platform "$platform" \
+                --channel "$PR_CH" \
+                --preview \
+                --allow-diverged \
+                --message "PR #${PR_NUMBER}"
+            fi
+          done
+
+      - name: Upsert sticky PR status comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+            const raw = fs.existsSync('/tmp/nitro-ota-pr-report.json')
+              ? fs.readFileSync('/tmp/nitro-ota-pr-report.json', 'utf8').trim()
+              : '';
+            if (!raw) {
+              core.warning('nitro-ota pr-report produced no JSON output; skipping sticky comment.');
+              return;
+            }
+            let report;
+            try {
+              report = JSON.parse(raw);
+            } catch (err) {
+              core.warning(`nitro-ota pr-report output was not valid JSON: ${err}`);
+              return;
+            }
+            const marker = report.marker;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body: report.markdown,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: report.markdown,
+              });
+            }
+
+      - name: Gate PR check on blocked/failed outcome
+        if: ${{ steps.report.outputs.exit_code != '0' }}
+        run: |
+          echo "Nitro OTA PR check failed — see PR comment for details."
+          exit 1
+
+  cleanup-preview:
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    env:
+      OTA_R2_ACCOUNT_ID: ${{ secrets.OTA_R2_ACCOUNT_ID }}
+      OTA_R2_BUCKET: ${{ secrets.OTA_R2_BUCKET }}
+      OTA_R2_ACCESS_KEY_ID: ${{ secrets.OTA_PREVIEW_R2_ACCESS_KEY_ID || secrets.OTA_R2_ACCESS_KEY_ID }}
+      OTA_R2_SECRET_ACCESS_KEY: ${{ secrets.OTA_PREVIEW_R2_SECRET_ACCESS_KEY || secrets.OTA_R2_SECRET_ACCESS_KEY }}
+      OTA_PREVIEW_SIGNING_PRIVATE_KEY: ${{ secrets.OTA_PREVIEW_SIGNING_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        if: ${{ env.ENABLE_PR_PREVIEW == 'true' }}
+      - uses: oven-sh/setup-bun@v2
+        if: ${{ env.ENABLE_PR_PREVIEW == 'true' }}
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+        if: ${{ env.ENABLE_PR_PREVIEW == 'true' }}
+      - name: Prune closed PR preview channel
+        if: ${{ env.ENABLE_PR_PREVIEW == 'true' }}
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          PR_CH="pr-${PR_NUMBER}"
+          for platform in ios android; do
+            bunx @hanskristoffer/nitro-ota prune \
+              --root "$APP_DIR" \
+              --platform "$platform" \
+              --channel "$PR_CH" \
+              --delete-channel \
+              --preview || true
+          done

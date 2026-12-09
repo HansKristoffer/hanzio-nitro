@@ -1,0 +1,193 @@
+# =============================================================================
+# Nitro OTA Release Workflow (template — copy to .github/workflows/nitro-release.yml)
+# =============================================================================
+# Automatic fingerprint-gated releases for NitroUI iOS & Android apps:
+# - Push to `main`: computes native fingerprint -> publishes Minor OTA (<major>.<minor>)
+#   OR reserves next Major (<major>.0) and invokes your native build job, then syncs policy.json.
+# - Push to `release/*`: runs in --ota-only mode (fast-forward hotfix to older Major; blocks native edits).
+# - workflow_dispatch: deploy, rollback, or prune.
+#
+# Security: keep OTA_SIGNING_PRIVATE_KEY inside a GitHub Environment restricted to
+# `main` and `release/*` (never expose it to `pull_request` workflows).
+# =============================================================================
+
+name: Nitro Release
+
+on:
+  push:
+    branches:
+      - main
+      - 'release/*'
+    paths:
+      - 'apps/app-nitro/**' # consumer: adjust to your NitroUI app path
+      - 'bun.lock'
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Release operation
+        required: true
+        default: deploy
+        type: choice
+        options:
+          - deploy
+          - rollback
+          - prune
+      platform:
+        description: Target platform(s)
+        required: true
+        default: both
+        type: choice
+        options:
+          - both
+          - ios
+          - android
+      channel:
+        description: OTA channel (defaults to ota.json channel)
+        required: false
+        default: production
+        type: string
+      mandatory:
+        description: Force immediate in-app reload on OTA / rollback
+        required: false
+        default: false
+        type: boolean
+      rollback_to:
+        description: Optional version, sha256, or "embedded" (for rollback)
+        required: false
+        default: ''
+        type: string
+
+concurrency:
+  group: nitro-release-${{ inputs.channel || 'production' }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  APP_DIR: apps/app-nitro # consumer: adjust to your NitroUI app directory
+  OTA_CHANNEL: ${{ inputs.channel || 'production' }}
+
+jobs:
+  release:
+    name: ${{ matrix.platform }} (${{ inputs.operation || 'deploy' }})
+    runs-on: ubuntu-latest
+    environment: ota-production # consumer: restrict this GitHub Environment to main & release/*
+    env:
+      OTA_R2_ACCOUNT_ID: ${{ secrets.OTA_R2_ACCOUNT_ID }}
+      OTA_R2_BUCKET: ${{ secrets.OTA_R2_BUCKET }}
+      OTA_R2_ACCESS_KEY_ID: ${{ secrets.OTA_R2_ACCESS_KEY_ID }}
+      OTA_R2_SECRET_ACCESS_KEY: ${{ secrets.OTA_R2_SECRET_ACCESS_KEY }}
+      OTA_SIGNING_PRIVATE_KEY: ${{ secrets.OTA_SIGNING_PRIVATE_KEY }}
+      # During zero-downtime key rotation (signingKeyIds: ["k1", "k2"]), also bind:
+      # OTA_SIGNING_PRIVATE_KEY_K1: ${{ secrets.OTA_SIGNING_PRIVATE_KEY_K1 }}
+      # OTA_SIGNING_PRIVATE_KEY_K2: ${{ secrets.OTA_SIGNING_PRIVATE_KEY_K2 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ inputs.platform == 'ios' && fromJSON('["ios"]') || inputs.platform == 'android' && fromJSON('["android"]') || fromJSON('["ios","android"]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # required for fast-forward gitSha ancestry verification
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - run: bun install --frozen-lockfile
+
+      - name: Decide Minor (OTA) vs Major (Native)
+        id: decide
+        if: ${{ (inputs.operation || 'deploy') == 'deploy' }}
+        env:
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          args=(--root "$APP_DIR" --platform "$TARGET_PLATFORM" --channel "$OTA_CHANNEL")
+          if [[ "${GITHUB_REF}" == refs/heads/release/* ]]; then
+            args+=(--ota-only)
+          fi
+          set +e
+          JSON=$(bunx @hanskristoffer/nitro-ota decide "${args[@]}")
+          EXIT_CODE=$?
+          set -e
+          echo "$JSON"
+          if [[ "$EXIT_CODE" -ne 0 ]]; then
+            exit "$EXIT_CODE"
+          fi
+          echo "status=$(echo "$JSON" | jq -r '.status')" >> "$GITHUB_OUTPUT"
+          echo "major=$(echo "$JSON" | jq -r '.major // ""')" >> "$GITHUB_OUTPUT"
+          echo "next_version=$(echo "$JSON" | jq -r '.nextVersion // ""')" >> "$GITHUB_OUTPUT"
+
+      - name: Publish Minor OTA
+        if: ${{ (inputs.operation || 'deploy') == 'deploy' && steps.decide.outputs.status == 'minor' }}
+        env:
+          TARGET_PLATFORM: ${{ matrix.platform }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message || github.sha }}
+          IS_MANDATORY: ${{ inputs.mandatory }}
+        run: |
+          SUBJECT="${COMMIT_MESSAGE%%$'\n'*}"
+          args=(--root "$APP_DIR" --platform "$TARGET_PLATFORM" --channel "$OTA_CHANNEL" --message "$SUBJECT")
+          if [[ "${GITHUB_REF}" == refs/heads/release/* ]]; then
+            args+=(--ota-only)
+          fi
+          if [[ "$IS_MANDATORY" == "true" ]]; then
+            args+=(--mandatory)
+          fi
+          bunx @hanskristoffer/nitro-ota publish "${args[@]}"
+
+      - name: Reserve Major (native build required)
+        id: reserve
+        if: ${{ (inputs.operation || 'deploy') == 'deploy' && steps.decide.outputs.status == 'major' }}
+        env:
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          JSON=$(bunx @hanskristoffer/nitro-ota reserve-major \
+            --root "$APP_DIR" \
+            --platform "$TARGET_PLATFORM")
+          echo "$JSON"
+          MAJOR=$(echo "$JSON" | jq -r '.major')
+          STORE_VERSION=$(echo "$JSON" | jq -r '.storeVersion')
+          echo "major=$MAJOR" >> "$GITHUB_OUTPUT"
+          echo "store_version=$STORE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "::notice::Reserved Major ${STORE_VERSION} for ${TARGET_PLATFORM}. Plug your Xcode / Gradle archive + stamp step below."
+          # Consumer native build hook (on macos-15 for iOS / ubuntu-latest for Android):
+          #   bunx @hanskristoffer/nitro-ota stamp --root "$APP_DIR" --platform "$TARGET_PLATFORM" --major "$MAJOR" --channel "$OTA_CHANNEL"
+          #   xcodebuild ... MARKETING_VERSION="${MAJOR}.0" CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}"
+          #   ./gradlew assembleRelease -PversionName="${MAJOR}.0" -PversionCode="${GITHUB_RUN_NUMBER}"
+
+      - name: Sync policy.json (main only)
+        if: ${{ github.ref == 'refs/heads/main' && (inputs.operation || 'deploy') == 'deploy' }}
+        env:
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          bunx @hanskristoffer/nitro-ota sync-policy \
+            --root "$APP_DIR" \
+            --platform "$TARGET_PLATFORM" \
+            --channel "$OTA_CHANNEL"
+
+      - name: Rollback OTA
+        if: ${{ inputs.operation == 'rollback' }}
+        env:
+          TARGET_PLATFORM: ${{ matrix.platform }}
+          ROLLBACK_TO: ${{ inputs.rollback_to }}
+          IS_MANDATORY: ${{ inputs.mandatory }}
+        run: |
+          args=(--root "$APP_DIR" --platform "$TARGET_PLATFORM" --channel "$OTA_CHANNEL")
+          if [[ -n "$ROLLBACK_TO" ]]; then
+            args+=(--to "$ROLLBACK_TO")
+          fi
+          if [[ "$IS_MANDATORY" == "true" ]]; then
+            args+=(--mandatory)
+          fi
+          bunx @hanskristoffer/nitro-ota rollback "${args[@]}"
+
+      - name: Prune retired tracks & unreferenced bundles
+        if: ${{ inputs.operation == 'prune' }}
+        env:
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          bunx @hanskristoffer/nitro-ota prune \
+            --root "$APP_DIR" \
+            --platform "$TARGET_PLATFORM" \
+            --channel "$OTA_CHANNEL"

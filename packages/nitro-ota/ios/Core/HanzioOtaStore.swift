@@ -1,0 +1,722 @@
+public import Foundation
+
+public let hanzioOtaEmbeddedTarget = "__embedded__"
+
+public struct HanzioOtaStampedConfig: Codable, Equatable, Sendable {
+  public let schema: Int
+  public let app: String
+  public let baseUrl: String
+  public let channel: String
+  public let platform: String
+  public let major: Int
+  public let fingerprint: String
+  public let buildId: String
+  public let allowDevMenu: Bool
+  public let publicKeys: [String: String]
+  public let previewPublicKeys: [String: String]?
+  public let bootWatchdogMs: Int
+
+  public init(
+    schema: Int = 1,
+    app: String,
+    baseUrl: String,
+    channel: String,
+    platform: String,
+    major: Int,
+    fingerprint: String,
+    buildId: String,
+    allowDevMenu: Bool,
+    publicKeys: [String: String],
+    previewPublicKeys: [String: String]? = nil,
+    bootWatchdogMs: Int = 10_000
+  ) {
+    self.schema = schema
+    self.app = app
+    self.baseUrl = baseUrl
+    self.channel = channel
+    self.platform = platform
+    self.major = major
+    self.fingerprint = fingerprint
+    self.buildId = buildId
+    self.allowDevMenu = allowDevMenu
+    self.publicKeys = publicKeys
+    self.previewPublicKeys = previewPublicKeys
+    self.bootWatchdogMs = bootWatchdogMs
+  }
+}
+
+public struct HanzioOtaPersistedState: Codable, Equatable, Sendable {
+  public var installId: String
+  public var storedFingerprint: String
+  public var storedBuildId: String
+  public var activeSha256: String?
+  public var activeVersion: String?
+  public var lastKnownGoodSha256: String?
+  public var lastKnownGoodVersion: String?
+  public var stagedTargetSha256: String?
+  public var stagedVersion: String?
+  public var confirmed: Bool
+  public var unconfirmedForegroundBoots: Int
+  public var evaluatingInProgress: Bool
+  public var blacklistedSha256s: [String]
+  public var rolledBackSha256: String?
+  public var rolledBackVersion: String?
+  public var lastVerifiedPolicyRevision: Int
+  public var lastVerifiedTrackRevision: Int
+  public var cachedMinMajor: Int
+  public var cachedStoreUrl: String?
+  public var channelOverride: String?
+  public var pinnedSha256: String?
+
+  public static func initial(fingerprint: String, buildId: String) -> HanzioOtaPersistedState {
+    HanzioOtaPersistedState(
+      installId: UUID().uuidString.lowercased(),
+      storedFingerprint: fingerprint,
+      storedBuildId: buildId,
+      activeSha256: nil,
+      activeVersion: nil,
+      lastKnownGoodSha256: nil,
+      lastKnownGoodVersion: nil,
+      stagedTargetSha256: nil,
+      stagedVersion: nil,
+      confirmed: true,
+      unconfirmedForegroundBoots: 0,
+      evaluatingInProgress: false,
+      blacklistedSha256s: [],
+      rolledBackSha256: nil,
+      rolledBackVersion: nil,
+      lastVerifiedPolicyRevision: 0,
+      lastVerifiedTrackRevision: 0,
+      cachedMinMajor: 0,
+      cachedStoreUrl: nil,
+      channelOverride: nil,
+      pinnedSha256: nil
+    )
+  }
+
+  public init(
+    installId: String,
+    storedFingerprint: String,
+    storedBuildId: String,
+    activeSha256: String?,
+    activeVersion: String?,
+    lastKnownGoodSha256: String?,
+    lastKnownGoodVersion: String?,
+    stagedTargetSha256: String?,
+    stagedVersion: String?,
+    confirmed: Bool,
+    unconfirmedForegroundBoots: Int,
+    evaluatingInProgress: Bool,
+    blacklistedSha256s: [String],
+    rolledBackSha256: String?,
+    rolledBackVersion: String?,
+    lastVerifiedPolicyRevision: Int,
+    lastVerifiedTrackRevision: Int,
+    cachedMinMajor: Int,
+    cachedStoreUrl: String?,
+    channelOverride: String?,
+    pinnedSha256: String?
+  ) {
+    self.installId = installId
+    self.storedFingerprint = storedFingerprint
+    self.storedBuildId = storedBuildId
+    self.activeSha256 = activeSha256
+    self.activeVersion = activeVersion
+    self.lastKnownGoodSha256 = lastKnownGoodSha256
+    self.lastKnownGoodVersion = lastKnownGoodVersion
+    self.stagedTargetSha256 = stagedTargetSha256
+    self.stagedVersion = stagedVersion
+    self.confirmed = confirmed
+    self.unconfirmedForegroundBoots = unconfirmedForegroundBoots
+    self.evaluatingInProgress = evaluatingInProgress
+    self.blacklistedSha256s = blacklistedSha256s
+    self.rolledBackSha256 = rolledBackSha256
+    self.rolledBackVersion = rolledBackVersion
+    self.lastVerifiedPolicyRevision = lastVerifiedPolicyRevision
+    self.lastVerifiedTrackRevision = lastVerifiedTrackRevision
+    self.cachedMinMajor = cachedMinMajor
+    self.cachedStoreUrl = cachedStoreUrl
+    self.channelOverride = channelOverride
+    self.pinnedSha256 = pinnedSha256
+  }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    self.installId = try c.decode(String.self, forKey: .installId)
+    self.storedFingerprint = try c.decodeIfPresent(String.self, forKey: .storedFingerprint) ?? ""
+    self.storedBuildId = try c.decodeIfPresent(String.self, forKey: .storedBuildId) ?? ""
+    self.activeSha256 = try c.decodeIfPresent(String.self, forKey: .activeSha256)
+    self.activeVersion = try c.decodeIfPresent(String.self, forKey: .activeVersion)
+    self.lastKnownGoodSha256 = try c.decodeIfPresent(String.self, forKey: .lastKnownGoodSha256)
+    self.lastKnownGoodVersion = try c.decodeIfPresent(String.self, forKey: .lastKnownGoodVersion)
+    self.stagedTargetSha256 = try c.decodeIfPresent(String.self, forKey: .stagedTargetSha256)
+    self.stagedVersion = try c.decodeIfPresent(String.self, forKey: .stagedVersion)
+    self.confirmed = try c.decodeIfPresent(Bool.self, forKey: .confirmed) ?? true
+    self.unconfirmedForegroundBoots = try c.decodeIfPresent(Int.self, forKey: .unconfirmedForegroundBoots) ?? 0
+    self.evaluatingInProgress = try c.decodeIfPresent(Bool.self, forKey: .evaluatingInProgress) ?? false
+    self.blacklistedSha256s = try c.decodeIfPresent([String].self, forKey: .blacklistedSha256s) ?? []
+    self.rolledBackSha256 = try c.decodeIfPresent(String.self, forKey: .rolledBackSha256)
+    self.rolledBackVersion = try c.decodeIfPresent(String.self, forKey: .rolledBackVersion)
+    self.lastVerifiedPolicyRevision = try c.decodeIfPresent(Int.self, forKey: .lastVerifiedPolicyRevision) ?? 0
+    self.lastVerifiedTrackRevision = try c.decodeIfPresent(Int.self, forKey: .lastVerifiedTrackRevision) ?? 0
+    self.cachedMinMajor = try c.decodeIfPresent(Int.self, forKey: .cachedMinMajor) ?? 0
+    self.cachedStoreUrl = try c.decodeIfPresent(String.self, forKey: .cachedStoreUrl)
+    self.channelOverride = try c.decodeIfPresent(String.self, forKey: .channelOverride)
+    self.pinnedSha256 = try c.decodeIfPresent(String.self, forKey: .pinnedSha256)
+  }
+}
+
+public struct HanzioOtaLaunchSelection: Equatable, Sendable {
+  /// On-disk bundle URL to execute, or `nil` for the embedded store bundle.
+  public let bundleURL: URL?
+  public let launchStatus: String
+  public let activeSha256: String?
+}
+
+public struct HanzioOtaVerifiedReleaseRecord: Equatable, Sendable {
+  public let sha256: String
+  public let version: String
+  public let size: Int
+  public let url: String
+
+  public init(sha256: String, version: String, size: Int, url: String) {
+    self.sha256 = sha256
+    self.version = version
+    self.size = size
+    self.url = url
+  }
+}
+
+/// Platform-independent OTA state machine and atomic file store (`state.json` + `bundles/<sha256>.hbc`).
+public final class HanzioOtaStore {
+  public let baseDirectory: URL
+  public let config: HanzioOtaStampedConfig?
+  private let lock = NSLock()
+  private let fileManager = FileManager.default
+  private var state: HanzioOtaPersistedState
+  private var stateLoadUnreadable = false
+  private var launchStatus: String = "disabled"
+  private var countedCurrentRuntimeLaunch = false
+  private var rollbackPending = false
+  private var pendingRollbackLaunch = false
+  private var verifiedReleasesBySha: [String: HanzioOtaVerifiedReleaseRecord] = [:]
+
+  public static func isValidChannel(_ channel: String) -> Bool {
+    guard !channel.isEmpty, channel.count <= 64 else { return false }
+    guard let first = channel.unicodeScalars.first,
+          CharacterSet.alphanumerics.contains(first) else {
+      return false
+    }
+    let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "._-"))
+    return channel.unicodeScalars.allSatisfy { allowed.contains($0) }
+  }
+
+  public init(baseDirectory: URL, config: HanzioOtaStampedConfig?) {
+    self.baseDirectory = baseDirectory
+    self.config = config
+    self.state = HanzioOtaPersistedState.initial(
+      fingerprint: config?.fingerprint ?? "",
+      buildId: config?.buildId ?? ""
+    )
+
+    ensureNoBackupDirectory()
+
+    guard let config else {
+      self.launchStatus = "disabled"
+      return
+    }
+
+    let stateURL = self.stateFileURL
+    if fileManager.fileExists(atPath: stateURL.path) {
+      let data: Data
+      do {
+        data = try Data(contentsOf: stateURL)
+      } catch {
+        // Pre-first-unlock or unreadable file: fail closed to embedded without overwriting state.
+        self.stateLoadUnreadable = true
+        self.launchStatus = "embedded"
+        return
+      }
+      do {
+        self.state = try JSONDecoder().decode(HanzioOtaPersistedState.self, from: data)
+      } catch {
+        // Corrupt or schema-incompatible JSON on a readable file: recover cleanly so the install heals.
+        var recovered = HanzioOtaPersistedState.initial(
+          fingerprint: config.fingerprint,
+          buildId: config.buildId
+        )
+        if let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let existingInstallId = raw["installId"] as? String,
+           !existingInstallId.isEmpty {
+          recovered.installId = existingInstallId
+        }
+        self.state = recovered
+        persistLocked()
+      }
+    } else {
+      persistLocked()
+    }
+
+    self.launchStatus = self.state.activeSha256 == nil ? "embedded" : "ok"
+    reconcileBinaryIdentityLocked(config: config)
+  }
+
+  public var stateFileURL: URL {
+    baseDirectory.appendingPathComponent("state.json")
+  }
+
+  public func bundlesDirectoryURL(for fingerprint: String) -> URL {
+    baseDirectory.appendingPathComponent("bundles", isDirectory: true)
+      .appendingPathComponent(fingerprint, isDirectory: true)
+  }
+
+  public func bundleFileURL(fingerprint: String, sha256: String) -> URL {
+    bundlesDirectoryURL(for: fingerprint).appendingPathComponent("\(sha256).hbc")
+  }
+
+  public var effectiveChannel: String {
+    lock.lock()
+    defer { lock.unlock() }
+    guard let config else { return "" }
+    if config.allowDevMenu, let override = state.channelOverride, !override.isEmpty {
+      return override
+    }
+    return config.channel
+  }
+
+  public func trustedKeysForChannel(_ channel: String) -> [String: String] {
+    guard let config else { return [:] }
+    if config.allowDevMenu && channel != config.channel, let previewKeys = config.previewPublicKeys {
+      var merged = config.publicKeys
+      for (k, v) in previewKeys { merged[k] = v }
+      return merged
+    }
+    return config.publicKeys
+  }
+
+  public func trustedKeysForDevIndex() -> [String: String] {
+    guard let config, config.allowDevMenu else { return [:] }
+    var merged = config.publicKeys
+    if let previewKeys = config.previewPublicKeys {
+      for (k, v) in previewKeys { merged[k] = v }
+    }
+    return merged
+  }
+
+  public func currentSnapshot() -> (state: HanzioOtaPersistedState, launchStatus: String, disabled: Bool) {
+    lock.lock()
+    defer { lock.unlock() }
+    return (state, launchStatus, config == nil)
+  }
+
+  /// Pre-evaluation bundle selection (`releaseBundleURL` / `releaseBundleFile`).
+  public func selectBundleForLaunch() -> HanzioOtaLaunchSelection {
+    lock.lock()
+    defer { lock.unlock() }
+
+    guard let config else {
+      launchStatus = "disabled"
+      return HanzioOtaLaunchSelection(bundleURL: nil, launchStatus: "disabled", activeSha256: nil)
+    }
+    if stateLoadUnreadable {
+      launchStatus = "embedded"
+      return HanzioOtaLaunchSelection(bundleURL: nil, launchStatus: "embedded", activeSha256: nil)
+    }
+
+    countedCurrentRuntimeLaunch = false
+    rollbackPending = false
+    var rolledBackThisLaunch = pendingRollbackLaunch
+    pendingRollbackLaunch = false
+
+    // 1. Promote staged target on cold start.
+    if let staged = state.stagedTargetSha256 {
+      rolledBackThisLaunch = false
+      state.rolledBackSha256 = nil
+      state.rolledBackVersion = nil
+      if staged == hanzioOtaEmbeddedTarget {
+        state.activeSha256 = nil
+        state.activeVersion = nil
+        state.stagedTargetSha256 = nil
+        state.stagedVersion = nil
+        state.confirmed = true
+        state.unconfirmedForegroundBoots = 0
+        state.evaluatingInProgress = false
+        persistLocked()
+        launchStatus = "embedded"
+        return HanzioOtaLaunchSelection(bundleURL: nil, launchStatus: "embedded", activeSha256: nil)
+      } else {
+        state.activeSha256 = staged
+        state.activeVersion = state.stagedVersion
+        state.stagedTargetSha256 = nil
+        state.stagedVersion = nil
+        state.confirmed = false
+        state.unconfirmedForegroundBoots = 0
+        state.evaluatingInProgress = false
+        persistLocked()
+      }
+    }
+
+    // 2. Check crash-loop or interrupted evaluation on unconfirmed active bundle BEFORE evaluation.
+    if let active = state.activeSha256 {
+      let fileURL = bundleFileURL(fingerprint: config.fingerprint, sha256: active)
+      let missingFile = !fileManager.fileExists(atPath: fileURL.path)
+      let isBlacklisted = state.blacklistedSha256s.contains(active)
+      let evalDied = !state.confirmed && state.evaluatingInProgress
+      let exceededForegroundThreshold = !state.confirmed && state.unconfirmedForegroundBoots >= 2
+
+      if missingFile || isBlacklisted || evalDied || exceededForegroundThreshold {
+        applyRollbackLocked(failedSha256: active, config: config)
+        rolledBackThisLaunch = true
+      }
+    }
+
+    // 3. Return active bundle URL (setting evaluatingInProgress = true first) or embedded nil.
+    if let active = state.activeSha256 {
+      let fileURL = bundleFileURL(fingerprint: config.fingerprint, sha256: active)
+      if fileManager.fileExists(atPath: fileURL.path) {
+        state.evaluatingInProgress = true
+        persistLocked()
+        launchStatus = rolledBackThisLaunch ? "rolled_back" : "ok"
+        return HanzioOtaLaunchSelection(bundleURL: fileURL, launchStatus: launchStatus, activeSha256: active)
+      }
+      // Fallback if file vanished unexpectedly.
+      state.activeSha256 = nil
+      state.activeVersion = nil
+      state.evaluatingInProgress = false
+      persistLocked()
+    }
+
+    launchStatus = rolledBackThisLaunch ? "rolled_back" : "embedded"
+    return HanzioOtaLaunchSelection(bundleURL: nil, launchStatus: launchStatus, activeSha256: nil)
+  }
+
+  public func markEvaluationSucceeded() {
+    lock.lock()
+    defer { lock.unlock() }
+    guard config != nil, !stateLoadUnreadable else { return }
+    if state.evaluatingInProgress {
+      state.evaluatingInProgress = false
+      persistLocked()
+    }
+  }
+
+  /// Called once per runtime start right before mounting a foreground window.
+  /// Returns `true` if a foreground watchdog should be started for an unconfirmed OTA.
+  @discardableResult
+  public func recordForegroundMount() -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    guard config != nil, !stateLoadUnreadable else { return false }
+    guard state.activeSha256 != nil, !state.confirmed else { return false }
+    if countedCurrentRuntimeLaunch {
+      return true
+    }
+    countedCurrentRuntimeLaunch = true
+    state.unconfirmedForegroundBoots += 1
+    persistLocked()
+    return true
+  }
+
+  /// Called on synchronous eval/mount throw, foreground watchdog expiry, or unconfirmed `reportBootError`.
+  /// Returns `true` if a rollback occurred and the runtime should retry/reload into fallback.
+  @discardableResult
+  public func triggerRollback(onlyIfUnconfirmed: Bool) -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    guard let config, !stateLoadUnreadable else { return false }
+    guard let active = state.activeSha256 else { return false }
+    if onlyIfUnconfirmed && state.confirmed {
+      return false
+    }
+    rollbackPending = true
+    pendingRollbackLaunch = true
+    applyRollbackLocked(failedSha256: active, config: config)
+    return true
+  }
+
+  public func markReady() {
+    lock.lock()
+    defer { lock.unlock() }
+    guard let config, !stateLoadUnreadable else { return }
+    if rollbackPending {
+      return
+    }
+    guard let active = state.activeSha256 else {
+      return
+    }
+    state.confirmed = true
+    state.lastKnownGoodSha256 = active
+    state.lastKnownGoodVersion = state.activeVersion
+    state.unconfirmedForegroundBoots = 0
+    state.evaluatingInProgress = false
+    if launchStatus != "rolled_back" {
+      launchStatus = "ok"
+    }
+    persistLocked()
+    pruneBundlesLocked(fingerprint: config.fingerprint)
+  }
+
+  public func recordVerifiedPolicy(revision: Int, minMajor: Int?, storeUrl: String?) {
+    lock.lock()
+    defer { lock.unlock() }
+    guard config != nil, !stateLoadUnreadable else { return }
+    if revision > state.lastVerifiedPolicyRevision {
+      state.lastVerifiedPolicyRevision = revision
+    }
+    state.cachedMinMajor = minMajor ?? 0
+    state.cachedStoreUrl = storeUrl
+    persistLocked()
+  }
+
+  public func recordVerifiedTrack(revision: Int, releases: [HanzioOtaVerifiedReleaseRecord]) {
+    lock.lock()
+    defer { lock.unlock() }
+    guard config != nil, !stateLoadUnreadable else { return }
+    if revision > state.lastVerifiedTrackRevision {
+      state.lastVerifiedTrackRevision = revision
+    }
+    verifiedReleasesBySha.removeAll()
+    for rel in releases {
+      verifiedReleasesBySha[rel.sha256] = rel
+    }
+    persistLocked()
+  }
+
+  public func verifiedRelease(forSha256 sha256: String) -> HanzioOtaVerifiedReleaseRecord? {
+    lock.lock()
+    defer { lock.unlock() }
+    return verifiedReleasesBySha[sha256]
+  }
+
+  /// Verify size & SHA-256 of downloaded bundle bytes, write atomically, and stage for next boot/reload.
+  public func stageDownloadedBundle(sha256: String, version: String, expectedSize: Int, data: Data) throws {
+    guard data.count == expectedSize, expectedSize > 0 else {
+      throw NSError(domain: "HanzioOta", code: 1, userInfo: [NSLocalizedDescriptionKey: "Downloaded bundle size mismatch"])
+    }
+    let actualSha = HanzioOtaCrypto.sha256Hex(data)
+    guard actualSha == sha256 else {
+      throw NSError(domain: "HanzioOta", code: 2, userInfo: [NSLocalizedDescriptionKey: "Downloaded bundle SHA-256 mismatch"])
+    }
+
+    lock.lock()
+    defer { lock.unlock() }
+    guard let config, !stateLoadUnreadable else { return }
+
+    let dir = bundlesDirectoryURL(for: config.fingerprint)
+    try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+    let tempURL = dir.appendingPathComponent(".tmp-\(UUID().uuidString).hbc")
+    let finalURL = bundleFileURL(fingerprint: config.fingerprint, sha256: sha256)
+    try data.write(to: tempURL, options: [.atomic])
+    if fileManager.fileExists(atPath: finalURL.path) {
+      try fileManager.removeItem(at: finalURL)
+    }
+    try fileManager.moveItem(at: tempURL, to: finalURL)
+
+    state.stagedTargetSha256 = sha256
+    state.stagedVersion = version
+    persistLocked()
+  }
+
+  public func stageRevertToEmbedded() {
+    lock.lock()
+    defer { lock.unlock() }
+    guard config != nil, !stateLoadUnreadable else { return }
+    state.stagedTargetSha256 = hanzioOtaEmbeddedTarget
+    state.stagedVersion = nil
+    persistLocked()
+  }
+
+  /// Promote stagedTarget immediately (for mandatory OTA reload). Does NOT promote unconfirmed old bundle to lastKnownGood.
+  @discardableResult
+  public func promoteStagedForReload() -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    guard config != nil, !stateLoadUnreadable else { return false }
+    guard let staged = state.stagedTargetSha256 else { return false }
+
+    pendingRollbackLaunch = false
+    state.rolledBackSha256 = nil
+    state.rolledBackVersion = nil
+
+    if staged == hanzioOtaEmbeddedTarget {
+      state.activeSha256 = nil
+      state.activeVersion = nil
+      state.stagedTargetSha256 = nil
+      state.stagedVersion = nil
+      state.confirmed = true
+      state.unconfirmedForegroundBoots = 0
+      state.evaluatingInProgress = false
+      launchStatus = "embedded"
+    } else {
+      state.activeSha256 = staged
+      state.activeVersion = state.stagedVersion
+      state.stagedTargetSha256 = nil
+      state.stagedVersion = nil
+      state.confirmed = false
+      state.unconfirmedForegroundBoots = 0
+      state.evaluatingInProgress = false
+      launchStatus = "ok"
+    }
+    persistLocked()
+    return true
+  }
+
+  public func applyDevChannelSwitch(channel: String, pinnedSha256: String?) throws {
+    lock.lock()
+    defer { lock.unlock() }
+    guard let config, config.allowDevMenu else {
+      throw NSError(domain: "HanzioOta", code: 3, userInfo: [NSLocalizedDescriptionKey: "Dev menu is disabled on this build"])
+    }
+    guard Self.isValidChannel(channel) else {
+      throw NSError(domain: "HanzioOta", code: 4, userInfo: [NSLocalizedDescriptionKey: "Invalid OTA channel name"])
+    }
+    guard !stateLoadUnreadable else { return }
+
+    let currentChannel = state.channelOverride ?? config.channel
+    if channel != currentChannel {
+      state.lastKnownGoodSha256 = nil
+      state.lastKnownGoodVersion = nil
+      state.blacklistedSha256s = []
+      state.lastVerifiedTrackRevision = 0
+      state.lastVerifiedPolicyRevision = 0
+      state.channelOverride = (channel == config.channel) ? nil : channel
+    } else if let pin = pinnedSha256, pin != hanzioOtaEmbeddedTarget {
+      state.blacklistedSha256s.removeAll { $0 == pin }
+    }
+    state.pinnedSha256 = pinnedSha256
+    persistLocked()
+  }
+
+  public func resetDevTarget() -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    guard let config, config.allowDevMenu, !stateLoadUnreadable else { return false }
+    pendingRollbackLaunch = false
+    state.channelOverride = nil
+    state.pinnedSha256 = nil
+    state.lastKnownGoodSha256 = nil
+    state.lastKnownGoodVersion = nil
+    state.blacklistedSha256s = []
+    state.rolledBackSha256 = nil
+    state.rolledBackVersion = nil
+    state.lastVerifiedTrackRevision = 0
+    state.lastVerifiedPolicyRevision = 0
+    state.stagedTargetSha256 = hanzioOtaEmbeddedTarget
+    state.stagedVersion = nil
+    launchStatus = "embedded"
+    persistLocked()
+    return true
+  }
+
+  // MARK: - Private helpers
+
+  private func reconcileBinaryIdentityLocked(config: HanzioOtaStampedConfig) {
+    if state.storedFingerprint != config.fingerprint {
+      // Major / native binary changed: delete old fingerprint dirs & reset track revision (keep policy revision + installId).
+      let bundlesRoot = baseDirectory.appendingPathComponent("bundles", isDirectory: true)
+      if let children = try? fileManager.contentsOfDirectory(at: bundlesRoot, includingPropertiesForKeys: nil) {
+        for child in children where child.lastPathComponent != config.fingerprint {
+          try? fileManager.removeItem(at: child)
+        }
+      }
+      state.storedFingerprint = config.fingerprint
+      state.storedBuildId = config.buildId
+      state.activeSha256 = nil
+      state.activeVersion = nil
+      state.lastKnownGoodSha256 = nil
+      state.lastKnownGoodVersion = nil
+      state.stagedTargetSha256 = nil
+      state.stagedVersion = nil
+      state.confirmed = true
+      state.unconfirmedForegroundBoots = 0
+      state.evaluatingInProgress = false
+      state.blacklistedSha256s = []
+      state.rolledBackSha256 = nil
+      state.rolledBackVersion = nil
+      state.channelOverride = nil
+      state.pinnedSha256 = nil
+      state.lastVerifiedTrackRevision = 0
+      launchStatus = "embedded"
+      persistLocked()
+      return
+    }
+
+    if state.storedBuildId != config.buildId {
+      // Same fingerprint, new buildId (store re-upload on same Major): reset stale OTA state cleanly.
+      state.storedBuildId = config.buildId
+      state.activeSha256 = nil
+      state.activeVersion = nil
+      state.lastKnownGoodSha256 = nil
+      state.lastKnownGoodVersion = nil
+      state.stagedTargetSha256 = nil
+      state.stagedVersion = nil
+      state.confirmed = true
+      state.unconfirmedForegroundBoots = 0
+      state.evaluatingInProgress = false
+      state.blacklistedSha256s = []
+      state.rolledBackSha256 = nil
+      state.rolledBackVersion = nil
+      launchStatus = "embedded"
+      persistLocked()
+    }
+  }
+
+  private func applyRollbackLocked(failedSha256: String, config: HanzioOtaStampedConfig) {
+    if !state.blacklistedSha256s.contains(failedSha256) {
+      state.blacklistedSha256s.append(failedSha256)
+    }
+    if state.pinnedSha256 == failedSha256 {
+      state.pinnedSha256 = nil
+    }
+    state.rolledBackSha256 = failedSha256
+    state.rolledBackVersion = state.activeVersion
+    state.unconfirmedForegroundBoots = 0
+    state.evaluatingInProgress = false
+
+    if let lkg = state.lastKnownGoodSha256,
+       lkg != failedSha256,
+       !state.blacklistedSha256s.contains(lkg),
+       fileManager.fileExists(atPath: bundleFileURL(fingerprint: config.fingerprint, sha256: lkg).path) {
+      state.activeSha256 = lkg
+      state.activeVersion = state.lastKnownGoodVersion
+      state.confirmed = true
+    } else {
+      state.activeSha256 = nil
+      state.activeVersion = nil
+      state.confirmed = true
+    }
+
+    launchStatus = "rolled_back"
+    persistLocked()
+  }
+
+  private func pruneBundlesLocked(fingerprint: String) {
+    let dir = bundlesDirectoryURL(for: fingerprint)
+    guard let entries = try? fileManager.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else {
+      return
+    }
+    var keep = Set<String>()
+    if let a = state.activeSha256 { keep.insert("\(a).hbc") }
+    if let lkg = state.lastKnownGoodSha256 { keep.insert("\(lkg).hbc") }
+    if let s = state.stagedTargetSha256, s != hanzioOtaEmbeddedTarget { keep.insert("\(s).hbc") }
+    for entry in entries where !keep.contains(entry.lastPathComponent) {
+      try? fileManager.removeItem(at: entry)
+    }
+  }
+
+  private func ensureNoBackupDirectory() {
+    try? fileManager.createDirectory(at: baseDirectory, withIntermediateDirectories: true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    var mutableURL = baseDirectory
+    try? mutableURL.setResourceValues(values)
+  }
+
+  private func persistLocked() {
+    guard !stateLoadUnreadable else { return }
+    ensureNoBackupDirectory()
+    if let data = try? JSONEncoder().encode(state) {
+      try? data.write(to: stateFileURL, options: [.atomic])
+    }
+  }
+}

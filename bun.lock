@@ -50,6 +50,16 @@
         "rolldown",
       ],
     },
+    "packages/nitro-ota": {
+      "name": "@hanskristoffer/nitro-ota",
+      "version": "0.1.0",
+      "bin": {
+        "nitro-ota": "./src/cli/bin.ts",
+      },
+      "peerDependencies": {
+        "nitro-core": ">=1.0.0-alpha.nightly.137",
+      },
+    },
     "packages/nitro-photos": {
       "name": "@hanskristoffer/nitro-photos",
       "version": "0.1.0",
@@ -115,6 +125,8 @@
     "@hanskristoffer/nitro-device": ["@hanskristoffer/nitro-device@workspace:packages/nitro-device"],
 
     "@hanskristoffer/nitro-kit": ["@hanskristoffer/nitro-kit@workspace:packages/nitro-kit"],
+
+    "@hanskristoffer/nitro-ota": ["@hanskristoffer/nitro-ota@workspace:packages/nitro-ota"],
 
     "@hanskristoffer/nitro-photos": ["@hanskristoffer/nitro-photos@workspace:packages/nitro-photos"],
 

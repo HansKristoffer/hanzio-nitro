@@ -1,0 +1,50 @@
+{
+  "name": "@hanskristoffer/nitro-ota",
+  "version": "0.1.0",
+  "description": "Self-hosted ECDSA-signed OTA updates for NitroUI (iOS & Android) backed by static S3/R2 files, CLI-owned major.minor versioning, crash/render rollback, PR previews, and dev switcher.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Kristoffer Hansen",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HansKristoffer/hanzio-nitro.git",
+    "directory": "packages/nitro-ota"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "nitroUI": {
+    "android": {
+      "activityInitializer": "com.margelo.nitro.hanzio.ota.HanzioOtaInitializer"
+    }
+  },
+  "bin": {
+    "nitro-ota": "./src/cli/bin.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./cli": "./src/cli/index.ts",
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
+  },
+  "files": [
+    "src",
+    "Package.swift",
+    "ios",
+    "android",
+    "nitrogen/generated",
+    "nitro.json",
+    "patches",
+    "templates",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "nitro-core": ">=1.0.0-alpha.nightly.137"
+  }
+}
