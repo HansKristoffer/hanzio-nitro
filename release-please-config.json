@@ -57,6 +57,11 @@
           "type": "json",
           "path": "packages/nitro-ota/package.json",
           "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/nitro-sync/package.json",
+          "jsonpath": "$.version"
         }
       ]
     }

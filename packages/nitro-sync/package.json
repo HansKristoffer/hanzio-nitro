@@ -1,0 +1,50 @@
+{
+  "name": "@hanskristoffer/nitro-sync",
+  "version": "0.2.0",
+  "description": "Local-first sync engine for NitroUI (iOS & Android): synchronous MMKV reads, 1-hop navigation prefetch graph, event-driven refresh triggers, idle-aware screen polling, optimistic overlays, and native off-thread HTTP with ETag + SHA-256 byte-hash skip.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Kristoffer Hansen",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HansKristoffer/hanzio-nitro.git",
+    "directory": "packages/nitro-sync"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.ts",
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
+  },
+  "files": [
+    "src",
+    "Package.swift",
+    "ios",
+    "android",
+    "nitrogen/generated",
+    "nitro.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "nitro-core": ">=1.0.0-alpha.nightly.137",
+    "nitro-mmkv": ">=0.4.0",
+    "react": ">=19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "nitro-mmkv": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  }
+}
