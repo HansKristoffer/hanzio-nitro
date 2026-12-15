@@ -2,6 +2,7 @@ package com.margelo.nitro.hanzio.sync
 
 import com.margelo.nitro.core.Promise
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -9,6 +10,7 @@ import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.zip.GZIPInputStream
 import org.json.JSONObject
 
 class HybridHanzioSync : HybridHanzioSyncSpec() {
@@ -16,168 +18,211 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
     val group: String,
     val cancelled: AtomicBoolean = AtomicBoolean(false),
     @Volatile var conn: HttpURLConnection? = null,
+    @Volatile var workerThread: Thread? = null,
   )
 
   private val activeRequests = ConcurrentHashMap<String, ActiveRequest>()
-  private val warmExecutor = Executors.newSingleThreadExecutor { runnable ->
-    Thread(runnable, "hanzio-sync-warm").apply { isDaemon = true }
-  }
 
-  override fun fetchIfChanged(request: SyncFetchRequest): Promise<SyncFetchResult> =
-    Promise.async {
-      val startedNs = System.nanoTime()
-      val parsedUrl = URL(request.url)
-      val protocol = parsedUrl.protocol.lowercase()
-      if (protocol != "http" && protocol != "https") {
-        throw IllegalArgumentException("HanzioSync only supports http/https URLs: ${request.url}")
-      }
+  override fun fetchIfChanged(request: SyncFetchRequest): Promise<SyncFetchResult> {
+    val startedNs = System.nanoTime()
+    val initialUrl = URL(request.url)
+    val initialProto = initialUrl.protocol.lowercase()
+    if (initialProto != "http" && initialProto != "https") {
+      throw IllegalArgumentException("HanzioSync only supports http/https URLs: ${request.url}")
+    }
 
-      val active = ActiveRequest(group = request.group)
-      activeRequests[request.requestId] = active
+    val headers = parseHeaders(request.headersJson)
+    val timeoutMs = clampTimeoutMs(request.timeoutMs)
 
+    // Register synchronously BEFORE dispatching to IO thread so same-tick cancel()/cancelGroup() never races.
+    val active = ActiveRequest(group = request.group)
+    activeRequests[request.requestId] = active
+
+    // Use Promise.parallel (Dispatchers.IO) so blocking HttpURLConnection I/O never starves Dispatchers.Default.
+    return Promise.parallel {
+      active.workerThread = Thread.currentThread()
+      val deadlineNs = startedNs + timeoutMs.toLong() * 1_000_000L
       var conn: HttpURLConnection? = null
+      var keepAliveSafe = false
+
       try {
         if (active.cancelled.get()) {
-          return@async cancelledResult(request, elapsedMs(startedNs))
+          return@parallel cancelledResult(request, elapsedMs(startedNs))
         }
 
-        val timeoutMs = maxOf(500, request.timeoutMs.toInt())
-        val connection = (parsedUrl.openConnection() as HttpURLConnection).apply {
-          requestMethod = "GET"
-          instanceFollowRedirects = true
-          useCaches = false
-          connectTimeout = timeoutMs
-          readTimeout = timeoutMs
-        }
-        conn = connection
-        active.conn = connection
+        var currentUrl = initialUrl
+        var currentHeaders = headers
+        var redirectCount = 0
 
-        var hasIfNoneMatch = false
-        if (request.headersJson.isNotEmpty()) {
-          try {
-            val headers = JSONObject(request.headersJson)
-            val keys = headers.keys()
-            while (keys.hasNext()) {
-              val key = keys.next()
-              val value = headers.optString(key, "")
-              if (!headers.isNull(key)) {
-                connection.setRequestProperty(key, value)
-                if (key.equals("If-None-Match", ignoreCase = true)) {
-                  hasIfNoneMatch = true
-                }
+        while (true) {
+          val remainingMs = remainingTimeoutMs(deadlineNs)
+          if (remainingMs <= 0) {
+            throw IOException("HanzioSync request timed out after ${timeoutMs}ms: ${request.url}")
+          }
+
+          val connection = (currentUrl.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            instanceFollowRedirects = false
+            useCaches = false
+            connectTimeout = remainingMs
+            readTimeout = remainingMs
+          }
+          conn = connection
+          active.conn = connection
+
+          var hasIfNoneMatch = false
+          for ((key, value) in currentHeaders) {
+            connection.setRequestProperty(key, value)
+            if (key.equals("If-None-Match", ignoreCase = true)) {
+              hasIfNoneMatch = true
+            }
+          }
+          if (!hasIfNoneMatch && request.knownEtag.isNotEmpty()) {
+            connection.setRequestProperty("If-None-Match", request.knownEtag)
+          }
+
+          if (active.cancelled.get()) {
+            return@parallel cancelledResult(request, elapsedMs(startedNs))
+          }
+
+          val status = connection.responseCode
+
+          if (active.cancelled.get()) {
+            return@parallel cancelledResult(request, elapsedMs(startedNs))
+          }
+
+          if (isRedirect(status)) {
+            val location = connection.getHeaderField("Location")
+            drainAndCloseQuietly(connection)
+            if (location.isNullOrEmpty() || redirectCount >= MAX_REDIRECTS) {
+              throw IOException("HanzioSync redirect limit or missing Location header (HTTP $status)")
+            }
+            val nextUrl = URL(currentUrl, location)
+            val nextProto = nextUrl.protocol.lowercase()
+            if (nextProto != "http" && nextProto != "https") {
+              throw IllegalArgumentException("HanzioSync refused redirect to non-HTTP protocol: $nextProto")
+            }
+            if (currentUrl.protocol.equals("https", ignoreCase = true) && nextProto == "http") {
+              throw SecurityException("HanzioSync refused HTTPS -> HTTP downgrade redirect")
+            }
+            if (!isSameOrigin(currentUrl, nextUrl)) {
+              currentHeaders = currentHeaders.filterNot { (k, _) ->
+                SENSITIVE_HEADERS.contains(k.lowercase())
               }
             }
-          } catch (_: Exception) {
-            // Ignore malformed headersJson; caller always passes JSON.stringify(headers).
+            currentUrl = nextUrl
+            redirectCount += 1
+            conn = null
+            active.conn = null
+            continue
           }
-        }
 
-        if (!hasIfNoneMatch && request.knownEtag.isNotEmpty()) {
-          connection.setRequestProperty("If-None-Match", request.knownEtag)
-        }
+          val responseEtag = connection.getHeaderField("ETag") ?: ""
 
-        if (active.cancelled.get()) {
-          return@async cancelledResult(request, elapsedMs(startedNs))
-        }
-
-        val status = connection.responseCode
-        val responseEtag = connection.getHeaderField("ETag") ?: ""
-
-        if (active.cancelled.get()) {
-          return@async cancelledResult(request, elapsedMs(startedNs))
-        }
-
-        if (status == HttpURLConnection.HTTP_NOT_MODIFIED) {
-          return@async SyncFetchResult(
-            status = 304.0,
-            unchanged = true,
-            cancelled = false,
-            hash = request.knownHash,
-            etag = responseEtag.ifEmpty { request.knownEtag },
-            body = "",
-            durationMs = elapsedMs(startedNs),
-          )
-        }
-
-        if (status in 200..299) {
-          val stream = connection.inputStream
-          val digest = MessageDigest.getInstance("SHA-256")
-          val bytes = readAndHash(stream, digest, active)
-            ?: return@async cancelledResult(request, elapsedMs(startedNs))
-
-          val hashHex = toHex(digest.digest())
-          if (request.knownHash.isNotEmpty() && hashHex == request.knownHash) {
-            return@async SyncFetchResult(
-              status = status.toDouble(),
+          if (status == HttpURLConnection.HTTP_NOT_MODIFIED) {
+            drainAndCloseQuietly(connection)
+            keepAliveSafe = true
+            return@parallel SyncFetchResult(
+              status = 304.0,
               unchanged = true,
               cancelled = false,
-              hash = hashHex,
-              etag = responseEtag,
+              hash = request.knownHash,
+              etag = responseEtag.ifEmpty { request.knownEtag },
               body = "",
               durationMs = elapsedMs(startedNs),
             )
           }
 
-          return@async SyncFetchResult(
+          val isGzip = connection.contentEncoding?.equals("gzip", ignoreCase = true) == true
+
+          if (status in 200..299) {
+            val contentLength = connection.contentLengthLong
+            if (!isGzip && contentLength > MAX_2XX_BYTES) {
+              throw IOException("HanzioSync response exceeded maximum allowed size ($MAX_2XX_BYTES bytes)")
+            }
+            val rawStream = connection.inputStream
+            val stream: InputStream = if (isGzip) GZIPInputStream(rawStream) else rawStream
+            val digest = MessageDigest.getInstance("SHA-256")
+            val bytes = readAndHash(stream, digest, active, deadlineNs, MAX_2XX_BYTES)
+              ?: return@parallel cancelledResult(request, elapsedMs(startedNs))
+
+            keepAliveSafe = true
+            val hashHex = toHex(digest.digest())
+            if (request.knownHash.isNotEmpty() && hashHex == request.knownHash) {
+              return@parallel SyncFetchResult(
+                status = status.toDouble(),
+                unchanged = true,
+                cancelled = false,
+                hash = hashHex,
+                etag = responseEtag,
+                body = "",
+                durationMs = elapsedMs(startedNs),
+              )
+            }
+
+            return@parallel SyncFetchResult(
+              status = status.toDouble(),
+              unchanged = false,
+              cancelled = false,
+              hash = hashHex,
+              etag = responseEtag,
+              body = String(bytes, Charsets.UTF_8),
+              durationMs = elapsedMs(startedNs),
+            )
+          }
+
+          val errRaw = connection.errorStream
+          val errBytes = if (errRaw != null) {
+            val errStream: InputStream = if (isGzip) GZIPInputStream(errRaw) else errRaw
+            readBounded(errStream, active, deadlineNs, MAX_ERROR_BYTES)
+              ?: return@parallel cancelledResult(request, elapsedMs(startedNs))
+          } else {
+            ByteArray(0)
+          }
+          keepAliveSafe = true
+
+          return@parallel SyncFetchResult(
             status = status.toDouble(),
             unchanged = false,
             cancelled = false,
-            hash = hashHex,
+            hash = "",
             etag = responseEtag,
-            body = String(bytes, Charsets.UTF_8),
+            body = String(errBytes, Charsets.UTF_8),
             durationMs = elapsedMs(startedNs),
           )
         }
-
-        val errBytes = connection.errorStream?.use { readAll(it, active) } ?: ByteArray(0)
-        if (active.cancelled.get()) {
-          return@async cancelledResult(request, elapsedMs(startedNs))
-        }
-
-        SyncFetchResult(
-          status = status.toDouble(),
-          unchanged = false,
-          cancelled = false,
-          hash = "",
-          etag = responseEtag,
-          body = String(errBytes, Charsets.UTF_8),
-          durationMs = elapsedMs(startedNs),
-        )
       } catch (e: Exception) {
         if (active.cancelled.get()) {
-          return@async cancelledResult(request, elapsedMs(startedNs))
+          return@parallel cancelledResult(request, elapsedMs(startedNs))
         }
         throw e
       } finally {
+        active.workerThread = null
         activeRequests.remove(request.requestId, active)
-        try {
-          conn?.disconnect()
-        } catch (_: Throwable) {
-          // Ignore socket teardown failures.
+        if (!keepAliveSafe) {
+          val toClose = conn
+          if (toClose != null) {
+            try {
+              toClose.disconnect()
+            } catch (_: Throwable) {
+              // Ignore socket teardown failures.
+            }
+          }
         }
       }
     }
+  }
 
   override fun cancel(requestId: String) {
     val active = activeRequests.remove(requestId) ?: return
-    active.cancelled.set(true)
-    try {
-      active.conn?.disconnect()
-    } catch (_: Throwable) {
-      // Ignore socket teardown failures.
-    }
+    abortActiveAsync(active)
   }
 
   override fun cancelGroup(group: String) {
     val matching = activeRequests.entries.filter { it.value.group == group }
     for ((id, active) in matching) {
       activeRequests.remove(id, active)
-      active.cancelled.set(true)
-      try {
-        active.conn?.disconnect()
-      } catch (_: Throwable) {
-        // Ignore socket teardown failures.
-      }
+      abortActiveAsync(active)
     }
   }
 
@@ -195,16 +240,32 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
       try {
         conn = (parsed.openConnection() as HttpURLConnection).apply {
           requestMethod = "HEAD"
+          instanceFollowRedirects = false
           useCaches = false
           connectTimeout = 5_000
           readTimeout = 5_000
         }
         conn.responseCode
+        // Close stream cleanly (do not call disconnect()) so the warmed socket stays in the keep-alive pool.
+        drainAndCloseQuietly(conn)
       } catch (_: Throwable) {
-        // Best-effort TCP/TLS/HTTP2 warm-up only.
-      } finally {
         try {
           conn?.disconnect()
+        } catch (_: Throwable) {
+          // Best-effort warm-up only.
+        }
+      }
+    }
+  }
+
+  private fun abortActiveAsync(active: ActiveRequest) {
+    active.cancelled.set(true)
+    active.workerThread?.interrupt()
+    val conn = active.conn
+    if (conn != null) {
+      teardownExecutor.execute {
+        try {
+          conn.disconnect()
         } catch (_: Throwable) {
           // Ignore teardown failures.
         }
@@ -216,15 +277,25 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
     stream: InputStream,
     digest: MessageDigest,
     active: ActiveRequest,
+    deadlineNs: Long,
+    maxBytes: Int,
   ): ByteArray? {
     stream.use { input ->
       val out = ByteArrayOutputStream()
       val buf = ByteArray(16 * 1024)
+      var total = 0
       while (true) {
         if (active.cancelled.get()) return null
+        if (System.nanoTime() > deadlineNs) {
+          throw IOException("HanzioSync request timed out while reading response body")
+        }
         val n = input.read(buf)
         if (n < 0) break
         if (n > 0) {
+          total += n
+          if (total > maxBytes) {
+            throw IOException("HanzioSync response exceeded maximum allowed size ($maxBytes bytes)")
+          }
           digest.update(buf, 0, n)
           out.write(buf, 0, n)
         }
@@ -234,16 +305,55 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
     }
   }
 
-  private fun readAll(stream: InputStream, active: ActiveRequest): ByteArray {
-    val out = ByteArrayOutputStream()
-    val buf = ByteArray(8 * 1024)
-    while (true) {
-      if (active.cancelled.get()) return ByteArray(0)
-      val n = stream.read(buf)
-      if (n < 0) break
-      if (n > 0) out.write(buf, 0, n)
+  private fun readBounded(
+    stream: InputStream,
+    active: ActiveRequest,
+    deadlineNs: Long,
+    maxBytes: Int,
+  ): ByteArray? {
+    stream.use { input ->
+      val out = ByteArrayOutputStream()
+      val buf = ByteArray(8 * 1024)
+      var total = 0
+      while (true) {
+        if (active.cancelled.get()) return null
+        if (System.nanoTime() > deadlineNs) {
+          throw IOException("HanzioSync request timed out while reading error body")
+        }
+        val n = input.read(buf)
+        if (n < 0) break
+        if (n > 0) {
+          val toWrite = minOf(n, maxBytes - total)
+          if (toWrite > 0) {
+            out.write(buf, 0, toWrite)
+            total += toWrite
+          }
+          if (total >= maxBytes) break
+        }
+      }
+      if (active.cancelled.get()) return null
+      return out.toByteArray()
     }
-    return out.toByteArray()
+  }
+
+  private fun drainAndCloseQuietly(connection: HttpURLConnection) {
+    try {
+      connection.inputStream?.use { stream ->
+        val buf = ByteArray(1024)
+        var drained = 0
+        while (drained < 4096) {
+          val n = stream.read(buf)
+          if (n <= 0) break
+          drained += n
+        }
+      }
+    } catch (_: Throwable) {
+      try {
+        connection.errorStream?.close()
+      } catch (_: Throwable) {
+        // Ignore close errors.
+      }
+    }
   }
 
   private fun cancelledResult(request: SyncFetchRequest, durationMs: Double): SyncFetchResult =
@@ -260,6 +370,11 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
   private fun elapsedMs(startedNs: Long): Double =
     maxOf(0.0, (System.nanoTime() - startedNs) / 1_000_000.0)
 
+  private fun remainingTimeoutMs(deadlineNs: Long): Int {
+    val remMs = (deadlineNs - System.nanoTime()) / 1_000_000L
+    return remMs.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+  }
+
   private fun toHex(bytes: ByteArray): String {
     val hex = CharArray(bytes.size * 2)
     val digits = "0123456789abcdef"
@@ -272,6 +387,63 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
   }
 
   companion object : HybridHanzioSyncSpec.Companion {
+    private const val MAX_2XX_BYTES = 16 * 1024 * 1024
+    private const val MAX_ERROR_BYTES = 1 * 1024 * 1024
+    private const val MAX_REDIRECTS = 5
+    private const val MIN_TIMEOUT_MS = 500
+    private const val MAX_TIMEOUT_MS = 300_000
+    private val SENSITIVE_HEADERS = setOf("authorization", "cookie", "proxy-authorization")
+
+    private val warmExecutor = Executors.newSingleThreadExecutor { runnable ->
+      Thread(runnable, "hanzio-sync-warm").apply { isDaemon = true }
+    }
+
+    private val teardownExecutor = Executors.newCachedThreadPool { runnable ->
+      Thread(runnable, "hanzio-sync-teardown").apply { isDaemon = true }
+    }
+
     override fun constructor(): HybridHanzioSync = HybridHanzioSync()
+
+    private fun clampTimeoutMs(raw: Double): Int {
+      if (!raw.isFinite()) return 15_000
+      return raw.toInt().coerceIn(MIN_TIMEOUT_MS, MAX_TIMEOUT_MS)
+    }
+
+    private fun isRedirect(status: Int): Boolean =
+      status == 301 || status == 302 || status == 303 || status == 307 || status == 308
+
+    private fun effectivePort(url: URL): Int =
+      if (url.port != -1) url.port else if (url.protocol.equals("https", ignoreCase = true)) 443 else 80
+
+    private fun isSameOrigin(a: URL, b: URL): Boolean =
+      a.protocol.equals(b.protocol, ignoreCase = true) &&
+        a.host.equals(b.host, ignoreCase = true) &&
+        effectivePort(a) == effectivePort(b)
+
+    private fun parseHeaders(headersJson: String): List<Pair<String, String>> {
+      if (headersJson.isEmpty()) return emptyList()
+      val obj = try {
+        JSONObject(headersJson)
+      } catch (_: Exception) {
+        throw IllegalArgumentException("HanzioSync received malformed headersJson")
+      }
+      val out = ArrayList<Pair<String, String>>(obj.length())
+      val keys = obj.keys()
+      while (keys.hasNext()) {
+        val key = keys.next()
+        val raw = obj.opt(key)
+        if (raw !is String) {
+          throw IllegalArgumentException("HanzioSync header value for '$key' must be a string")
+        }
+        if (key.isEmpty() || containsControlChars(key) || containsControlChars(raw)) {
+          throw IllegalArgumentException("HanzioSync rejected invalid header '$key'")
+        }
+        out.add(key to raw)
+      }
+      return out
+    }
+
+    private fun containsControlChars(value: String): Boolean =
+      value.any { it == '\r' || it == '\n' || it == '\u0000' }
   }
 }

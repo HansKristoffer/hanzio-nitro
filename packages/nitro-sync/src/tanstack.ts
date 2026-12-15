@@ -3,8 +3,8 @@ import {
   createSyncKVStore,
   listPersistedResourceKeys,
   readPersistedRecord,
-  type PersistedRecord,
 } from './store';
+import { SyncCancelledError } from './transport';
 import type {
   CustomResourceDefinition,
   HttpResourceDefinition,
@@ -14,7 +14,6 @@ import type {
   ReleaseOverlay,
   ResourceData,
   ResourceFetchContext,
-  ResourceMap,
   ResourceParams,
   ResourcePartition,
   ResourceState,
@@ -31,25 +30,32 @@ export type TanStackQueryKey = readonly unknown[];
 export interface TanStackQueryFunctionContext<TQueryKey extends TanStackQueryKey = TanStackQueryKey> {
   queryKey: TQueryKey;
   signal: SyncAbortSignal;
-  meta?: Record<string, unknown>;
+  meta?: Record<string, unknown> | undefined;
 }
 
 export interface TanStackSetDataOptions {
-  updatedAt?: number;
+  updatedAt?: number | undefined;
+}
+
+export interface TanStackQueryStateLike {
+  dataUpdatedAt?: number;
+  isInvalidated?: boolean;
+  status?: string;
 }
 
 /**
  * Minimal structural interface matching `@tanstack/query-core` / `@tanstack/react-query` v5
- * `QueryClient`, keeping `@hanskristoffer/nitro-sync/tanstack` zero-dependency and
- * DOM-less Hermes safe.
+ * `QueryClient`, verified directly against `@tanstack/react-query` v5 without requiring
+ * `@tanstack/*` as a runtime dependency.
  */
 export interface TanStackQueryClientLike {
-  getQueryData<TData = unknown>(queryKey: TanStackQueryKey): TData | undefined;
-  setQueryData<TData = unknown>(
+  getQueryData(queryKey: TanStackQueryKey): unknown;
+  setQueryData(
     queryKey: TanStackQueryKey,
-    updater: TData | undefined | ((oldData: TData | undefined) => TData | undefined),
+    updater: any,
     options?: TanStackSetDataOptions,
-  ): TData | undefined;
+  ): unknown;
+  getQueryState?(queryKey: TanStackQueryKey): TanStackQueryStateLike | undefined;
   cancelQueries?(filters?: { queryKey?: TanStackQueryKey; exact?: boolean }): Promise<void>;
   removeQueries?(filters?: { queryKey?: TanStackQueryKey; exact?: boolean }): void;
 }
@@ -360,20 +366,17 @@ export function createTanStackSync<
 ): TanStackSync<TQueries, TScreens, TContext, TTriggers> {
   const store = options.store ?? createSyncKVStore(options.id);
   const { queryClient } = options;
-  const knownQueryKeys = new Map<string, TanStackQueryKey>();
-  const mirroredSubscriptions = new Set<string>();
-  const unsubs: Array<() => void> = [];
 
-  const resourceKeyOf = <TName extends keyof TQueries>(
-    name: TName,
-    params: QueryParams<TQueries[TName]>,
-  ): { resourceKey: string; queryKey: TanStackQueryKey } => {
-    const def = options.queries[name]!;
-    const queryKey = def.queryKey(params) as TanStackQueryKey;
-    const resourceKey = def.key ? def.key(params) : JSON.stringify(queryKey);
-    knownQueryKeys.set(resourceKey, queryKey);
-    writePersistedQueryKey(store, resourceKey, queryKey);
-    return { resourceKey, queryKey };
+  // In-memory registry of resourceKey -> queryKey (zero MMKV writes on React render).
+  const knownQueryKeys = new Map<string, TanStackQueryKey>();
+  const persistedQueryKeys = new Set<string>();
+  const activeQueryFns = new Set<string>();
+  const lastMirroredData = new Map<string, unknown>();
+
+  const registerQueryKey = (resourceKey: string, queryKey: TanStackQueryKey): void => {
+    if (!knownQueryKeys.has(resourceKey)) {
+      knownQueryKeys.set(resourceKey, queryKey);
+    }
   };
 
   // Build matching ResourceMap for SyncEngine.
@@ -382,8 +385,7 @@ export function createTanStackSync<
     const computeKey = (params: unknown): string => {
       const qk = def.queryKey(params) as TanStackQueryKey;
       const rk = def.key ? def.key(params) : JSON.stringify(qk);
-      knownQueryKeys.set(rk, qk);
-      writePersistedQueryKey(store, rk, qk);
+      registerQueryKey(rk, qk);
       return rk;
     };
 
@@ -415,6 +417,8 @@ export function createTanStackSync<
     const queryKey = readPersistedQueryKey(store, resourceKey);
     if (record && queryKey) {
       knownQueryKeys.set(resourceKey, queryKey);
+      persistedQueryKeys.add(resourceKey);
+      lastMirroredData.set(resourceKey, record.data);
       queryClient.setQueryData(queryKey, record.data, { updatedAt: record.updatedAt });
     }
   }
@@ -436,79 +440,33 @@ export function createTanStackSync<
     jitterSeed: options.jitterSeed,
     now: options.now,
     onError: options.onError,
+    // Called ONLY when visible merged data actually changes (never on unchanged polls or isSyncing/error flips).
+    onCommit: ({ key: resourceKey, data, updatedAt, persisted }) => {
+      const queryKey = knownQueryKeys.get(resourceKey);
+      if (!queryKey) return;
+
+      if (persisted && !persistedQueryKeys.has(resourceKey)) {
+        writePersistedQueryKey(store, resourceKey, queryKey);
+        persistedQueryKeys.add(resourceKey);
+      }
+
+      // When queryFn is actively executing for this key, let TanStack commit the returned data once.
+      if (activeQueryFns.has(resourceKey)) {
+        lastMirroredData.set(resourceKey, data);
+        return;
+      }
+
+      const prevRef = lastMirroredData.get(resourceKey);
+      if (data === prevRef) return;
+
+      lastMirroredData.set(resourceKey, data);
+      if (data === undefined) {
+        queryClient.removeQueries?.({ queryKey, exact: true });
+      } else {
+        queryClient.setQueryData(queryKey, data, { updatedAt: updatedAt ?? undefined });
+      }
+    },
   });
-
-  // Track mirrored data references (for subscribed keys) and hashes (for background-prefetched keys)
-  // separately so unchanged background refreshes NEVER call queryClient.setQueryData (0 re-renders).
-  const lastMirroredData = new Map<string, unknown>();
-  const lastMirroredHash = new Map<string, string>();
-
-  const ensureMirrored = <TName extends keyof TQueries>(
-    name: TName,
-    params: QueryParams<TQueries[TName]>,
-  ): { resourceKey: string; queryKey: TanStackQueryKey } => {
-    const { resourceKey, queryKey } = resourceKeyOf(name, params);
-    if (!mirroredSubscriptions.has(resourceKey)) {
-      mirroredSubscriptions.add(resourceKey);
-      const initial = (
-        engine.get as (r: TName, p: unknown) => ResourceState<QueryData<TQueries[TName]>>
-      )(name, params);
-      if (initial.data !== undefined) {
-        lastMirroredData.set(resourceKey, initial.data);
-      }
-      const unsub = engine.subscribe(
-        name,
-        params as ResourceParams<QueriesAsResourceMap<TQueries>[TName]>,
-        () => {
-        const next = (
-          engine.get as (r: TName, p: unknown) => ResourceState<QueryData<TQueries[TName]>>
-        )(name, params);
-        const prevRef = lastMirroredData.get(resourceKey);
-        if (next.data !== prevRef) {
-          lastMirroredData.set(resourceKey, next.data);
-          if (next.data === undefined) {
-            queryClient.removeQueries?.({ queryKey, exact: true });
-          } else {
-            queryClient.setQueryData(queryKey, next.data, {
-              updatedAt: next.meta.updatedAt ?? undefined,
-            });
-          }
-        }
-      });
-      unsubs.push(unsub);
-    }
-    return { resourceKey, queryKey };
-  };
-
-  // Also ensure any screen/trigger-initiated refresh mirrors into QueryClient automatically.
-  const mirrorAllKnownKeys = (): void => {
-    for (const [resourceKey, queryKey] of knownQueryKeys) {
-      const record = readPersistedRecord(store, resourceKey);
-      if (!record) continue;
-      if (!mirroredSubscriptions.has(resourceKey)) {
-        const prev = lastMirroredData.get(resourceKey);
-        if (prev === undefined && queryClient.getQueryData(queryKey) === undefined) {
-          lastMirroredData.set(resourceKey, record.data);
-          queryClient.setQueryData(queryKey, record.data, { updatedAt: record.updatedAt });
-        }
-      }
-    }
-  };
-
-  // Helper: sync every resource in `queries` when invoked via setScreen/emit/refresh by mirroring
-  // via engine.subscribe on first access, PLUS wrapping `engine.refresh` for explicit calls.
-  const wrapRefresh = async <TName extends keyof TQueries>(
-    name: TName,
-    params: QueryParams<TQueries[TName]>,
-    opts?: RefreshOptions,
-  ): Promise<void> => {
-    ensureMirrored(name, params);
-    await engine.refresh(
-      name,
-      params as ResourceParams<QueriesAsResourceMap<TQueries>[TName]>,
-      opts,
-    );
-  };
 
   const queryOptions = <TName extends keyof TQueries>(
     name: TName,
@@ -516,7 +474,9 @@ export function createTanStackSync<
   ): SyncedTanStackQueryOptions<QueryData<TQueries[TName]>, QueryKeyOf<TQueries[TName]>> => {
     const params = args[0] as QueryParams<TQueries[TName]>;
     const def = options.queries[name]!;
-    const { queryKey } = ensureMirrored(name, params);
+    const queryKey = def.queryKey(params) as TanStackQueryKey;
+    const resourceKey = def.key ? def.key(params) : JSON.stringify(queryKey);
+    registerQueryKey(resourceKey, queryKey);
 
     return {
       queryKey: queryKey as QueryKeyOf<TQueries[TName]>,
@@ -532,99 +492,123 @@ export function createTanStackSync<
         )(name, params).meta.updatedAt ?? undefined,
       queryFn: async (ctx) => {
         if (ctx.signal.aborted) {
-          throw new Error('Query cancelled');
+          throw new SyncCancelledError('Query cancelled');
         }
-        const force = ctx.meta?.force === true;
-        await engine.refresh(
-          name,
-          params as ResourceParams<QueriesAsResourceMap<TQueries>[TName]>,
-          { force, priority: 'high' },
-        );
+
+        const beforeState = (
+          engine.get as (r: TName, p: unknown) => ResourceState<QueryData<TQueries[TName]>>
+        )(name, params);
+        const engineUpdatedAt = (
+          engine.getLastSyncAt as (r: TName, p: unknown) => number | null
+        )(name, params);
+        const queryState = queryClient.getQueryState?.(queryKey);
+
+        // Decide whether this invocation should bypass `minIntervalMs`:
+        // - Explicit `meta: { force: true }`
+        // - Explicit `invalidateQueries()` (`queryState.isInvalidated === true`)
+        // - Previous fetch failed (`beforeState.meta.error !== null`)
+        // - Explicit `refetch()` while `QueryClient` already has data at/newer than engine's `updatedAt`
+        //   (whereas if an unchanged silent background poll advanced engine's `updatedAt` past
+        //   `QueryClient`'s `dataUpdatedAt`, skip the redundant HTTP request and return the cached ref!).
+        const backgroundRefreshedAhead =
+          engineUpdatedAt !== null &&
+          beforeState.meta.error === null &&
+          queryState?.dataUpdatedAt !== undefined &&
+          queryState.dataUpdatedAt > 0 &&
+          engineUpdatedAt > queryState.dataUpdatedAt &&
+          !queryState.isInvalidated;
+
+        const shouldForce =
+          ctx.meta?.force === true ||
+          queryState?.isInvalidated === true ||
+          beforeState.meta.error !== null ||
+          (!backgroundRefreshedAhead &&
+            queryState?.dataUpdatedAt !== undefined &&
+            queryState.dataUpdatedAt > 0 &&
+            engineUpdatedAt !== null &&
+            queryState.dataUpdatedAt >= engineUpdatedAt);
+
+        activeQueryFns.add(resourceKey);
+        try {
+          await engine.refresh(
+            name,
+            params as ResourceParams<QueriesAsResourceMap<TQueries>[TName]>,
+            {
+              force: shouldForce,
+              priority: 'high',
+              signal: ctx.signal,
+              throwOnCancel: true,
+            },
+          );
+        } finally {
+          activeQueryFns.delete(resourceKey);
+        }
+
+        if (ctx.signal.aborted) {
+          throw new SyncCancelledError('Query cancelled');
+        }
+
         const state = (
           engine.get as (r: TName, p: unknown) => ResourceState<QueryData<TQueries[TName]>>
         )(name, params);
         if (state.meta.error) {
           throw state.meta.error;
         }
-        if (state.data !== undefined) {
-          lastMirroredData.set(
-            def.key ? def.key(params) : JSON.stringify(queryKey),
-            state.data,
-          );
+        if (state.data === undefined) {
+          throw new SyncCancelledError('Query completed without data');
         }
+        lastMirroredData.set(resourceKey, state.data);
         return state.data as QueryData<TQueries[TName]>;
       },
     };
   };
 
-  // Mirror screen-prefetched keys that haven't had queryOptions() called yet into QueryClient.
-  const unsubStatus = engine.subscribeStatus(() => {
-    for (const [resourceKey, queryKey] of knownQueryKeys) {
-      if (mirroredSubscriptions.has(resourceKey)) continue;
-      const record = readPersistedRecord(store, resourceKey);
-      if (!record) continue;
-      const prevHash = lastMirroredHash.get(resourceKey);
-      const existing = queryClient.getQueryData(queryKey);
-      if (prevHash !== undefined && prevHash === record.hash && existing !== undefined) {
-        // Byte-identical background refresh: do not touch QueryClient (0 re-renders).
-        continue;
+  const cleanupDroppedKeys = (before: Set<string>): void => {
+    const after = new Set(listPersistedResourceKeys(store));
+    for (const key of before) {
+      if (!after.has(key)) {
+        const qk = knownQueryKeys.get(key) ?? readPersistedQueryKey(store, key);
+        if (qk) {
+          void queryClient.cancelQueries?.({ queryKey: qk, exact: true });
+          queryClient.removeQueries?.({ queryKey: qk, exact: true });
+        }
+        removePersistedQueryKey(store, key);
+        knownQueryKeys.delete(key);
+        persistedQueryKeys.delete(key);
+        lastMirroredData.delete(key);
       }
-      lastMirroredHash.set(resourceKey, record.hash);
-      lastMirroredData.set(resourceKey, record.data);
-      queryClient.setQueryData(queryKey, record.data, { updatedAt: record.updatedAt });
     }
-  });
-  unsubs.push(unsubStatus);
+  };
 
   const pruneDaily = (currentDateKey?: string): number => {
     const before = new Set(listPersistedResourceKeys(store));
     const pruned = engine.pruneDaily(currentDateKey);
-    const after = new Set(listPersistedResourceKeys(store));
-    for (const key of before) {
-      if (!after.has(key)) {
-        const qk = knownQueryKeys.get(key) ?? readPersistedQueryKey(store, key);
-        if (qk) {
-          queryClient.removeQueries?.({ queryKey: qk, exact: true });
-        }
-        removePersistedQueryKey(store, key);
-        knownQueryKeys.delete(key);
-        lastMirroredData.delete(key);
-        lastMirroredHash.delete(key);
-      }
-    }
+    cleanupDroppedKeys(before);
     return pruned;
   };
 
   const clearSession = (clearOpts?: { includeDaily?: boolean }): void => {
-    const before = new Set(listPersistedResourceKeys(store));
+    const before = new Set<string>([
+      ...listPersistedResourceKeys(store),
+      ...knownQueryKeys.keys(),
+    ]);
     engine.clearSession(clearOpts);
-    const after = new Set(listPersistedResourceKeys(store));
-    for (const key of before) {
-      if (!after.has(key)) {
-        const qk = knownQueryKeys.get(key) ?? readPersistedQueryKey(store, key);
-        if (qk) {
-          queryClient.removeQueries?.({ queryKey: qk, exact: true });
-        }
-        removePersistedQueryKey(store, key);
-        knownQueryKeys.delete(key);
-        lastMirroredData.delete(key);
-        lastMirroredHash.delete(key);
-      }
-    }
+    cleanupDroppedKeys(before);
   };
-
-  mirrorAllKnownKeys();
 
   return {
     engine,
     queryOptions,
-    get: (name, ...args) => {
-      ensureMirrored(name, args[0] as QueryParams<TQueries[typeof name]>);
-      return (
+    get: (name, ...args) =>
+      (
         engine.get as (r: typeof name, p: unknown) => ResourceState<QueryData<TQueries[typeof name]>>
-      )(name, args[0]);
-    },
-    refresh: wrapRefresh,
+      )(name, args[0]),
+    refresh: (name, params, opts) =>
+      engine.refresh(
+        name,
+        params as ResourceParams<QueriesAsResourceMap<TQueries>[typeof name]>,
+        opts,
+      ),
     setScreen: (screen, ctx) => {
       engine.setScreen(screen, ctx);
     },
@@ -633,17 +617,15 @@ export function createTanStackSync<
     },
     emit: (trigger, ...args) =>
       (engine.emit as (t: typeof trigger, ...a: unknown[]) => Promise<void>)(trigger, ...args),
-    applyOverlay: (name, params, overlayId, updater) => {
-      ensureMirrored(name, params);
-      return engine.applyOverlay(
+    applyOverlay: (name, params, overlayId, updater) =>
+      engine.applyOverlay(
         name,
         params as ResourceParams<QueriesAsResourceMap<TQueries>[typeof name]>,
         overlayId,
         updater as (
           prev: ResourceData<QueriesAsResourceMap<TQueries>[typeof name]> | undefined,
         ) => ResourceData<QueriesAsResourceMap<TQueries>[typeof name]>,
-      );
-    },
+      ),
     markUserActivity: () => engine.markUserActivity(),
     warmOrigin: (origin) => engine.warmOrigin(origin),
     pruneDaily,
@@ -653,8 +635,10 @@ export function createTanStackSync<
     attachAppState: (sub) => engine.attachAppState(sub),
     attachNetworkPath: (sub) => engine.attachNetworkPath(sub),
     destroy: () => {
-      for (const unsub of unsubs) unsub();
-      unsubs.length = 0;
+      knownQueryKeys.clear();
+      persistedQueryKeys.clear();
+      activeQueryFns.clear();
+      lastMirroredData.clear();
       engine.destroy();
     },
   };

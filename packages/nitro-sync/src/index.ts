@@ -1,5 +1,4 @@
 export { createSyncEngine, defineResource, ref, type SyncEngine } from './engine';
-export { useResource, useSyncScreen, useSyncStatus, type UseResourceResult } from './react';
 export {
   createTanStackSync,
   defineTanStackQuery,
@@ -12,6 +11,7 @@ export {
   type TanStackQueryFunctionContext,
   type TanStackQueryKey,
   type TanStackQueryMap,
+  type TanStackQueryStateLike,
   type TanStackSetDataOptions,
   type TanStackSync,
   type TanStackSyncOptions,
@@ -29,6 +29,7 @@ export {
   createFetchTransport,
   getNativeSyncTransport,
   sha256HexUtf8,
+  SyncCancelledError,
   SyncHttpError,
   type FetchInitLike,
   type FetchLike,
@@ -58,6 +59,7 @@ export type {
   ScreenPolicy,
   ScreenPollPolicy,
   SyncAbortSignal,
+  SyncCommitEvent,
   SyncEngineOptions,
   SyncFetchRequest,
   SyncFetchResult,

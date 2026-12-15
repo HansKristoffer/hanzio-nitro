@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { SyncEngine } from './engine';
 import type {
   ParamsArgs,
@@ -32,34 +32,50 @@ export function useResource<
   ...args: ParamsArgs<ResourceParams<TResources[TName]>>
 ): UseResourceResult<ResourceData<TResources[TName]>> {
   const params = args[0] as ResourceParams<TResources[TName]>;
-  const paramsKey = JSON.stringify(params ?? null);
+  const resourceKey = (engine.getKey as (r: TName, p: unknown) => string)(resource, params);
+  const latestParams = useRef(params);
+  latestParams.current = params;
 
   const subscribe = useCallback(
-    (onStoreChange: () => void) => engine.subscribe(resource, params, onStoreChange),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [engine, resource, paramsKey],
+    (onStoreChange: () => void) => engine.subscribe(resource, latestParams.current, onStoreChange),
+    [engine, resource, resourceKey],
   );
 
   const getSnapshot = useCallback(
-    () => (engine.get as (r: TName, p: unknown) => ResourceState<ResourceData<TResources[TName]>>)(resource, params),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [engine, resource, paramsKey],
+    () =>
+      (engine.get as (r: TName, p: unknown) => ResourceState<ResourceData<TResources[TName]>>)(
+        resource,
+        latestParams.current,
+      ),
+    [engine, resource, resourceKey],
   );
 
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   const refresh = useCallback(
-    (opts?: RefreshOptions) => engine.refresh(resource, params, opts),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [engine, resource, paramsKey],
+    (opts?: RefreshOptions) => engine.refresh(resource, latestParams.current, opts),
+    [engine, resource, resourceKey],
   );
 
   return { ...state, refresh };
 }
 
+function safeContextSignature(ctx: unknown): string {
+  if (ctx === null || ctx === undefined) return '';
+  if (typeof ctx !== 'object') return String(ctx);
+  try {
+    return JSON.stringify(ctx, (_, value: unknown) =>
+      typeof value === 'bigint' ? `${value.toString()}n` : value,
+    );
+  } catch {
+    return String(Date.now());
+  }
+}
+
 /**
  * Registers the currently active screen & context with the sync engine so 1-hop
- * prefetches and screen-scoped polling follow navigation automatically.
+ * prefetches and screen-scoped polling follow navigation automatically, and clears
+ * the screen on unmount if it is still active.
  */
 export function useSyncScreen<
   TResources extends ResourceMap,
@@ -71,11 +87,21 @@ export function useSyncScreen<
   screen: TScreens | null,
   ctx: TContext,
 ): void {
-  const ctxKey = JSON.stringify(ctx ?? null);
+  const latestCtx = useRef(ctx);
+  latestCtx.current = ctx;
+  const ctxSig = safeContextSignature(ctx);
+
   useEffect(() => {
-    engine.setScreen(screen, ctx);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [engine, screen, ctxKey]);
+    engine.setScreen(screen, latestCtx.current);
+  }, [engine, screen, ctxSig]);
+
+  useEffect(() => {
+    return () => {
+      if (screen !== null && engine.getStatus().screen === screen) {
+        engine.setScreen(null, latestCtx.current);
+      }
+    };
+  }, [engine, screen]);
 }
 
 /** Subscribes to global sync status (`screen`, `activeRequests`, `isPausedForIdle`, `lastError`). */

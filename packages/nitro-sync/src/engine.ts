@@ -11,15 +11,9 @@ import {
   createAbortController,
   createDefaultTransport,
   sha256HexUtf8,
+  SyncCancelledError,
   SyncHttpError,
 } from './transport';
-
-interface TimerGlobals {
-  setTimeout(fn: () => void, ms: number): unknown;
-  clearTimeout(handle: unknown): void;
-}
-
-const timerGlobals = globalThis as unknown as TimerGlobals;
 import type {
   AnyResourceRef,
   CustomResourceDefinition,
@@ -40,6 +34,13 @@ import type {
   SyncStatus,
   TriggerMap,
 } from './types';
+
+interface TimerGlobals {
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+}
+
+const timerGlobals = globalThis as unknown as TimerGlobals;
 
 export function defineResource<TData, TParams = void>(
   definition: HttpResourceDefinition<TData, TParams>,
@@ -77,7 +78,7 @@ interface ActiveOverlay {
   id: string;
   createdAt: number;
   updater: (prev: any) => any;
-  awaitingSyncAfter?: number;
+  awaitingFetchSeq?: number;
 }
 
 interface EntryState {
@@ -85,17 +86,30 @@ interface EntryState {
   isSyncing: boolean;
   error: Error | null;
   revision: number;
+  dataRevision: number;
+  mergedData: unknown;
+  mergedDataRevision: number;
   fetchSeq: number;
   overlays: ActiveOverlay[];
   cachedState?: ResourceState<any>;
   cachedRevision: number;
-  cachedStaleAt?: number;
+}
+
+interface InFlightRequest {
+  promise: Promise<void>;
+  requestId: string;
+  group: string;
+  seq: number;
+  controller?: ReturnType<typeof createAbortController> | undefined;
+  cancelled: boolean;
+  settled: boolean;
 }
 
 interface QueuedTask {
   key: string;
   priority: 'high' | 'low';
   group: string;
+  promise: Promise<void>;
   run: () => Promise<void>;
   resolve: () => void;
   reject: (err: unknown) => void;
@@ -115,11 +129,29 @@ export interface SyncEngine<
   TContext,
   TTriggers extends TriggerMap<TResources, TContext>,
 > {
+  /** Resolves the stable storage key for a resource + params without touching storage. */
+  getKey<TName extends keyof TResources>(
+    resource: TName,
+    ...args: ParamsArgs<ResourceParams<TResources[TName]>>
+  ): string;
+
   /** Synchronously reads persisted data + active optimistic overlays for a resource. */
   get<TName extends keyof TResources>(
     resource: TName,
     ...args: ParamsArgs<ResourceParams<TResources[TName]>>
   ): ResourceState<ResourceData<TResources[TName]>>;
+
+  /** Returns true when a resource has never synced or is older than its `minIntervalMs`. */
+  isStale<TName extends keyof TResources>(
+    resource: TName,
+    ...args: ParamsArgs<ResourceParams<TResources[TName]>>
+  ): boolean;
+
+  /** Returns the latest epoch ms when this resource synced or confirmed unchanged (even silently). */
+  getLastSyncAt<TName extends keyof TResources>(
+    resource: TName,
+    ...args: ParamsArgs<ResourceParams<TResources[TName]>>
+  ): number | null;
 
   /** Subscribes to visible changes (data, overlays, syncing, or error) for one resource key. */
   subscribe<TName extends keyof TResources>(
@@ -220,16 +252,8 @@ export function createSyncEngine<
   const entries = new Map<string, EntryState>();
   const keyListeners = new Map<string, Set<() => void>>();
   const statusListeners = new Set<() => void>();
-  const inFlight = new Map<
-    string,
-    {
-      promise: Promise<void>;
-      requestId: string;
-      group: string;
-      controller?: ReturnType<typeof createAbortController>;
-      startedAt: number;
-    }
-  >();
+  const attachedUnsubs: Array<() => void> = [];
+  const inFlight = new Map<string, InFlightRequest>();
 
   let currentScreen: TScreens | null = null;
   let currentCtx: TContext | undefined = undefined;
@@ -270,11 +294,15 @@ export function createSyncEngine<
   const getOrLoadEntry = (resourceKey: string): EntryState => {
     let entry = entries.get(resourceKey);
     if (!entry) {
+      const record = readPersistedRecord(store, resourceKey);
       entry = {
-        record: readPersistedRecord(store, resourceKey),
+        record,
         isSyncing: false,
         error: null,
         revision: 1,
+        dataRevision: 1,
+        mergedData: record?.data,
+        mergedDataRevision: 1,
         fetchSeq: 0,
         overlays: [],
         cachedRevision: 0,
@@ -284,35 +312,41 @@ export function createSyncEngine<
     return entry;
   };
 
-  const computeMergedData = <TData>(entry: EntryState): TData | undefined => {
+  const getMergedData = <TData>(entry: EntryState): TData | undefined => {
+    if (entry.mergedDataRevision === entry.dataRevision) {
+      return entry.mergedData as TData | undefined;
+    }
     let value = entry.record?.data as TData | undefined;
     for (const ov of entry.overlays) {
       value = ov.updater(value);
     }
+    entry.mergedData = value;
+    entry.mergedDataRevision = entry.dataRevision;
     return value;
   };
 
-  const buildResourceState = <TData>(
-    entry: EntryState,
-    minIntervalMs: number,
-  ): ResourceState<TData> => {
-    const updatedAt = entry.record?.updatedAt ?? null;
-    const isStale = updatedAt === null || now() - updatedAt >= minIntervalMs;
+  const notifyCommit = (resourceKey: string, entry: EntryState, persisted: boolean): void => {
+    if (!options.onCommit) return;
+    options.onCommit({
+      key: resourceKey,
+      data: getMergedData(entry),
+      updatedAt: entry.record?.updatedAt ?? null,
+      hash: entry.record?.hash ?? '',
+      persisted,
+    });
+  };
 
-    if (
-      entry.cachedState &&
-      entry.cachedRevision === entry.revision &&
-      entry.cachedState.meta.isStale === isStale
-    ) {
+  // Strictly pure with respect to `entry.revision` so React's `useSyncExternalStore`
+  // never observes tearing or unstable snapshot references.
+  const buildResourceState = <TData>(entry: EntryState): ResourceState<TData> => {
+    if (entry.cachedState && entry.cachedRevision === entry.revision) {
       return entry.cachedState as ResourceState<TData>;
     }
-
     const state: ResourceState<TData> = {
-      data: computeMergedData<TData>(entry),
+      data: getMergedData<TData>(entry),
       meta: {
-        updatedAt,
+        updatedAt: entry.record?.updatedAt ?? null,
         isSyncing: entry.isSyncing,
-        isStale,
         hash: entry.record?.hash ?? '',
         etag: entry.record?.etag ?? '',
         error: entry.error,
@@ -323,6 +357,18 @@ export function createSyncEngine<
     entry.cachedState = state;
     entry.cachedRevision = entry.revision;
     return state;
+  };
+
+  const drainBgQueue = (predicate?: (task: QueuedTask) => boolean): void => {
+    let changed = false;
+    for (let i = bgQueue.length - 1; i >= 0; i--) {
+      if (!predicate || predicate(bgQueue[i]!)) {
+        const [removed] = bgQueue.splice(i, 1);
+        removed!.resolve();
+        changed = true;
+      }
+    }
+    if (changed) emitStatus();
   };
 
   const pumpBgQueue = (): void => {
@@ -345,60 +391,127 @@ export function createSyncEngine<
     }
   };
 
-  const cancelQueuedByGroup = (group: string): void => {
-    for (let i = bgQueue.length - 1; i >= 0; i--) {
-      if (bgQueue[i]!.group === group) {
-        const [removed] = bgQueue.splice(i, 1);
-        removed!.resolve();
-      }
-    }
-    emitStatus();
-  };
-
-  const dropConfirmedOverlays = (entry: EntryState, fetchStartedAt: number): boolean => {
+  const dropConfirmedOverlays = (entry: EntryState, completedSeq: number): boolean => {
     const before = entry.overlays.length;
     if (before === 0) return false;
     entry.overlays = entry.overlays.filter(
-      (ov) => ov.awaitingSyncAfter === undefined || fetchStartedAt < ov.awaitingSyncAfter,
+      (ov) => ov.awaitingFetchSeq === undefined || completedSeq <= ov.awaitingFetchSeq,
     );
     return entry.overlays.length !== before;
   };
 
-  const executeFetch = async <TName extends keyof TResources>(
+  const cancelFlightByKey = (resourceKey: string): void => {
+    const flight = inFlight.get(resourceKey);
+    if (!flight) return;
+    flight.cancelled = true;
+    inFlight.delete(resourceKey);
+    const entry = entries.get(resourceKey);
+    if (entry && entry.fetchSeq === flight.seq) {
+      entry.fetchSeq += 1;
+      if (entry.isSyncing) {
+        entry.isSyncing = false;
+        entry.revision += 1;
+        emitKey(resourceKey);
+      }
+    }
+    transport.cancel(flight.requestId);
+    flight.controller?.abort();
+    emitStatus();
+  };
+
+  const cancelInFlightByGroup = (
+    group: string,
+    promoteKeys?: { keys: Set<string>; nextGroup: string },
+  ): void => {
+    let promotedAny = false;
+    const toCancel: InFlightRequest[] = [];
+
+    for (const [key, flight] of inFlight) {
+      if (flight.group !== group) continue;
+      if (promoteKeys && promoteKeys.keys.has(key)) {
+        // Destination screen also needs this exact in-flight resource: keep it warm!
+        flight.group = promoteKeys.nextGroup;
+        promotedAny = true;
+      } else {
+        toCancel.push(flight);
+      }
+    }
+
+    for (const flight of toCancel) {
+      flight.cancelled = true;
+      // Remove synchronously BEFORE calling transport.cancel so destination screen
+      // can immediately start a fresh fetch instead of joining a cancelled flight.
+      for (const [key, cur] of inFlight) {
+        if (cur === flight) {
+          inFlight.delete(key);
+          const entry = entries.get(key);
+          if (entry && entry.fetchSeq === flight.seq) {
+            entry.fetchSeq += 1;
+            if (entry.isSyncing) {
+              entry.isSyncing = false;
+              entry.revision += 1;
+              emitKey(key);
+            }
+          }
+          break;
+        }
+      }
+      flight.controller?.abort();
+      if (promotedAny) {
+        transport.cancel(flight.requestId);
+      }
+    }
+
+    if (!promotedAny) {
+      transport.cancelGroup(group);
+    }
+
+    if (toCancel.length > 0) {
+      emitStatus();
+    }
+  };
+
+  const executeFetch = <TName extends keyof TResources>(
     resourceName: TName,
     params: ResourceParams<TResources[TName]>,
     opts: RefreshOptions = {},
   ): Promise<void> => {
-    if (destroyed) return;
+    if (destroyed) return Promise.resolve();
 
     const def = options.resources[resourceName] as ResourceDefinition;
     if (!def) {
-      throw new Error(`Unknown sync resource: ${String(resourceName)}`);
+      return Promise.reject(new Error(`Unknown sync resource: ${String(resourceName)}`));
     }
 
     const resourceKey = def.key(params);
     const entry = getOrLoadEntry(resourceKey);
     const force = opts.force ?? false;
 
+    if (opts.signal?.aborted) {
+      return opts.throwOnCancel ? Promise.reject(new SyncCancelledError()) : Promise.resolve();
+    }
+
     if (!force && entry.record && now() - entry.record.updatedAt < def.minIntervalMs) {
-      return;
+      return Promise.resolve();
     }
 
     const existing = inFlight.get(resourceKey);
-    if (existing && !force) {
+    if (existing && !existing.cancelled && !force) {
       return existing.promise;
     }
 
-    if (existing && force) {
-      transport.cancel(existing.requestId);
-      existing.controller?.abort();
+    if (existing) {
+      cancelFlightByKey(resourceKey);
     }
+
+    // Clear any stale queued background task for this key now that an active fetch is starting.
+    drainBgQueue((t) => t.key === resourceKey);
 
     const requestId = `req-${++requestCounter}`;
     const group = opts.group ?? (currentScreen ? `screen:${currentScreen}` : 'manual');
-    const startedAt = now();
     const mySeq = ++entry.fetchSeq;
     const isSilentBackground = opts.priority === 'low' && entry.record !== undefined;
+    const controller = def.fetch ? createAbortController() : undefined;
 
     if (!isSilentBackground) {
       entry.isSyncing = true;
@@ -406,7 +519,35 @@ export function createSyncEngine<
       emitKey(resourceKey);
     }
 
-    const controller = def.fetch ? createAbortController() : undefined;
+    // Register flight BEFORE running async body so a synchronous throw in def.request/def.fetch
+    // never leaves a stale settled entry stuck in `inFlight`.
+    const flight: InFlightRequest = {
+      promise: Promise.resolve(),
+      requestId,
+      group,
+      seq: mySeq,
+      controller,
+      cancelled: false,
+      settled: false,
+    };
+    inFlight.set(resourceKey, flight);
+    emitStatus();
+
+    const onCallerAbort = (): void => {
+      if (inFlight.get(resourceKey) === flight) {
+        cancelFlightByKey(resourceKey);
+      } else {
+        flight.cancelled = true;
+        transport.cancel(requestId);
+        controller?.abort();
+      }
+    };
+    opts.signal?.addEventListener?.('abort', onCallerAbort, { once: true });
+
+    let postCommitUpdatedData: { data: unknown } | null = null;
+    let shouldNotifyKey = false;
+    let commitEventPersisted: boolean | null = null;
+    let cancelledResult = false;
 
     const run = async (): Promise<void> => {
       try {
@@ -426,12 +567,10 @@ export function createSyncEngine<
             knownEtag: entry.record?.etag,
           });
 
-          if (destroyed || entry.fetchSeq !== mySeq || result.cancelled) {
-            return;
-          }
-
-          if (result.unchanged) {
-            const overlaysChanged = dropConfirmedOverlays(entry, startedAt);
+          if (destroyed || flight.cancelled || entry.fetchSeq !== mySeq || result.cancelled) {
+            cancelledResult = true;
+          } else if (result.unchanged) {
+            const overlaysChanged = dropConfirmedOverlays(entry, mySeq);
             const hadError = entry.error !== null;
             const wasSyncing = entry.isSyncing;
             entry.error = null;
@@ -445,128 +584,181 @@ export function createSyncEngine<
               };
               writePersistedRecord(store, resourceKey, entry.record);
             }
+            if (overlaysChanged) {
+              entry.dataRevision += 1;
+              commitEventPersisted = true;
+            }
             // Silent unchanged background poll: 0 subscriber notifications, 0 re-renders.
             if (overlaysChanged || hadError || wasSyncing) {
               entry.revision += 1;
-              emitKey(resourceKey);
+              shouldNotifyKey = true;
             }
-            return;
-          }
-
-          if (result.status < 200 || result.status > 299) {
+          } else if (result.status < 200 || result.status > 299) {
             throw new SyncHttpError(result.status, result.body, desc.url);
-          }
+          } else {
+            const parse = def.parse ?? ((raw: string) => JSON.parse(raw));
+            const parsedData = parse(result.body, params);
 
-          const parse = def.parse ?? ((raw: string) => JSON.parse(raw));
-          const parsedData = parse(result.body, params);
+            const nextRecord: PersistedRecord = {
+              v: 1,
+              updatedAt: now(),
+              hash: result.hash,
+              etag: result.etag,
+              partition,
+              dailyKey,
+              data: parsedData,
+            };
 
-          const nextRecord: PersistedRecord = {
-            v: 1,
-            updatedAt: now(),
-            hash: result.hash,
-            etag: result.etag,
-            partition,
-            dailyKey,
-            data: parsedData,
-          };
-
-          entry.record = nextRecord;
-          entry.error = null;
-          entry.isSyncing = false;
-          dropConfirmedOverlays(entry, startedAt);
-          writePersistedRecord(store, resourceKey, nextRecord);
-          entry.revision += 1;
-          emitKey(resourceKey);
-          def.onUpdated?.(parsedData, params);
-          return;
-        }
-
-        // Custom async fetcher path
-        const data = await def.fetch!(params, {
-          signal: controller!.signal,
-          knownHash: entry.record?.hash,
-          knownEtag: entry.record?.etag,
-        });
-
-        if (destroyed || entry.fetchSeq !== mySeq || controller!.signal.aborted) {
-          return;
-        }
-
-        const serialized = JSON.stringify(data);
-        const hash = await sha256HexUtf8(serialized);
-        const unchanged = Boolean(entry.record?.hash && entry.record.hash === hash);
-        const overlaysChanged = dropConfirmedOverlays(entry, startedAt);
-        const hadError = entry.error !== null;
-        const wasSyncing = entry.isSyncing;
-
-        entry.error = null;
-        entry.isSyncing = false;
-
-        if (unchanged && entry.record) {
-          entry.record = { ...entry.record, updatedAt: now() };
-          writePersistedRecord(store, resourceKey, entry.record);
-          if (overlaysChanged || hadError || wasSyncing) {
+            entry.record = nextRecord;
+            entry.error = null;
+            entry.isSyncing = false;
+            dropConfirmedOverlays(entry, mySeq);
+            writePersistedRecord(store, resourceKey, nextRecord);
+            entry.dataRevision += 1;
             entry.revision += 1;
-            emitKey(resourceKey);
+            shouldNotifyKey = true;
+            commitEventPersisted = true;
+            postCommitUpdatedData = { data: parsedData };
           }
-          return;
-        }
+        } else {
+          // Custom async fetcher path
+          const data = await def.fetch!(params, {
+            signal: controller!.signal,
+            knownHash: entry.record?.hash,
+            knownEtag: entry.record?.etag,
+          });
 
-        const nextRecord: PersistedRecord = {
-          v: 1,
-          updatedAt: now(),
-          hash,
-          etag: '',
-          partition,
-          dailyKey,
-          data,
-        };
-        entry.record = nextRecord;
-        writePersistedRecord(store, resourceKey, nextRecord);
-        entry.revision += 1;
-        emitKey(resourceKey);
-        def.onUpdated?.(data, params);
+          if (destroyed || flight.cancelled || entry.fetchSeq !== mySeq || controller!.signal.aborted) {
+            cancelledResult = true;
+          } else {
+            const serialized = JSON.stringify(data) ?? 'null';
+            const hash = await sha256HexUtf8(serialized);
+
+            // Re-check sequence/abort after async hashing so superseded/cleared fetches never commit.
+            if (
+              destroyed ||
+              flight.cancelled ||
+              entry.fetchSeq !== mySeq ||
+              controller!.signal.aborted
+            ) {
+              cancelledResult = true;
+            } else {
+              const unchanged = Boolean(entry.record?.hash && entry.record.hash === hash);
+              const overlaysChanged = dropConfirmedOverlays(entry, mySeq);
+              const hadError = entry.error !== null;
+              const wasSyncing = entry.isSyncing;
+
+              entry.error = null;
+              entry.isSyncing = false;
+
+              if (unchanged && entry.record) {
+                entry.record = { ...entry.record, updatedAt: now() };
+                writePersistedRecord(store, resourceKey, entry.record);
+                if (overlaysChanged) {
+                  entry.dataRevision += 1;
+                  commitEventPersisted = true;
+                }
+                if (overlaysChanged || hadError || wasSyncing) {
+                  entry.revision += 1;
+                  shouldNotifyKey = true;
+                }
+              } else {
+                const nextRecord: PersistedRecord = {
+                  v: 1,
+                  updatedAt: now(),
+                  hash,
+                  etag: '',
+                  partition,
+                  dailyKey,
+                  data,
+                };
+                entry.record = nextRecord;
+                writePersistedRecord(store, resourceKey, nextRecord);
+                entry.dataRevision += 1;
+                entry.revision += 1;
+                shouldNotifyKey = true;
+                commitEventPersisted = true;
+                postCommitUpdatedData = { data };
+              }
+            }
+          }
+        }
       } catch (err) {
-        if (destroyed || entry.fetchSeq !== mySeq) return;
-        if (controller?.signal.aborted) {
+        if (destroyed || flight.cancelled || entry.fetchSeq !== mySeq || controller?.signal.aborted) {
+          cancelledResult = true;
+          if (!destroyed && entry.isSyncing && entry.fetchSeq === mySeq) {
+            entry.isSyncing = false;
+            entry.revision += 1;
+            shouldNotifyKey = true;
+          }
+        } else {
+          const error = err instanceof Error ? err : new Error(String(err));
+          entry.error = error;
           entry.isSyncing = false;
           entry.revision += 1;
-          emitKey(resourceKey);
-          return;
+          lastError = {
+            resource: String(resourceName),
+            key: resourceKey,
+            error,
+            at: now(),
+          };
+          shouldNotifyKey = true;
+          emitStatus();
+          options.onError?.(error, {
+            resource: resourceName as keyof TResources & string,
+            key: resourceKey,
+          });
         }
-        const error = err instanceof Error ? err : new Error(String(err));
-        entry.error = error;
-        entry.isSyncing = false;
-        entry.revision += 1;
-        lastError = {
-          resource: String(resourceName),
-          key: resourceKey,
-          error,
-          at: now(),
-        };
-        emitKey(resourceKey);
-        emitStatus();
-        options.onError?.(error, {
-          resource: resourceName as keyof TResources & string,
-          key: resourceKey,
-        });
       } finally {
-        const cur = inFlight.get(resourceKey);
-        if (cur?.requestId === requestId) {
+        flight.settled = true;
+        opts.signal?.removeEventListener?.('abort', onCallerAbort);
+        if (inFlight.get(resourceKey) === flight) {
           inFlight.delete(resourceKey);
         }
-        if (entry.isSyncing && entry.fetchSeq === mySeq) {
+        if (!destroyed && entry.isSyncing && entry.fetchSeq === mySeq) {
           entry.isSyncing = false;
           entry.revision += 1;
-          emitKey(resourceKey);
+          shouldNotifyKey = true;
         }
         emitStatus();
+      }
+
+      // Run subscriber/commit/onUpdated hooks OUTSIDE the fetch catch so callback errors
+      // never overwrite a successfully persisted snapshot with `entry.error`.
+      if (commitEventPersisted !== null && !destroyed) {
+        try {
+          notifyCommit(resourceKey, entry, commitEventPersisted);
+        } catch (cbErr) {
+          options.onError?.(cbErr instanceof Error ? cbErr : new Error(String(cbErr)), {
+            resource: resourceName as keyof TResources & string,
+            key: resourceKey,
+          });
+        }
+      }
+      if (shouldNotifyKey && !destroyed) {
+        emitKey(resourceKey);
+      }
+      if (postCommitUpdatedData && !destroyed) {
+        try {
+          def.onUpdated?.(postCommitUpdatedData.data, params);
+        } catch (cbErr) {
+          options.onError?.(cbErr instanceof Error ? cbErr : new Error(String(cbErr)), {
+            resource: resourceName as keyof TResources & string,
+            key: resourceKey,
+          });
+        }
+      }
+      if (cancelledResult && opts.throwOnCancel) {
+        throw new SyncCancelledError();
       }
     };
 
     const promise = run();
-    inFlight.set(resourceKey, { promise, requestId, group, controller, startedAt });
-    emitStatus();
+    flight.promise = promise;
+    if (flight.settled && inFlight.get(resourceKey) === flight) {
+      inFlight.delete(resourceKey);
+      emitStatus();
+    }
     return promise;
   };
 
@@ -577,9 +769,16 @@ export function createSyncEngine<
   ): Promise<void> => {
     if (destroyed) return Promise.resolve();
     const def = options.resources[resourceName] as ResourceDefinition;
+    if (!def) {
+      return Promise.reject(new Error(`Unknown sync resource: ${String(resourceName)}`));
+    }
     const resourceKey = def.key(params);
     const entry = getOrLoadEntry(resourceKey);
     const force = opts.force ?? false;
+
+    if (opts.signal?.aborted) {
+      return opts.throwOnCancel ? Promise.reject(new SyncCancelledError()) : Promise.resolve();
+    }
 
     if (!force && entry.record && now() - entry.record.updatedAt < def.minIntervalMs) {
       return Promise.resolve();
@@ -587,7 +786,7 @@ export function createSyncEngine<
 
     // Never steal a background concurrency slot for a key that is already in flight.
     const existingFlight = inFlight.get(resourceKey);
-    if (!force && existingFlight) {
+    if (!force && existingFlight && !existingFlight.cancelled) {
       return existingFlight.promise;
     }
 
@@ -597,23 +796,31 @@ export function createSyncEngine<
 
     const group = opts.group ?? (currentScreen ? `screen:${currentScreen}` : 'background');
 
-    // Deduplicate already queued low-priority tasks for the same key.
-    if (!force && bgQueue.some((t) => t.key === resourceKey)) {
-      return Promise.resolve();
+    // Deduplicate already queued low-priority tasks and share their real completion promise.
+    const existingQueued = bgQueue.find((t) => t.key === resourceKey);
+    if (!force && existingQueued) {
+      return existingQueued.promise;
     }
 
-    return new Promise<void>((resolve, reject) => {
-      bgQueue.push({
-        key: resourceKey,
-        priority: 'low',
-        group,
-        run: () => executeFetch(resourceName, params, { ...opts, group }),
-        resolve,
-        reject,
-      });
-      emitStatus();
-      pumpBgQueue();
+    let resolveTask!: () => void;
+    let rejectTask!: (err: unknown) => void;
+    const taskPromise = new Promise<void>((resolve, reject) => {
+      resolveTask = resolve;
+      rejectTask = reject;
     });
+
+    bgQueue.push({
+      key: resourceKey,
+      priority: 'low',
+      group,
+      promise: taskPromise,
+      run: () => executeFetch(resourceName, params, { ...opts, group }),
+      resolve: resolveTask,
+      reject: rejectTask,
+    });
+    emitStatus();
+    pumpBgQueue();
+    return taskPromise;
   };
 
   const runRefs = (
@@ -670,7 +877,6 @@ export function createSyncEngine<
         if (destroyed || myGen !== pollGeneration || currentScreen !== screenAtArm) return;
         if (!isForeground || !isOnline || !hasContext) return;
 
-        // Pause polling if screen has been idle longer than `pauseAfterIdleMs`.
         if (
           pollCfg.pauseAfterIdleMs !== undefined &&
           now() - lastActivityAt >= pollCfg.pauseAfterIdleMs
@@ -680,9 +886,9 @@ export function createSyncEngine<
           return;
         }
 
-        // Defer briefly if user is actively tapping/scrolling right now.
+        // Guard against backward wall-clock jumps (`sinceTouch < 0`).
         const sinceTouch = now() - lastActivityAt;
-        if (activeTouchCooldownMs > 0 && sinceTouch < activeTouchCooldownMs) {
+        if (activeTouchCooldownMs > 0 && sinceTouch >= 0 && sinceTouch < activeTouchCooldownMs) {
           scheduleNext(activeTouchCooldownMs - sinceTouch + 25);
           return;
         }
@@ -699,17 +905,8 @@ export function createSyncEngine<
     scheduleNext(delayMs);
   };
 
-  const cancelInFlightByGroup = (group: string): void => {
-    for (const [, flight] of inFlight) {
-      if (flight.group === group) {
-        flight.controller?.abort();
-      }
-    }
-    transport.cancelGroup(group);
-  };
-
   const syncActiveScreen = (rearmPoll = true): void => {
-    if (destroyed || !currentScreen || !hasContext) return;
+    if (destroyed || !isForeground || !isOnline || !currentScreen || !hasContext) return;
     const policy = options.screens?.[currentScreen];
     if (!policy) return;
 
@@ -730,9 +927,25 @@ export function createSyncEngine<
     }
   };
 
+  const computeScreenKeys = (screen: TScreens | null, ctx: TContext): Set<string> => {
+    const keys = new Set<string>();
+    if (screen === null) return keys;
+    const policy = options.screens?.[screen];
+    if (!policy || policy.pauseAllReads) return keys;
+    for (const refList of [policy.needs?.(ctx, boundRef), policy.next?.(ctx, boundRef)]) {
+      if (!refList) continue;
+      for (const r of refList) {
+        const def = options.resources[r.resource] as ResourceDefinition | undefined;
+        if (def) keys.add(def.key(r.params));
+      }
+    }
+    return keys;
+  };
+
   const setScreen = (screen: TScreens | null, ctx: TContext): void => {
     if (destroyed) return;
     const prevScreen = currentScreen;
+    const prevPaused = prevScreen ? Boolean(options.screens?.[prevScreen]?.pauseAllReads) : false;
     currentCtx = ctx;
     hasContext = true;
 
@@ -741,25 +954,34 @@ export function createSyncEngine<
       pollPausedForIdle = false;
       if (prevScreen !== null) {
         const prevGroup = `screen:${prevScreen}`;
-        cancelQueuedByGroup(prevGroup);
-        cancelQueuedByGroup(`poll:${prevScreen}`);
-        cancelInFlightByGroup(prevGroup);
-        cancelInFlightByGroup(`poll:${prevScreen}`);
+        const nextPolicy = screen !== null ? options.screens?.[screen] : undefined;
+        const keepKeys = nextPolicy?.pauseAllReads ? undefined : computeScreenKeys(screen, ctx);
+        const promote =
+          keepKeys && keepKeys.size > 0 && screen !== null
+            ? { keys: keepKeys, nextGroup: `screen:${screen}` }
+            : undefined;
+
+        drainBgQueue((t) => t.group === prevGroup || t.group === `poll:${prevScreen}`);
+        cancelInFlightByGroup(prevGroup, promote);
+        cancelInFlightByGroup(`poll:${prevScreen}`, promote);
       }
       currentScreen = screen;
       emitStatus();
     }
 
-    if (screen === null) return;
+    if (screen === null) {
+      if (prevPaused) pumpBgQueue();
+      return;
+    }
 
     const policy = options.screens?.[screen];
     if (policy?.pauseAllReads) {
       clearPollTimer();
-      bgQueue.splice(0, bgQueue.length);
-      emitStatus();
+      drainBgQueue();
       return;
     }
 
+    if (prevPaused) pumpBgQueue();
     syncActiveScreen(prevScreen !== screen);
   };
 
@@ -773,7 +995,9 @@ export function createSyncEngine<
   };
 
   const markUserActivity = (): void => {
+    if (destroyed) return;
     lastActivityAt = now();
+    if (!isForeground || !isOnline) return;
     if (pollPausedForIdle && currentScreen !== null && hasContext) {
       pollPausedForIdle = false;
       emitStatus();
@@ -802,14 +1026,13 @@ export function createSyncEngine<
     trigger: TTrigger,
     ...args: TriggerPayload<TTriggers[TTrigger]>
   ): Promise<void> => {
-    if (destroyed || !hasContext) return;
+    if (destroyed || !hasContext || !isOnline) return;
     const handler = options.triggers?.[trigger];
     if (!handler) return;
 
     const policy = currentScreen ? options.screens?.[currentScreen] : undefined;
     const refs = handler(currentCtx as TContext, boundRef, (args as readonly unknown[])[0]);
     if (policy?.pauseAllReads) {
-      // Only forced triggers run while a screen pauses background reads.
       const forced = refs.filter((r) => r.force);
       if (forced.length === 0) return;
       await runRefs(forced, 'high', `trigger:${String(trigger)}`);
@@ -848,23 +1071,20 @@ export function createSyncEngine<
       entry.overlays = [...entry.overlays, nextOverlay];
     }
 
+    entry.dataRevision += 1;
     entry.revision += 1;
+    notifyCommit(resourceKey, entry, false);
     emitKey(resourceKey);
 
     return (releaseOpts) => {
-      const idx = entry.overlays.findIndex((ov) => ov.id === overlayId);
+      // Match by exact overlay instance identity so replacing an overlayId never lets
+      // an older release closure clobber the newer overlay.
+      const idx = entry.overlays.indexOf(nextOverlay);
       if (idx < 0) return;
 
       if (releaseOpts?.waitForNextSync) {
-        const updated: ActiveOverlay = {
-          ...entry.overlays[idx]!,
-          awaitingSyncAfter: now(),
-        };
-        entry.overlays = [
-          ...entry.overlays.slice(0, idx),
-          updated,
-          ...entry.overlays.slice(idx + 1),
-        ];
+        // Monotonic fetchSeq guard: only a fetch started *strictly after* release can drop this overlay.
+        nextOverlay.awaitingFetchSeq = entry.fetchSeq;
         return;
       }
 
@@ -872,7 +1092,9 @@ export function createSyncEngine<
         ...entry.overlays.slice(0, idx),
         ...entry.overlays.slice(idx + 1),
       ];
+      entry.dataRevision += 1;
       entry.revision += 1;
+      notifyCommit(resourceKey, entry, false);
       emitKey(resourceKey);
     };
   };
@@ -898,8 +1120,38 @@ export function createSyncEngine<
     entry.record = record;
     entry.error = null;
     writePersistedRecord(store, resourceKey, record);
+    entry.dataRevision += 1;
     entry.revision += 1;
+    notifyCommit(resourceKey, entry, true);
     emitKey(resourceKey);
+  };
+
+  const dropKey = (key: string): void => {
+    // Cancel any queued or in-flight fetches BEFORE clearing so old responses can never write back.
+    drainBgQueue((t) => t.key === key);
+    cancelFlightByKey(key);
+    removePersistedRecord(store, key);
+
+    if (lastError?.key === key) {
+      lastError = null;
+      emitStatus();
+    }
+
+    const entry = entries.get(key);
+    if (entry) {
+      entry.fetchSeq += 1;
+      entry.record = undefined;
+      entry.overlays = [];
+      entry.error = null;
+      entry.isSyncing = false;
+      entry.dataRevision += 1;
+      entry.revision += 1;
+      notifyCommit(key, entry, false);
+      emitKey(key);
+      if (!keyListeners.has(key) && !inFlight.has(key)) {
+        entries.delete(key);
+      }
+    }
   };
 
   const pruneDaily = (currentDateKey = todayIsoDate(now())): number => {
@@ -913,12 +1165,7 @@ export function createSyncEngine<
       const entry = entries.get(key);
       const record = entry?.record ?? readPersistedRecord(store, key);
       if (record?.partition === 'daily' && record.dailyKey && record.dailyKey !== currentDateKey) {
-        removePersistedRecord(store, key);
-        if (entry) {
-          entry.record = undefined;
-          entry.revision += 1;
-          emitKey(key);
-        }
+        dropKey(key);
         pruned += 1;
       }
     }
@@ -930,6 +1177,7 @@ export function createSyncEngine<
     const allKeys = new Set<string>([
       ...listPersistedResourceKeys(store),
       ...entries.keys(),
+      ...inFlight.keys(),
     ]);
 
     for (const key of allKeys) {
@@ -941,14 +1189,7 @@ export function createSyncEngine<
         (includeDaily && record.partition === 'daily');
 
       if (shouldDrop) {
-        removePersistedRecord(store, key);
-        if (entry) {
-          entry.record = undefined;
-          entry.overlays = [];
-          entry.error = null;
-          entry.revision += 1;
-          emitKey(key);
-        }
+        dropKey(key);
       }
     }
   };
@@ -968,11 +1209,31 @@ export function createSyncEngine<
   };
 
   return {
+    getKey: (resource, ...args) => {
+      const def = options.resources[resource] as ResourceDefinition;
+      return def.key(args[0]);
+    },
+
     get: (resource, ...args) => {
       const def = options.resources[resource] as ResourceDefinition;
       const resourceKey = def.key(args[0]);
       const entry = getOrLoadEntry(resourceKey);
-      return buildResourceState(entry, def.minIntervalMs);
+      return buildResourceState(entry);
+    },
+
+    isStale: (resource, ...args) => {
+      const def = options.resources[resource] as ResourceDefinition;
+      const resourceKey = def.key(args[0]);
+      const entry = getOrLoadEntry(resourceKey);
+      const updatedAt = entry.record?.updatedAt ?? null;
+      return updatedAt === null || now() - updatedAt >= def.minIntervalMs;
+    },
+
+    getLastSyncAt: (resource, ...args) => {
+      const def = options.resources[resource] as ResourceDefinition;
+      const resourceKey = def.key(args[0]);
+      const entry = getOrLoadEntry(resourceKey);
+      return entry.record?.updatedAt ?? null;
     },
 
     subscribe: (resource, params, listener) => {
@@ -1010,23 +1271,29 @@ export function createSyncEngine<
       };
     },
 
-    attachAppState: (subscribeAppState) =>
-      subscribeAppState((state) => {
+    attachAppState: (subscribeAppState) => {
+      const unsub = subscribeAppState((state) => {
+        if (destroyed) return;
         const nextForeground = state === 'active';
         if (nextForeground === isForeground) return;
         isForeground = nextForeground;
-        emitStatus();
         if (isForeground) {
           lastActivityAt = now();
           pollPausedForIdle = false;
+          emitStatus();
           syncActiveScreen();
         } else {
           clearPollTimer();
+          emitStatus();
         }
-      }),
+      });
+      attachedUnsubs.push(unsub);
+      return unsub;
+    },
 
-    attachNetworkPath: (subscribeNetworkPath) =>
-      subscribeNetworkPath((path) => {
+    attachNetworkPath: (subscribeNetworkPath) => {
+      const unsub = subscribeNetworkPath((path) => {
+        if (destroyed) return;
         const nextOnline = path.status === 'online';
         if (nextOnline === isOnline) return;
         isOnline = nextOnline;
@@ -1036,17 +1303,27 @@ export function createSyncEngine<
         } else {
           clearPollTimer();
         }
-      }),
+      });
+      attachedUnsubs.push(unsub);
+      return unsub;
+    },
 
     destroy: () => {
       destroyed = true;
       clearPollTimer();
-      bgQueue.splice(0, bgQueue.length);
-      for (const [, flight] of inFlight) {
-        transport.cancel(flight.requestId);
-        flight.controller?.abort();
+      drainBgQueue();
+      for (const unsub of attachedUnsubs.splice(0, attachedUnsubs.length)) {
+        try {
+          unsub();
+        } catch {
+          /* ignore listener teardown errors */
+        }
+      }
+      for (const [key] of Array.from(inFlight)) {
+        cancelFlightByKey(key);
       }
       inFlight.clear();
+      entries.clear();
       keyListeners.clear();
       statusListeners.clear();
     },

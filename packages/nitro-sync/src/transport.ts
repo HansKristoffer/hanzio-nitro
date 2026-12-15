@@ -7,7 +7,7 @@ import type {
   SyncTransportResult,
 } from './types';
 
-declare const require: ((id: string) => unknown) | undefined;
+declare function require(id: string): unknown;
 
 interface RuntimeAbortController {
   readonly signal: SyncAbortSignal;
@@ -97,12 +97,32 @@ export class SyncHttpError extends Error {
   }
 }
 
+export class SyncCancelledError extends Error {
+  constructor(message = 'Sync request cancelled') {
+    super(message);
+    this.name = 'AbortError';
+  }
+}
+
 function bytesToHex(bytes: Uint8Array): string {
   let out = '';
   for (let i = 0; i < bytes.length; i++) {
     out += bytes[i]!.toString(16).padStart(2, '0');
   }
   return out;
+}
+
+function validateHeaders(headers: Record<string, string>): void {
+  for (const [k, v] of Object.entries(headers)) {
+    if (!k || /[\r\n\0]/.test(k) || /[\r\n\0]/.test(v)) {
+      throw new Error(`Invalid sync HTTP header '${k}'`);
+    }
+  }
+}
+
+function clampTimeoutMs(timeoutMs?: number): number {
+  if (timeoutMs === undefined || !Number.isFinite(timeoutMs)) return 15_000;
+  return Math.min(300_000, Math.max(500, Math.round(timeoutMs)));
 }
 
 /**
@@ -173,12 +193,9 @@ export function createFetchTransport(fetchImpl?: FetchLike): SyncTransport {
       throw new Error('No fetch implementation available for nitro-sync transport.');
     }
 
-    const startedAt = Date.now();
-    const controller = createAbortController();
-    const entry = { group: req.group, controller, cancelled: false };
-    active.set(req.requestId, entry);
-
     const headers: Record<string, string> = { ...(req.headers ?? {}) };
+    validateHeaders(headers);
+
     const hasIfNoneMatch = Object.keys(headers).some(
       (k) => k.toLowerCase() === 'if-none-match',
     );
@@ -186,7 +203,12 @@ export function createFetchTransport(fetchImpl?: FetchLike): SyncTransport {
       headers['If-None-Match'] = req.knownEtag;
     }
 
-    const timeoutMs = Math.max(500, req.timeoutMs ?? 15_000);
+    const startedAt = Date.now();
+    const controller = createAbortController();
+    const entry = { group: req.group, controller, cancelled: false };
+    active.set(req.requestId, entry);
+
+    const timeoutMs = clampTimeoutMs(req.timeoutMs);
     let timedOut = false;
     const timer = g.setTimeout?.(() => {
       timedOut = true;
@@ -199,7 +221,6 @@ export function createFetchTransport(fetchImpl?: FetchLike): SyncTransport {
         headers,
         signal: controller.signal,
       });
-      if (timer !== undefined) g.clearTimeout?.(timer);
 
       if (entry.cancelled) {
         return {
@@ -275,7 +296,6 @@ export function createFetchTransport(fetchImpl?: FetchLike): SyncTransport {
         durationMs: Math.max(0, Date.now() - startedAt),
       };
     } catch (err) {
-      if (timer !== undefined) g.clearTimeout?.(timer);
       if (entry.cancelled && !timedOut) {
         return {
           status: 0,
@@ -292,6 +312,7 @@ export function createFetchTransport(fetchImpl?: FetchLike): SyncTransport {
       }
       throw err;
     } finally {
+      if (timer !== undefined) g.clearTimeout?.(timer);
       active.delete(req.requestId);
     }
   };
@@ -307,7 +328,7 @@ let cachedNativeTransport: SyncTransport | null = null;
  */
 export function getNativeSyncTransport(): SyncTransport | null {
   if (cachedNativeTransport) return cachedNativeTransport;
-  if (!isNitroRuntimeAvailable() || typeof require !== 'function') return null;
+  if (!isNitroRuntimeAvailable()) return null;
 
   try {
     const mod = require('#nitro/HanzioSync') as { HanzioSync: new () => HanzioSyncNative };
@@ -319,7 +340,7 @@ export function getNativeSyncTransport(): SyncTransport | null {
           group: req.group,
           url: req.url,
           headersJson: req.headers ? JSON.stringify(req.headers) : '{}',
-          timeoutMs: Math.max(500, req.timeoutMs ?? 15_000),
+          timeoutMs: clampTimeoutMs(req.timeoutMs),
           knownHash: req.knownHash ?? '',
           knownEtag: req.knownEtag ?? '',
         }),

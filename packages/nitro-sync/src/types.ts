@@ -17,9 +17,9 @@ export interface SyncRequestDescriptor {
   /** Absolute `http:` or `https:` URL. */
   url: string;
   /** Optional request headers (auth token, Accept, etc.). */
-  headers?: Record<string, string>;
+  headers?: Record<string, string> | undefined;
   /** Request timeout in milliseconds (default 15_000). */
-  timeoutMs?: number;
+  timeoutMs?: number | undefined;
 }
 
 export interface SyncAbortSignal {
@@ -30,8 +30,8 @@ export interface SyncAbortSignal {
 
 export interface ResourceFetchContext {
   signal: SyncAbortSignal;
-  knownHash?: string;
-  knownEtag?: string;
+  knownHash?: string | undefined;
+  knownEtag?: string | undefined;
 }
 
 export interface HttpResourceDefinition<TData, TParams = void> {
@@ -40,26 +40,26 @@ export interface HttpResourceDefinition<TData, TParams = void> {
   /** Minimum ms between automatic refreshes unless `force: true` is passed. */
   minIntervalMs: number;
   /** Lifetime partition: `'daily'` (pruned on date rollover), `'session'` (cleared on sign-out), or `'forever'`. */
-  partition?: ResourcePartition;
+  partition?: ResourcePartition | undefined;
   /** Optional date tag extractor for `'daily'` pruning (defaults to `new Date().toISOString().slice(0, 10)`). */
-  dailyKey?: (params: TParams) => string;
+  dailyKey?: ((params: TParams) => string) | undefined;
   /** HTTP request descriptor — executes off-thread in native `HanzioSync` with ETag + SHA-256 skip. */
   request: (params: TParams) => SyncRequestDescriptor;
   /** Parses UTF-8 body into `TData` (defaults to `JSON.parse`). Never called when bytes are unchanged. */
-  parse?: (rawBody: string, params: TParams) => TData;
+  parse?: ((rawBody: string, params: TParams) => TData) | undefined;
   /** Runs after fresh data is committed (e.g. warming product images into disk cache). */
-  onUpdated?: (data: TData, params: TParams) => void;
+  onUpdated?: ((data: TData, params: TParams) => void) | undefined;
   fetch?: undefined;
 }
 
 export interface CustomResourceDefinition<TData, TParams = void> {
   key: (params: TParams) => string;
   minIntervalMs: number;
-  partition?: ResourcePartition;
-  dailyKey?: (params: TParams) => string;
+  partition?: ResourcePartition | undefined;
+  dailyKey?: ((params: TParams) => string) | undefined;
   /** Custom async fetcher for non-HTTP or composite calls. Still gets MMKV persistence, cooldowns & diff skip. */
   fetch: (params: TParams, ctx: ResourceFetchContext) => Promise<TData>;
-  onUpdated?: (data: TData, params: TParams) => void;
+  onUpdated?: ((data: TData, params: TParams) => void) | undefined;
   request?: undefined;
   parse?: undefined;
 }
@@ -78,7 +78,7 @@ export type ResourceParams<TDef> =
 
 export interface ResourceRefOptions {
   /** Bypass `minIntervalMs` cooldown and fetch immediately. */
-  force?: boolean;
+  force?: boolean | undefined;
 }
 
 export interface ResourceRef<
@@ -87,7 +87,7 @@ export interface ResourceRef<
 > {
   resource: TName;
   params: ResourceParams<TResources[TName]>;
-  force?: boolean;
+  force?: boolean | undefined;
 }
 
 export type AnyResourceRef<TResources extends ResourceMap> = {
@@ -109,7 +109,7 @@ export interface ScreenPollPolicy<TResources extends ResourceMap, TContext> {
   targets: (ctx: TContext, ref: RefBuilder<TResources>) => AnyResourceRef<TResources>[];
   /** Base interval between polls in milliseconds. */
   everyMs: number;
-  /** Fractional deterministic + random jitter in `[0, 0.5]` (default `0.15`). */
+  /** Fractional deterministic jitter in `[0, 0.5]` (default `0.15`). */
   jitterRatio?: number;
   /** Pause polling after this many ms with no `markUserActivity()` call (resumes automatically on activity). */
   pauseAfterIdleMs?: number;
@@ -167,10 +167,10 @@ export interface SyncTransportRequest {
   requestId: string;
   group: string;
   url: string;
-  headers?: Record<string, string>;
-  timeoutMs?: number;
-  knownHash?: string;
-  knownEtag?: string;
+  headers?: Record<string, string> | undefined;
+  timeoutMs?: number | undefined;
+  knownHash?: string | undefined;
+  knownEtag?: string | undefined;
 }
 
 export interface SyncTransportResult {
@@ -193,10 +193,8 @@ export interface SyncTransport {
 export interface ResourceMeta {
   /** Epoch ms when data was last fetched or confirmed unchanged, or `null` if never synced. */
   updatedAt: number | null;
-  /** True while a refresh for this key is currently in flight. */
+  /** True while a foreground/visible refresh for this key is currently in flight. */
   isSyncing: boolean;
-  /** True when `updatedAt === null` or `now - updatedAt >= minIntervalMs`. */
-  isStale: boolean;
   /** Content hash of the stored snapshot, if any. */
   hash: string;
   /** Last seen HTTP ETag, if any. */
@@ -226,9 +224,21 @@ export interface ReleaseOverlayOptions {
 export type ReleaseOverlay = (options?: ReleaseOverlayOptions) => void;
 
 export interface RefreshOptions {
-  force?: boolean;
-  priority?: 'high' | 'low';
-  group?: string;
+  force?: boolean | undefined;
+  priority?: 'high' | 'low' | undefined;
+  group?: string | undefined;
+  /** Optional caller abort signal (cancels this fetch and rejects with `SyncCancelledError`). */
+  signal?: SyncAbortSignal | undefined;
+  /** If true, rejects with `SyncCancelledError` when aborted/cancelled by `cancelGroup` or `signal`. */
+  throwOnCancel?: boolean | undefined;
+}
+
+export interface SyncCommitEvent {
+  key: string;
+  data: unknown;
+  updatedAt: number | null;
+  hash: string;
+  persisted: boolean;
 }
 
 export interface SyncStatus {
@@ -252,21 +262,23 @@ export interface SyncEngineOptions<
   /** Typed resource registry. */
   resources: TResources;
   /** Optional custom synchronous KV store (defaults to MMKV on device, in-memory Map in tests). */
-  store?: KVStore;
+  store?: KVStore | undefined;
   /** Optional transport override (defaults to native `HanzioSync` on device, `fetch` fallback in tests). */
-  transport?: SyncTransport;
+  transport?: SyncTransport | undefined;
   /** 1-hop navigation graph & per-screen poll policies. */
-  screens?: Record<TScreens, ScreenPolicy<TResources, TContext>>;
+  screens?: Record<TScreens, ScreenPolicy<TResources, TContext>> | undefined;
   /** Event-driven refresh triggers (`sync.emit(...)`). */
-  triggers?: TTriggers;
+  triggers?: TTriggers | undefined;
   /** Maximum concurrent low-priority background prefetches (default `2`). */
-  maxBackgroundConcurrency?: number;
+  maxBackgroundConcurrency?: number | undefined;
   /** Defer scheduled polls if user interacted within this window (ms, default `800`). */
-  activeTouchCooldownMs?: number;
+  activeTouchCooldownMs?: number | undefined;
   /** Deterministic seed per device (e.g. `tillId`) to spread fleet poll schedules evenly. */
-  jitterSeed?: (ctx: TContext) => string;
+  jitterSeed?: ((ctx: TContext) => string) | undefined;
   /** Clock function (injectable for deterministic unit tests; defaults to `Date.now`). */
-  now?: () => number;
+  now?: (() => number) | undefined;
   /** Optional error hook for logging/observability. */
-  onError?: (error: Error, info: { resource: keyof TResources & string; key: string }) => void;
+  onError?: ((error: Error, info: { resource: keyof TResources & string; key: string }) => void) | undefined;
+  /** Optional low-level commit hook (called ONLY when visible merged data changes, never on unchanged polls). */
+  onCommit?: ((event: SyncCommitEvent) => void) | undefined;
 }

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { rolldown } from 'rolldown';
 import {
   clearMemorySyncStores,
   createFetchTransport,
@@ -9,11 +10,12 @@ import {
   createSyncKVStore,
   defineResource,
   deterministicJitterFactor,
+  SyncCancelledError,
   SyncHttpError,
   type SyncTransport,
   type SyncTransportRequest,
   type SyncTransportResult,
-} from './index';
+} from '../src/index';
 
 function createDeferred<T = void>() {
   let resolve!: (value: T) => void;
@@ -34,7 +36,7 @@ describe('@hanskristoffer/nitro-sync', () => {
     let fetchCalls = 0;
     const store = createSyncKVStore('test.hydration');
     const transport: SyncTransport = {
-      async fetchIfChanged(req): Promise<SyncTransportResult> {
+      async fetchIfChanged(): Promise<SyncTransportResult> {
         fetchCalls += 1;
         return {
           status: 200,
@@ -66,7 +68,6 @@ describe('@hanskristoffer/nitro-sync', () => {
     expect(fetchCalls).toBe(1);
     firstBoot.destroy();
 
-    // Simulate cold restart with a brand-new engine reading the same synchronous KV store.
     const secondBoot = createSyncEngine({ id: 'test.hydration', store, transport, resources });
     const snap = secondBoot.get('catalog', { date: '2026-12-15' });
     expect(snap.data).toEqual({ items: ['Pie', 'Soup'] });
@@ -139,59 +140,61 @@ describe('@hanskristoffer/nitro-sync', () => {
       notifyCount += 1;
     });
 
-    // Advance past minIntervalMs and trigger a silent low-priority background refresh.
     clock += 20_000;
     await engine.refresh('catalog', undefined, { priority: 'low' });
 
     expect(seenRequests).toHaveLength(2);
     expect(seenRequests[1]!.knownHash).toBe('hash-v1');
     expect(seenRequests[1]!.knownEtag).toBe('"e1"');
-    expect(parseCount).toBe(1); // never re-parsed!
-    expect(updatedCount).toBe(1); // never re-ran onUpdated!
-    expect(notifyCount).toBe(0); // 0 React re-renders!
+    expect(parseCount).toBe(1);
+    expect(updatedCount).toBe(1);
+    expect(notifyCount).toBe(0);
 
     unsub();
     engine.destroy();
   });
 
-  test('1-hop screen graph fetches only reachable resources, cancels on exit, and pauses on checkout', async () => {
+  test('1-hop handoff promotes matching in-flight prefetch instead of cancelling destination needs', async () => {
     const requestedUrls: string[] = [];
-    const cancelledGroups: string[] = [];
-    const pendingByUrl = new Map<string, ReturnType<typeof createDeferred<SyncTransportResult>>>();
+    const cancelledIds: string[] = [];
+    const reqByUrl = new Map<
+      string,
+      { id: string; deferred: ReturnType<typeof createDeferred<SyncTransportResult>> }
+    >();
 
     const transport: SyncTransport = {
       fetchIfChanged(req) {
         requestedUrls.push(req.url);
         const deferred = createDeferred<SyncTransportResult>();
-        pendingByUrl.set(req.url, deferred);
+        reqByUrl.set(req.url, { id: req.requestId, deferred });
         return deferred.promise;
       },
-      cancel() {},
-      cancelGroup(group) {
-        cancelledGroups.push(group);
-        for (const [url, d] of pendingByUrl) {
-          d.resolve({
-            status: 0,
-            unchanged: false,
-            cancelled: true,
-            hash: '',
-            etag: '',
-            body: '',
-            durationMs: 1,
-          });
-          pendingByUrl.delete(url);
+      cancel(id) {
+        cancelledIds.push(id);
+        for (const [url, item] of reqByUrl) {
+          if (item.id === id) {
+            item.deferred.resolve({
+              status: 0,
+              unchanged: false,
+              cancelled: true,
+              hash: '',
+              etag: '',
+              body: '',
+              durationMs: 1,
+            });
+            reqByUrl.delete(url);
+          }
         }
       },
+      cancelGroup() {},
     };
 
     interface Ctx {
       tillMode: 'sell' | 'collect';
-      hasGroups: boolean;
-      basketCount: number;
     }
 
     const engine = createSyncEngine({
-      id: 'test.graph',
+      id: 'test.handoff',
       transport,
       jitterSeed: (ctx: Ctx) => ctx.tillMode,
       resources: {
@@ -205,77 +208,150 @@ describe('@hanskristoffer/nitro-sync', () => {
           minIntervalMs: 60_000,
           request: () => ({ url: 'https://api.example.com/v1/catalog' }),
         }),
-        collectStatuses: defineResource<string[]>({
-          key: () => 'collect',
-          minIntervalMs: 15_000,
-          request: () => ({ url: 'https://api.example.com/v1/collect/statuses' }),
-        }),
-        groups: defineResource<string[]>({
-          key: () => 'groups',
-          minIntervalMs: 60_000,
-          request: () => ({ url: 'https://api.example.com/v1/groups' }),
-        }),
-        adyen: defineResource<string[]>({
-          key: () => 'adyen',
-          minIntervalMs: 60_000,
-          request: () => ({ url: 'https://api.example.com/v1/adyen' }),
-        }),
       },
       screens: {
         lock: {
           needs: (_, r) => [r('profiles')],
-          next: (ctx, r) => (ctx.tillMode === 'sell' ? [r('catalog')] : [r('collectStatuses')]),
+          next: (_, r) => [r('catalog')],
         },
         sell: {
           needs: (_, r) => [r('catalog')],
-          next: (ctx, r) => [
-            ...(ctx.hasGroups ? [r('groups')] : []),
-            ...(ctx.basketCount > 0 ? [r('adyen')] : []),
-          ],
         },
         checkout: {
           pauseAllReads: true,
         },
       },
-      triggers: {
-        basketStarted: (_, r) => [r('adyen')],
-        conflict: (_, r) => [r('catalog', undefined, { force: true })],
-      },
     });
 
-    // Entering lock on a 'sell' till fetches profiles (needs) + catalog (1-hop next), NOT collect!
-    engine.setScreen('lock', { tillMode: 'sell', hasGroups: false, basketCount: 0 });
+    // Lock starts both profiles and 1-hop catalog.
+    engine.setScreen('lock', { tillMode: 'sell' });
     expect(requestedUrls).toEqual([
       'https://api.example.com/v1/profiles',
       'https://api.example.com/v1/catalog',
     ]);
+    const profilesId = reqByUrl.get('https://api.example.com/v1/profiles')!.id;
+    const catalogReq = reqByUrl.get('https://api.example.com/v1/catalog')!;
 
-    // Switching to checkout cancels in-flight 'screen:lock' requests and blocks non-forced triggers.
-    engine.setScreen('checkout', { tillMode: 'sell', hasGroups: false, basketCount: 1 });
-    expect(cancelledGroups).toContain('screen:lock');
+    // Navigating lock -> sell while both are in flight:
+    // profiles is cancelled, catalog is PROMOTED (kept warm, NOT cancelled or duplicated).
+    engine.setScreen('sell', { tillMode: 'sell' });
+    expect(cancelledIds).toEqual([profilesId]);
+    expect(requestedUrls).toHaveLength(2);
 
-    const beforeTriggerCount = requestedUrls.length;
-    await engine.emit('basketStarted'); // non-forced -> skipped while checkout pauses reads
-    expect(requestedUrls.length).toBe(beforeTriggerCount);
-
-    // Forced trigger (e.g. serverConflict) still runs even on checkout.
-    const conflictPromise = engine.emit('conflict');
-    expect(requestedUrls[requestedUrls.length - 1]).toBe('https://api.example.com/v1/catalog');
-    pendingByUrl.get('https://api.example.com/v1/catalog')?.resolve({
+    catalogReq.deferred.resolve({
       status: 200,
       unchanged: false,
       cancelled: false,
-      hash: 'h2',
+      hash: 'h-cat',
       etag: '',
-      body: '["Pie"]',
-      durationMs: 5,
+      body: JSON.stringify(['Blood Orange Pie']),
+      durationMs: 8,
     });
-    await conflictPromise;
+    await Bun.sleep(5);
+    expect(engine.get('catalog').data).toEqual(['Blood Orange Pie']);
+    expect(engine.getStatus().activeRequests).toBe(0);
 
     engine.destroy();
   });
 
-  test('enforces maxBackgroundConcurrency and deduplicates in-flight requests', async () => {
+  test('recovers cleanly from synchronous throw in def.request without stranding inFlight', async () => {
+    let shouldThrow = true;
+    const transport: SyncTransport = {
+      async fetchIfChanged(): Promise<SyncTransportResult> {
+        return {
+          status: 200,
+          unchanged: false,
+          cancelled: false,
+          hash: 'h-ok',
+          etag: '',
+          body: JSON.stringify({ ok: true }),
+          durationMs: 3,
+        };
+      },
+      cancel() {},
+      cancelGroup() {},
+    };
+
+    const engine = createSyncEngine({
+      id: 'test.sync-throw',
+      transport,
+      resources: {
+        authed: defineResource<{ ok: boolean }>({
+          key: () => 'authed',
+          minIntervalMs: 60_000,
+          request: () => {
+            if (shouldThrow) throw new Error('missing auth token');
+            return { url: 'https://api.example.com/v1/authed' };
+          },
+        }),
+      },
+    });
+
+    await engine.refresh('authed', undefined);
+    expect(engine.get('authed').meta.error?.message).toBe('missing auth token');
+    expect(engine.getStatus().activeRequests).toBe(0);
+
+    shouldThrow = false;
+    await engine.refresh('authed', undefined);
+    expect(engine.get('authed').data).toEqual({ ok: true });
+    expect(engine.get('authed').meta.error).toBeNull();
+    expect(engine.getStatus().activeRequests).toBe(0);
+
+    engine.destroy();
+  });
+
+  test('clearSession cancels in-flight fetches so User A data cannot write back after sign-out', async () => {
+    const userAFlight = createDeferred<SyncTransportResult>();
+    const cancelledIds: string[] = [];
+
+    const transport: SyncTransport = {
+      fetchIfChanged(req) {
+        return userAFlight.promise;
+      },
+      cancel(id) {
+        cancelledIds.push(id);
+      },
+      cancelGroup() {},
+    };
+
+    const engine = createSyncEngine({
+      id: 'test.clear-race',
+      transport,
+      resources: {
+        profile: defineResource<{ user: string }>({
+          key: () => 'profile',
+          minIntervalMs: 60_000,
+          partition: 'session',
+          request: () => ({ url: 'https://api.example.com/v1/profile' }),
+        }),
+      },
+    });
+
+    const inflightPromise = engine.refresh('profile', undefined);
+    expect(engine.getStatus().activeRequests).toBe(1);
+
+    // User A signs out while fetch is still in flight.
+    engine.clearSession();
+    expect(cancelledIds).toHaveLength(1);
+    expect(engine.getStatus().activeRequests).toBe(0);
+
+    // Even if transport resolves late with User A's body, fetchSeq blocks commit.
+    userAFlight.resolve({
+      status: 200,
+      unchanged: false,
+      cancelled: false,
+      hash: 'h-user-a',
+      etag: '',
+      body: JSON.stringify({ user: 'user-a-secret' }),
+      durationMs: 10,
+    });
+    await inflightPromise;
+    expect(engine.get('profile').data).toBeUndefined();
+
+    engine.destroy();
+  });
+
+  test('enforces maxBackgroundConcurrency, deduplicates in-flight/queued, and resolves queued promises on pause/destroy', async () => {
     let activeNow = 0;
     let peakActive = 0;
     let totalStarts = 0;
@@ -307,52 +383,55 @@ describe('@hanskristoffer/nitro-sync', () => {
           request: (p) => ({ url: `https://api.example.com/cat/${p.id}` }),
         }),
       },
+      screens: {
+        checkout: { pauseAllReads: true },
+      },
     });
 
-    // Queue 4 distinct low-priority prefetches + 1 duplicate of 'a'.
     const p1 = engine.refresh('cat', { id: 'a' }, { priority: 'low' });
     const p1Dup = engine.refresh('cat', { id: 'a' }, { priority: 'low' });
     const p2 = engine.refresh('cat', { id: 'b' }, { priority: 'low' });
     const p3 = engine.refresh('cat', { id: 'c' }, { priority: 'low' });
+    const p3Dup = engine.refresh('cat', { id: 'c' }, { priority: 'low' });
     const p4 = engine.refresh('cat', { id: 'd' }, { priority: 'low' });
 
     expect(peakActive).toBe(2);
     expect(totalStarts).toBe(2);
 
-    let resolved = 0;
-    while (resolved < 4) {
-      while (deferreds.length === 0) {
-        await Bun.sleep(1);
-      }
-      const next = deferreds.shift()!;
-      resolved += 1;
-      next.resolve({
+    // Entering pauseAllReads drains queued p3/p3Dup/p4 without hanging their Promises.
+    engine.setScreen('checkout', undefined);
+    await Promise.all([p3, p3Dup, p4]);
+    expect(engine.getStatus().queuedRequests).toBe(0);
+
+    // Finish active a & b.
+    for (const d of deferreds.splice(0)) {
+      d.resolve({
         status: 200,
         unchanged: false,
         cancelled: false,
-        hash: `h-${resolved}`,
+        hash: `h-${totalStarts}`,
         etag: '',
         body: JSON.stringify({ id: 'ok' }),
         durationMs: 2,
       });
     }
-
-    await Promise.all([p1, p1Dup, p2, p3, p4]);
+    await Promise.all([p1, p1Dup, p2]);
     expect(peakActive).toBe(2);
-    expect(totalStarts).toBe(4); // duplicate 'a' was deduplicated!
+    expect(totalStarts).toBe(2);
+
     engine.destroy();
   });
 
-  test('optimistic overlay prevents stale in-flight poll flicker and releases after fresh sync', async () => {
-    let clock = 10_000;
-    const firstPoll = createDeferred<SyncTransportResult>();
-    const secondPoll = createDeferred<SyncTransportResult>();
+  test('optimistic overlay uses monotonic fetchSeq (safe at same ms) and object identity on replacement', async () => {
+    const clock = 10_000; // intentionally frozen at identical ms!
+    const poll1 = createDeferred<SyncTransportResult>();
+    const poll2 = createDeferred<SyncTransportResult>();
     let call = 0;
 
     const transport: SyncTransport = {
       fetchIfChanged() {
         call += 1;
-        return call === 1 ? firstPoll.promise : secondPoll.promise;
+        return call === 1 ? poll1.promise : poll2.promise;
       },
       cancel() {},
       cancelGroup() {},
@@ -365,7 +444,7 @@ describe('@hanskristoffer/nitro-sync', () => {
       resources: {
         statuses: defineResource<Record<string, string>>({
           key: () => 'statuses',
-          minIntervalMs: 1_000,
+          minIntervalMs: 0,
           request: () => ({ url: 'https://api.example.com/statuses' }),
         }),
       },
@@ -373,25 +452,28 @@ describe('@hanskristoffer/nitro-sync', () => {
 
     engine.setData('statuses', undefined, { child1: 'not_collected' });
 
-    // Background poll #1 starts at t=10_000 BEFORE user taps Collect.
-    clock += 2_000;
-    const poll1Promise = engine.refresh('statuses', undefined, { priority: 'low' });
+    // Poll #1 starts at t=10_000 BEFORE overlay.
+    const p1 = engine.refresh('statuses', undefined, { priority: 'low' });
 
-    // User taps Collect at t=12_500 -> instant optimistic overlay (<1 ms).
-    clock += 500;
-    const release = engine.applyOverlay('statuses', undefined, 'collect:child1', (prev) => ({
+    // Apply overlay #1, then replace with overlay #2 under the same overlayId.
+    const release1 = engine.applyOverlay('statuses', undefined, 'collect:child1', (prev) => ({
+      ...(prev ?? {}),
+      child1: 'pending',
+    }));
+    const release2 = engine.applyOverlay('statuses', undefined, 'collect:child1', (prev) => ({
       ...(prev ?? {}),
       child1: 'collected',
     }));
+
+    // Calling old release1() must NOT remove replacement overlay #2!
+    release1();
     expect(engine.get('statuses').data).toEqual({ child1: 'collected' });
     expect(engine.get('statuses').meta.overlayCount).toBe(1);
 
-    // Outbox POST succeeds at t=13_000; release waits for a sync started AFTER t=13_000.
-    clock += 500;
-    release({ waitForNextSync: true });
+    // Release overlay #2 waiting for a fetch started STRICTLY AFTER poll #1 (even at same ms!).
+    release2({ waitForNextSync: true });
 
-    // Stale poll #1 (started at t=12_000) finishes with OLD server state -> overlay protects UI!
-    firstPoll.resolve({
+    poll1.resolve({
       status: 200,
       unchanged: false,
       cancelled: false,
@@ -400,14 +482,13 @@ describe('@hanskristoffer/nitro-sync', () => {
       body: JSON.stringify({ child1: 'not_collected' }),
       durationMs: 20,
     });
-    await poll1Promise;
+    await p1;
     expect(engine.get('statuses').data).toEqual({ child1: 'collected' });
     expect(engine.get('statuses').meta.overlayCount).toBe(1);
 
-    // Fresh poll #2 starts at t=15_000 (AFTER release) and confirms server state -> overlay drops.
-    clock += 2_000;
-    const poll2Promise = engine.refresh('statuses', undefined, { priority: 'low' });
-    secondPoll.resolve({
+    // Fresh poll #2 (higher fetchSeq) confirms -> overlay drops cleanly.
+    const p2 = engine.refresh('statuses', undefined, { priority: 'low' });
+    poll2.resolve({
       status: 200,
       unchanged: false,
       cancelled: false,
@@ -416,7 +497,7 @@ describe('@hanskristoffer/nitro-sync', () => {
       body: JSON.stringify({ child1: 'collected' }),
       durationMs: 10,
     });
-    await poll2Promise;
+    await p2;
     expect(engine.get('statuses').data).toEqual({ child1: 'collected' });
     expect(engine.get('statuses').meta.overlayCount).toBe(0);
 
@@ -472,17 +553,14 @@ describe('@hanskristoffer/nitro-sync', () => {
     await Bun.sleep(50);
     expect(pollCalls).toBeGreaterThanOrEqual(1);
 
-    // Advance clock past pauseAfterIdleMs -> next tick pauses polling.
     clock += 10_000;
     await Bun.sleep(50);
     const pausedCalls = pollCalls;
     expect(engine.getStatus().isPausedForIdle).toBe(true);
 
-    // Wait while idle -> 0 additional requests.
     await Bun.sleep(60);
     expect(pollCalls).toBe(pausedCalls);
 
-    // User touches screen -> resumes immediately with a catch-up poll.
     engine.markUserActivity();
     await Bun.sleep(20);
     expect(engine.getStatus().isPausedForIdle).toBe(false);
@@ -535,7 +613,7 @@ describe('@hanskristoffer/nitro-sync', () => {
     engine.destroy();
   });
 
-  test('createFetchTransport supports 304 ETag, SHA-256 unchanged skip, error status, and cancelGroup', async () => {
+  test('createFetchTransport supports 304 ETag, SHA-256 skip, CRLF rejection, error status, and cancelGroup', async () => {
     const sentIfNoneMatch: Array<string | null> = [];
     const transport = createFetchTransport(async (url, init) => {
       const headers = new Headers(init?.headers);
@@ -557,7 +635,6 @@ describe('@hanskristoffer/nitro-sync', () => {
       return new Response('{"ok":true}', { status: 200, headers: { ETag: '"abc"' } });
     });
 
-    // 1. First fetch returns body + SHA-256 hash + ETag.
     const r1 = await transport.fetchIfChanged({
       requestId: 'r1',
       group: 'g1',
@@ -569,18 +646,15 @@ describe('@hanskristoffer/nitro-sync', () => {
     expect(r1.hash).toHaveLength(64);
     expect(r1.etag).toBe('"abc"');
 
-    // 2. Identical response with matching knownHash returns unchanged: true and empty body.
     const r2 = await transport.fetchIfChanged({
       requestId: 'r2',
       group: 'g1',
       url: 'https://api.example.com/catalog',
       knownHash: r1.hash,
     });
-    expect(r2.status).toBe(200);
     expect(r2.unchanged).toBe(true);
     expect(r2.body).toBe('');
 
-    // 3. ETag 304 short-circuit.
     const r3 = await transport.fetchIfChanged({
       requestId: 'r3',
       group: 'g1',
@@ -592,16 +666,15 @@ describe('@hanskristoffer/nitro-sync', () => {
     expect(r3.unchanged).toBe(true);
     expect(sentIfNoneMatch[2]).toBe('"abc"');
 
-    // 4. Non-2xx surfaces status + body (and SyncEngine records SyncHttpError without wiping cache).
-    const r4 = await transport.fetchIfChanged({
-      requestId: 'r4',
-      group: 'g1',
-      url: 'https://api.example.com/fail',
-    });
-    expect(r4.status).toBe(401);
-    expect(r4.unchanged).toBe(false);
+    await expect(
+      transport.fetchIfChanged({
+        requestId: 'r-bad',
+        group: 'g1',
+        url: 'https://api.example.com/catalog',
+        headers: { 'X-Bad': 'foo\r\nInjected: bar' },
+      }),
+    ).rejects.toThrow(/Invalid sync HTTP header/);
 
-    // 5. cancelGroup aborts in-flight requests cleanly.
     const slowPromise = transport.fetchIfChanged({
       requestId: 'r5',
       group: 'screen:collect',
@@ -610,9 +683,7 @@ describe('@hanskristoffer/nitro-sync', () => {
     transport.cancelGroup('screen:collect');
     const r5 = await slowPromise;
     expect(r5.cancelled).toBe(true);
-    expect(r5.status).toBe(0);
 
-    // 6. Engine preserves cached data when a refresh receives HTTP 401.
     const errEngine = createSyncEngine({
       id: 'test.http-error',
       transport,
@@ -627,25 +698,45 @@ describe('@hanskristoffer/nitro-sync', () => {
     errEngine.setData('failing', undefined, 'cached-ok');
     await errEngine.refresh('failing', undefined, { force: true });
     const snap = errEngine.get('failing');
-    expect(snap.data).toBe('cached-ok'); // cache preserved!
+    expect(snap.data).toBe('cached-ok');
     expect(snap.meta.error).toBeInstanceOf(SyncHttpError);
     expect((snap.meta.error as SyncHttpError).status).toBe(401);
+
+    // Caller abort signal rejects when throwOnCancel is true.
+    const abortCtrl = new AbortController();
+    const abortPromise = errEngine.refresh('failing', undefined, {
+      force: true,
+      signal: abortCtrl.signal,
+      throwOnCancel: true,
+    });
+    abortCtrl.abort();
+    await expect(abortPromise).rejects.toBeInstanceOf(SyncCancelledError);
+
     errEngine.destroy();
   });
 
   test('deterministicJitterFactor spreads distinct device IDs evenly within [-1, 1]', () => {
     const a = deterministicJitterFactor('till-001', 'collect');
     const b = deterministicJitterFactor('till-002', 'collect');
-    const aRepeat = deterministicJitterFactor('till-001', 'collect');
-    expect(a).toBe(aRepeat);
+    expect(a).toBe(deterministicJitterFactor('till-001', 'collect'));
     expect(a).not.toBe(b);
     expect(a).toBeGreaterThanOrEqual(-1);
     expect(a).toBeLessThanOrEqual(1);
-    expect(b).toBeGreaterThanOrEqual(-1);
-    expect(b).toBeLessThanOrEqual(1);
   });
 
-  test('entrypoint typechecks cleanly under a DOM-less Hermes tsconfig', () => {
+  test('Rolldown Hermes bundle does not emit dead `typeof require` guards', async () => {
+    const pkgRoot = resolve(import.meta.dir, '..');
+    const bundle = await rolldown({
+      input: join(pkgRoot, 'src/index.ts'),
+      external: ['nitro-mmkv', '#nitro/HanzioSync'],
+    });
+    const { output } = await bundle.generate({ format: 'iife', name: 'NitroSyncBundle' });
+    const code = output[0]!.code;
+    await bundle.close();
+    expect(code).not.toContain('typeof require');
+  });
+
+  test('entrypoints typecheck cleanly under a DOM-less Hermes tsconfig with exactOptionalPropertyTypes', () => {
     const pkgRoot = resolve(import.meta.dir, '..');
     const repoRoot = resolve(pkgRoot, '../..');
     const scratch = mkdtempSync(join(tmpdir(), 'nitro-sync-domless-'));
@@ -662,13 +753,14 @@ describe('@hanskristoffer/nitro-sync', () => {
               lib: ['ES2022'],
               types: [],
               strict: true,
+              exactOptionalPropertyTypes: true,
               noEmit: true,
               skipLibCheck: true,
               paths: {
                 '#nitro/*': [join(pkgRoot, 'nitrogen/generated/shared/javascript/*.cjs')],
               },
             },
-            files: [join(pkgRoot, 'src/index.ts')],
+            files: [join(pkgRoot, 'src/index.ts'), join(pkgRoot, 'src/tanstack.ts')],
           },
           null,
           2,

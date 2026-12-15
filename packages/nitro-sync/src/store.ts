@@ -1,12 +1,14 @@
 import type { KVStore, ResourcePartition } from './types';
 
+declare function require(id: string): unknown;
+
 export interface PersistedRecord<TData = unknown> {
   v: 1;
   updatedAt: number;
   hash: string;
   etag: string;
   partition: ResourcePartition;
-  dailyKey?: string;
+  dailyKey?: string | undefined;
   data: TData;
 }
 
@@ -21,10 +23,8 @@ export function isNitroRuntimeAvailable(): boolean {
  * Creates a synchronous KV store backed by `nitro-mmkv` on device (when installed)
  * and an isolated in-memory Map in Bun/Node unit tests.
  */
-declare const require: ((id: string) => unknown) | undefined;
-
 export function createSyncKVStore(id: string): KVStore {
-  if (isNitroRuntimeAvailable() && typeof require === 'function') {
+  if (isNitroRuntimeAvailable()) {
     try {
       const mod = require('nitro-mmkv') as {
         MMKV: new (opts: { id: string }) => KVStore;
