@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "classes": {
+    "HanzioSync": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioSync"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioSync"
+        },
+        "language": "swift"
+      }
+    }
+  }
+}

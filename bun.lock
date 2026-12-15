@@ -20,21 +20,21 @@
     },
     "packages/nitro-apple-auth": {
       "name": "@hanskristoffer/nitro-apple-auth",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "peerDependencies": {
         "nitro-core": ">=1.0.0-alpha.nightly.137",
       },
     },
     "packages/nitro-device": {
       "name": "@hanskristoffer/nitro-device",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "peerDependencies": {
         "nitro-core": ">=1.0.0-alpha.nightly.137",
       },
     },
     "packages/nitro-kit": {
       "name": "@hanskristoffer/nitro-kit",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "peerDependencies": {
         "@nucss/core": ">=0.1.0",
         "nitro-mmkv": ">=0.4.0",
@@ -52,7 +52,7 @@
     },
     "packages/nitro-ota": {
       "name": "@hanskristoffer/nitro-ota",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "bin": {
         "nitro-ota": "./src/cli/bin.ts",
       },
@@ -62,23 +62,36 @@
     },
     "packages/nitro-photos": {
       "name": "@hanskristoffer/nitro-photos",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "peerDependencies": {
         "nitro-core": ">=1.0.0-alpha.nightly.137",
       },
     },
     "packages/nitro-qr": {
       "name": "@hanskristoffer/nitro-qr",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "peerDependencies": {
         "nitro-core": ">=1.0.0-alpha.nightly.137",
         "nitro-ui-renderer": ">=0.4.0",
         "react": ">=19.0.0",
       },
     },
+    "packages/nitro-sync": {
+      "name": "@hanskristoffer/nitro-sync",
+      "version": "0.2.0",
+      "peerDependencies": {
+        "nitro-core": ">=1.0.0-alpha.nightly.137",
+        "nitro-mmkv": ">=0.4.0",
+        "react": ">=19.0.0",
+      },
+      "optionalPeers": [
+        "nitro-mmkv",
+        "react",
+      ],
+    },
     "packages/nitro-ui": {
       "name": "@hanskristoffer/nitro-ui",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "peerDependencies": {
         "nitro-core": ">=1.0.0-alpha.nightly.137",
         "nitro-ui-renderer": ">=0.4.0",
@@ -87,7 +100,7 @@
     },
     "packages/nitro-video": {
       "name": "@hanskristoffer/nitro-video",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "peerDependencies": {
         "@nucss/core": ">=0.1.0",
         "nitro-core": ">=1.0.0-alpha.nightly.137",
@@ -97,7 +110,7 @@
     },
     "packages/nitro-webview": {
       "name": "@hanskristoffer/nitro-webview",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "peerDependencies": {
         "@nucss/core": ">=0.1.0",
         "nitro-core": ">=1.0.0-alpha.nightly.137",
@@ -107,7 +120,7 @@
     },
     "packages/nitro-widgets": {
       "name": "@hanskristoffer/nitro-widgets",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "peerDependencies": {
         "nitro-core": ">=1.0.0-alpha.nightly.137",
       },
@@ -131,6 +144,8 @@
     "@hanskristoffer/nitro-photos": ["@hanskristoffer/nitro-photos@workspace:packages/nitro-photos"],
 
     "@hanskristoffer/nitro-qr": ["@hanskristoffer/nitro-qr@workspace:packages/nitro-qr"],
+
+    "@hanskristoffer/nitro-sync": ["@hanskristoffer/nitro-sync@workspace:packages/nitro-sync"],
 
     "@hanskristoffer/nitro-ui": ["@hanskristoffer/nitro-ui@workspace:packages/nitro-ui"],
 
