@@ -1,6 +1,22 @@
 export { createSyncEngine, defineResource, ref, type SyncEngine } from './engine';
 export { useResource, useSyncScreen, useSyncStatus, type UseResourceResult } from './react';
 export {
+  createTanStackSync,
+  defineTanStackQuery,
+  hydrateTanStackQueryClient,
+  type SyncedTanStackQueryOptions,
+  type TanStackCustomQueryDefinition,
+  type TanStackHttpQueryDefinition,
+  type TanStackQueryClientLike,
+  type TanStackQueryDefinition,
+  type TanStackQueryFunctionContext,
+  type TanStackQueryKey,
+  type TanStackQueryMap,
+  type TanStackSetDataOptions,
+  type TanStackSync,
+  type TanStackSyncOptions,
+} from './tanstack';
+export {
   clearMemorySyncStores,
   createSyncKVStore,
   deterministicJitterFactor,
