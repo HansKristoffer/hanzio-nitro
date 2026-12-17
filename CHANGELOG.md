@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.2.0...v0.3.0) (2026-12-17)
+
+
+### Features
+
+* **blur:** add nitro-blur native blur and Liquid Glass package ([71a6573](https://github.com/HansKristoffer/hanzio-nitro/commit/71a657333fd7b80f16895b5a029e905eb6bd082f))
+* **blur:** add nitro-blur native blur and Liquid Glass package ([469f2c4](https://github.com/HansKristoffer/hanzio-nitro/commit/469f2c4c48d25c47c4db3e420f3ef9a02651a88e))
+* **sync:** add @hanskristoffer/nitro-sync local-first sync engine ([cad29c1](https://github.com/HansKristoffer/hanzio-nitro/commit/cad29c18b6bf4680a77351c909bd8cdf10ab9d1f))
+* **sync:** add @hanskristoffer/nitro-sync local-first sync engine ([ffcb4a9](https://github.com/HansKristoffer/hanzio-nitro/commit/ffcb4a9cc990e669d7c23c49a484ce5eae66561f))
+* **sync:** add TanStack Query adapter with MMKV hydration and HanzioSync transport ([452da07](https://github.com/HansKristoffer/hanzio-nitro/commit/452da076ea45918ebaee2191eef33acdbbf5b6e5))
+
+
+### Bug Fixes
+
+* **sync:** harden native iOS/Android transport, sync engine races, and TanStack v5 adapter ([5f896fe](https://github.com/HansKristoffer/hanzio-nitro/commit/5f896fe83ed0b039283e7b06706d6929ad82ab1f))
+
 ## [0.2.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.1.0...v0.2.0) (2026-12-09)
 
 
