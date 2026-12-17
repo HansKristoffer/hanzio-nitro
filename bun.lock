@@ -25,6 +25,15 @@
         "nitro-core": ">=1.0.0-alpha.nightly.137",
       },
     },
+    "packages/nitro-blur": {
+      "name": "@hanskristoffer/nitro-blur",
+      "version": "0.2.0",
+      "peerDependencies": {
+        "nitro-core": ">=1.0.0-alpha.nightly.137",
+        "nitro-ui-renderer": ">=0.4.0",
+        "react": ">=19.0.0",
+      },
+    },
     "packages/nitro-device": {
       "name": "@hanskristoffer/nitro-device",
       "version": "0.2.0",
@@ -134,6 +143,8 @@
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@1.2.1", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-uTII7OYF+/Mes/MrcIOYp5yOtSMLBWSIoLPpcgwipoiKbli6k322tcoFsxoIIxPDqW01SQGAgko4EzZi2BNv2w=="],
 
     "@hanskristoffer/nitro-apple-auth": ["@hanskristoffer/nitro-apple-auth@workspace:packages/nitro-apple-auth"],
+
+    "@hanskristoffer/nitro-blur": ["@hanskristoffer/nitro-blur@workspace:packages/nitro-blur"],
 
     "@hanskristoffer/nitro-device": ["@hanskristoffer/nitro-device@workspace:packages/nitro-device"],
 

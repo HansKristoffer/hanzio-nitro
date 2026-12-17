@@ -1,0 +1,89 @@
+{
+  "version": 2,
+  "classes": {
+    "HanzioBlurTools": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioBlurTools"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioBlurTools"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioBlurView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioBlurView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioBlurView"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioLiquidGlassContainer": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioLiquidGlassContainer"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioLiquidGlassContainer"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioLiquidGlassView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioLiquidGlassView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioLiquidGlassView"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioProgressiveBlurView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioProgressiveBlurView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioProgressiveBlurView"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioVibrancyView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioVibrancyView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioVibrancyView"
+        },
+        "language": "swift"
+      }
+    }
+  }
+}
