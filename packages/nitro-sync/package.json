@@ -1,6 +1,6 @@
 {
   "name": "@hanskristoffer/nitro-sync",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Local-first sync engine for NitroUI (iOS & Android): synchronous MMKV reads, 1-hop navigation prefetch graph, event-driven refresh triggers, idle-aware screen polling, optimistic overlays, and native off-thread HTTP with ETag + SHA-256 byte-hash skip.",
   "type": "module",
   "license": "MIT",
