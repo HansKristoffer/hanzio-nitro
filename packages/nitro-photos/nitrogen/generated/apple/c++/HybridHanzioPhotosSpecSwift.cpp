@@ -20,9 +20,9 @@ namespace margelo::nitro::hanzio::photos {
 
   // Methods
 
-  Promise<::HanzioPhotos::SwiftContainer_swift__Optional___HanzioPhotos__PickedPhoto_> HybridHanzioPhotosSpecSwift::pickPhoto(double quality) {
+  Promise<::HanzioPhotos::SwiftContainer_swift__Optional___HanzioPhotos__PickedPhoto_> HybridHanzioPhotosSpecSwift::pickPhoto(double quality, double maxDimension, bool includeBase64) {
     auto __result = withCxxResult<Promise<::HanzioPhotos::SwiftContainer_swift__Optional___HanzioPhotos__PickedPhoto_>>([&](void* __outResult) {
-      return _swiftPart.pickPhoto(quality, __outResult);
+      return _swiftPart.pickPhoto(quality, maxDimension, includeBase64, __outResult);
     });
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());

@@ -7,7 +7,11 @@ final class HybridHanzioPhotos: HybridHanzioPhotosSpec {
   private var activeDelegate: PhotoPickerDelegate?
   private weak var activePicker: PHPickerViewController?
 
-  func pickPhoto(quality: Double) throws -> any Promise<PickedPhoto?> {
+  func pickPhoto(
+    quality: Double,
+    maxDimension: Double,
+    includeBase64: Bool
+  ) throws -> any Promise<PickedPhoto?> {
     let clamped = min(1.0, max(0.05, quality))
     return Promise.async {
       try await withCheckedThrowingContinuation { continuation in
@@ -25,8 +29,12 @@ final class HybridHanzioPhotos: HybridHanzioPhotosSpec {
           config.selectionLimit = 1
           config.filter = .images
           let picker = PHPickerViewController(configuration: config)
-          let delegate = PhotoPickerDelegate(quality: CGFloat(clamped)) { result in
-            continuation.resume(returning: result)
+          let delegate = PhotoPickerDelegate(
+            quality: CGFloat(clamped),
+            maxDimension: CGFloat(maxDimension),
+            includeBase64: includeBase64
+          ) { result in
+            continuation.resume(with: result)
           }
           self.activeDelegate = delegate
           self.activePicker = picker
@@ -37,7 +45,7 @@ final class HybridHanzioPhotos: HybridHanzioPhotosSpec {
     }
   }
 
-  private static func error(_ message: String) -> NSError {
+  fileprivate static func error(_ message: String) -> NSError {
     NSError(domain: "HanzioPhotos", code: -1, userInfo: [NSLocalizedDescriptionKey: message])
   }
 
@@ -56,36 +64,64 @@ final class HybridHanzioPhotos: HybridHanzioPhotosSpec {
 
 private final class PhotoPickerDelegate: NSObject, PHPickerViewControllerDelegate {
   private let quality: CGFloat
-  private let completion: (PickedPhoto?) -> Void
+  private let maxDimension: CGFloat
+  private let includeBase64: Bool
+  private let completion: (Result<PickedPhoto?, Error>) -> Void
 
-  init(quality: CGFloat, completion: @escaping (PickedPhoto?) -> Void) {
+  init(
+    quality: CGFloat,
+    maxDimension: CGFloat,
+    includeBase64: Bool,
+    completion: @escaping (Result<PickedPhoto?, Error>) -> Void
+  ) {
     self.quality = quality
+    self.maxDimension = maxDimension
+    self.includeBase64 = includeBase64
     self.completion = completion
   }
 
   func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
     picker.dismiss(animated: true)
-    guard let provider = results.first?.itemProvider,
-          provider.canLoadObject(ofClass: UIImage.self) else {
-      completion(nil)
+    guard let provider = results.first?.itemProvider else {
+      completion(.success(nil))
       return
     }
-    provider.loadObject(ofClass: UIImage.self) { object, _ in
-      guard let image = object as? UIImage,
-            let jpeg = image.jpegData(compressionQuality: self.quality) else {
-        self.completion(nil)
-        return
-      }
-      let tempUrl = FileManager.default.temporaryDirectory
-        .appendingPathComponent("\(UUID().uuidString).jpg")
-      try? jpeg.write(to: tempUrl)
-      self.completion(PickedPhoto(
-        uri: tempUrl.absoluteString,
-        base64: jpeg.base64EncodedString(),
-        width: Double(image.size.width * image.scale),
-        height: Double(image.size.height * image.scale),
-        mimeType: "image/jpeg"
-      ))
+    provider.loadObject(ofClass: UIImage.self) { object, error in
+      self.completion(Result {
+        guard let original = object as? UIImage else {
+          throw error ?? HybridHanzioPhotos.error("Could not load the photo")
+        }
+        let image = self.scaledDown(original)
+        guard let jpeg = image.jpegData(compressionQuality: self.quality) else {
+          throw HybridHanzioPhotos.error("Could not convert the photo to JPEG")
+        }
+        let tempUrl = FileManager.default.temporaryDirectory
+          .appendingPathComponent("\(UUID().uuidString).jpg")
+        try jpeg.write(to: tempUrl)
+        return PickedPhoto(
+          uri: tempUrl.absoluteString,
+          base64: self.includeBase64 ? jpeg.base64EncodedString() : "",
+          width: Double(image.size.width * image.scale),
+          height: Double(image.size.height * image.scale),
+          mimeType: "image/jpeg"
+        )
+      })
+    }
+  }
+
+  private func scaledDown(_ image: UIImage) -> UIImage {
+    let longestSide = max(image.size.width, image.size.height) * image.scale
+    guard maxDimension > 0, longestSide > maxDimension else { return image }
+    let ratio = maxDimension / longestSide * image.scale
+    let size = CGSize(
+      width: max(1, (image.size.width * ratio).rounded()),
+      height: max(1, (image.size.height * ratio).rounded())
+    )
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.opaque = true
+    return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+      image.draw(in: CGRect(origin: .zero, size: size))
     }
   }
 }

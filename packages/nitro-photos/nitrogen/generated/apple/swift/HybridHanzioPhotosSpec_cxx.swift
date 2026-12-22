@@ -129,9 +129,9 @@ public final class HybridHanzioPhotosSpec_cxx {
 
   // Methods
 
-  public final func pickPhoto(quality: Double, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+  public final func pickPhoto(quality: Double, maxDimension: Double, includeBase64: Bool, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
     do {
-      let value = try __implementation.pickPhoto(quality: quality)
+      let value = try __implementation.pickPhoto(quality: quality, maxDimension: maxDimension, includeBase64: includeBase64)
       __outResult.initializeMemory(as: margelo.nitro.hanzio.photos.swift_bridge.Promise___HanzioPhotos__SwiftContainer_swift__Optional___HanzioPhotos__PickedPhoto_.self, repeating: value.toCpp(), count: 1)
       return bridge.Result_void.withValue()
     } catch {

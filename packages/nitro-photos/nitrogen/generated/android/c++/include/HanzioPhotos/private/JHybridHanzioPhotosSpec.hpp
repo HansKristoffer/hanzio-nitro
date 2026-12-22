@@ -73,7 +73,7 @@ namespace margelo::nitro::hanzio::photos {
 
   public:
     // Methods
-    jni::local_ref<JTypedPromise<jni::local_ref<JOptional<JPickedPhoto>>>> pickPhoto(jdouble quality);
+    jni::local_ref<JTypedPromise<jni::local_ref<JOptional<JPickedPhoto>>>> pickPhoto(jdouble quality, jdouble maxDimension, jboolean includeBase64);
 
   public:
     // Constructor and static members

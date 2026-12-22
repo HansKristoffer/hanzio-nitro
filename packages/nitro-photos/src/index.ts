@@ -5,6 +5,13 @@ export type { HanzioPhotos, PickedPhoto };
 export interface PickPhotoOptions {
   /** JPEG compression quality between 0.05 and 1.0 (default 0.85). */
   quality?: number;
+  /** Longest side in pixels. Larger photos are scaled down (default: original size). */
+  maxDimension?: number;
+  /**
+   * Also return the photo as `base64` (default true). Turn it off if you only use
+   * `uri`: a 12-megapixel photo is several MB of text that crosses into JS.
+   */
+  includeBase64?: boolean;
 }
 
 let cachedInstance: HanzioPhotos | null | undefined;
@@ -25,8 +32,13 @@ function getNativePhotos(): HanzioPhotos | null {
   }
 }
 
+/** Resolves to `undefined` when the user cancels. Rejects when the photo can't be loaded. */
 export async function pickPhoto(options: PickPhotoOptions = {}): Promise<PickedPhoto | undefined> {
   const native = getNativePhotos();
   if (!native) return undefined;
-  return native.pickPhoto(options.quality ?? 0.85);
+  return native.pickPhoto(
+    options.quality ?? 0.85,
+    options.maxDimension ?? 0,
+    options.includeBase64 ?? true,
+  );
 }

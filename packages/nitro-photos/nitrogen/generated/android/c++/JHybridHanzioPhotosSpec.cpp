@@ -71,9 +71,9 @@ namespace margelo::nitro::hanzio::photos {
 
 
   // Methods
-  jni::local_ref<JTypedPromise<jni::local_ref<JOptional<JPickedPhoto>>>> JHybridHanzioPhotosSpec::pickPhoto(jdouble quality) {
-    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JTypedPromise<jni::local_ref<JOptional<JPickedPhoto>>>>(jdouble /* quality */)>("pickPhoto");
-    auto __result = __method(_javaPart, CxxPart::getClass(), quality);
+  jni::local_ref<JTypedPromise<jni::local_ref<JOptional<JPickedPhoto>>>> JHybridHanzioPhotosSpec::pickPhoto(jdouble quality, jdouble maxDimension, jboolean includeBase64) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JTypedPromise<jni::local_ref<JOptional<JPickedPhoto>>>>(jdouble /* quality */, jdouble /* maxDimension */, jboolean /* includeBase64 */)>("pickPhoto");
+    auto __result = __method(_javaPart, CxxPart::getClass(), quality, maxDimension, includeBase64);
     return __result;
   }
 
