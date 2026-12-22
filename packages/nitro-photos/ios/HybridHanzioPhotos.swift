@@ -5,12 +5,18 @@ internal import UIKit
 
 final class HybridHanzioPhotos: HybridHanzioPhotosSpec {
   private var activeDelegate: PhotoPickerDelegate?
+  private weak var activePicker: PHPickerViewController?
 
   func pickPhoto(quality: Double) throws -> any Promise<PickedPhoto?> {
     let clamped = min(1.0, max(0.05, quality))
     return Promise.async {
-      await withCheckedContinuation { continuation in
+      try await withCheckedThrowingContinuation { continuation in
         DispatchQueue.main.async {
+          // A second picker would replace the delegate, and the first promise would never settle.
+          guard self.activePicker?.presentingViewController == nil else {
+            continuation.resume(throwing: Self.error("A photo picker is already open"))
+            return
+          }
           guard let top = Self.topViewController() else {
             continuation.resume(returning: nil)
             return
@@ -20,15 +26,19 @@ final class HybridHanzioPhotos: HybridHanzioPhotosSpec {
           config.filter = .images
           let picker = PHPickerViewController(configuration: config)
           let delegate = PhotoPickerDelegate(quality: CGFloat(clamped)) { result in
-            self.activeDelegate = nil
             continuation.resume(returning: result)
           }
           self.activeDelegate = delegate
+          self.activePicker = picker
           picker.delegate = delegate
           top.present(picker, animated: true)
         }
       }
     }
+  }
+
+  private static func error(_ message: String) -> NSError {
+    NSError(domain: "HanzioPhotos", code: -1, userInfo: [NSLocalizedDescriptionKey: message])
   }
 
   private static func topViewController() -> UIViewController? {
