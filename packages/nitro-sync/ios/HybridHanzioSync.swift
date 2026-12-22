@@ -336,7 +336,8 @@ final class HybridHanzioSync: HybridHanzioSyncSpec {
     cfg.waitsForConnectivity = false
     let delegateQueue = OperationQueue()
     delegateQueue.name = "com.hanskristoffer.nitro.sync.io"
-    delegateQueue.maxConcurrentOperationCount = 6
+    // URLSession needs a serial queue, or the chunks of a response can arrive out of order.
+    delegateQueue.maxConcurrentOperationCount = 1
     delegateQueue.qualityOfService = .utility
     self.delegate = delegate
     self.session = URLSession(configuration: cfg, delegate: delegate, delegateQueue: delegateQueue)
