@@ -215,6 +215,17 @@ final class HanzioOtaCoreTests: XCTestCase {
     XCTAssertEqual(bootAfterTwoFails.launchStatus, "rolled_back")
     XCTAssertEqual(bootAfterTwoFails.activeSha256, sha11)
 
+    // A staged release that was withdrawn never starts.
+    let withdrawn = Data("bundle-withdrawn".utf8)
+    try storeAfterCrash.stageDownloadedBundle(
+      sha256: HanzioOtaCrypto.sha256Hex(withdrawn),
+      version: "1.9",
+      expectedSize: withdrawn.count,
+      data: withdrawn
+    )
+    storeAfterCrash.clearStagedTarget()
+    XCTAssertEqual(HanzioOtaStore(baseDirectory: dir, config: cfg1).selectBundleForLaunch().activeSha256, sha11)
+
     // Late markReady ignored when rollbackPending is true
     let bytes14 = Data("bundle-1.4".utf8)
     let sha14 = HanzioOtaCrypto.sha256Hex(bytes14)

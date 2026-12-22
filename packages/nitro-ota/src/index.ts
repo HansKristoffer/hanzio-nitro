@@ -14,6 +14,7 @@ import {
   computeRolloutBucketFromSha256Hex,
   formatReleaseVersion,
   isReleaseEligibleForRollout,
+  isStagedTargetObsolete,
   nextRevision,
   selectOtaAction,
 } from './core/selection';
@@ -53,6 +54,7 @@ export interface HanzioOtaNative {
   fetchVerifiedManifests(): Promise<NativeVerifiedFetch>;
   downloadRelease(sha256: string): Promise<boolean>;
   stageRevertToEmbedded(): void;
+  clearStagedTarget(): void;
   applyStagedAndReload(): void;
   sha256Hex(input: string): string;
   fetchDevIndex(): Promise<string>;
@@ -192,7 +194,7 @@ export function wrapNativeOta(native: HanzioOtaNative): OtaClient {
       const rawAfter = native.getState();
       const stateAfter = mapNativeState(rawAfter);
 
-      return selectOtaAction({
+      const result = selectOtaAction({
         disabled: stateAfter.launchStatus === 'disabled' || stateAfter.major <= 0,
         major: stateAfter.major,
         activeSha256: stateAfter.activeSha256,
@@ -208,6 +210,11 @@ export function wrapNativeOta(native: HanzioOtaNative): OtaClient {
         offline: fetched.offline,
         sha256Hex: (input) => native.sha256Hex(input),
       });
+      // Only a verified track can withdraw a release. Offline, the staged one stays.
+      if (track && isStagedTargetObsolete(stateAfter.stagedTargetSha256, result)) {
+        native.clearStagedTarget();
+      }
+      return result;
     },
 
     async download(sha256: string): Promise<boolean> {

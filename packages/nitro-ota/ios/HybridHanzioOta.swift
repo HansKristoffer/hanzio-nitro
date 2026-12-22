@@ -174,6 +174,10 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
     HanzioOtaBoot.store.stageRevertToEmbedded()
   }
 
+  func clearStagedTarget() throws {
+    HanzioOtaBoot.store.clearStagedTarget()
+  }
+
   func applyStagedAndReload() throws {
     if HanzioOtaBoot.store.promoteStagedForReload() {
       HanzioOtaBoot.requestReload()

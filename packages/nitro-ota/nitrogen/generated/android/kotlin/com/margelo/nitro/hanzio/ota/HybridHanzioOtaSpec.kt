@@ -57,6 +57,10 @@ abstract class HybridHanzioOtaSpec: HybridObject() {
 
   @DoNotStrip
   @Keep
+  abstract fun clearStagedTarget(): Unit
+
+  @DoNotStrip
+  @Keep
   abstract fun applyStagedAndReload(): Unit
 
   @DoNotStrip

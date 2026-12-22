@@ -80,6 +80,7 @@ namespace margelo::nitro::hanzio::ota {
     jni::local_ref<JTypedPromise<jni::local_ref<JNativeVerifiedFetch>>> fetchVerifiedManifests();
     jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> downloadRelease(const jni::local_ref<jni::JString>& sha256);
     void stageRevertToEmbedded();
+    void clearStagedTarget();
     void applyStagedAndReload();
     jni::local_ref<jni::JString> sha256Hex(const jni::local_ref<jni::JString>& input);
     jni::local_ref<JTypedPromise<jni::local_ref<jni::JString>>> fetchDevIndex();

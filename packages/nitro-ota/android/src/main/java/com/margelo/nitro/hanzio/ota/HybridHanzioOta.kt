@@ -145,6 +145,10 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
     HanzioOtaBoot.requireStore().stageRevertToEmbedded()
   }
 
+  override fun clearStagedTarget() {
+    HanzioOtaBoot.requireStore().clearStagedTarget()
+  }
+
   override fun applyStagedAndReload() {
     if (HanzioOtaBoot.requireStore().promoteStagedForReload()) {
       HanzioOtaBoot.requestReload()

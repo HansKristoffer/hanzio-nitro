@@ -12,6 +12,7 @@ import {
   wrapNativeOta,
   type HanzioOtaNative,
   type NativeOtaState,
+  type OtaRelease,
 } from '../src/index';
 import { sha256Hex } from '../src/core/crypto';
 
@@ -99,6 +100,7 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
         return true;
       },
       stageRevertToEmbedded: () => calls.push('stageRevert'),
+      clearStagedTarget: () => calls.push('clearStaged'),
       applyStagedAndReload: () => calls.push('reload'),
       sha256Hex: (input) => sha256Hex(input),
       fetchDevIndex: async () =>
@@ -171,6 +173,67 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
     // listDevTargets throws when allowDevMenu is false.
     currentState = { ...currentState, allowDevMenu: false };
     await expect(client.listDevTargets()).rejects.toThrow(/Dev menu is disabled/);
+  });
+
+  test('check() forgets a downloaded release that was rolled back before it ever started', async () => {
+    const release = (minor: number): OtaRelease => ({
+      version: `1.${minor}`,
+      major: 1,
+      minor,
+      gitSha: `git${minor}`,
+      sha256: `sha1${minor}`,
+      size: 1,
+      url: `https://ota.example.com/1${minor}`,
+      mandatory: false,
+      publishedAt: '',
+    });
+    let cleared = 0;
+    let staged = '';
+    let fetched = { policyJson: '', trackJson: '', offline: false, verificationError: '' };
+    const client = wrapNativeOta({
+      getState: () => ({
+        activeSha256: 'sha11',
+        activeVersion: '1.1',
+        major: 1,
+        fingerprint: 'fp1',
+        channel: 'production',
+        defaultChannel: 'production',
+        allowDevMenu: false,
+        pinnedSha256: '',
+        installId: 'install-1',
+        launchStatus: 'ok',
+        rolledBackSha256: '',
+        rolledBackVersion: '',
+        stagedTargetSha256: staged,
+        blacklistedSha256sJson: '[]',
+        cachedMinMajor: 0,
+        cachedStoreUrl: '',
+      }),
+      fetchVerifiedManifests: async () => fetched,
+      clearStagedTarget: () => {
+        cleared += 1;
+        staged = '';
+      },
+      sha256Hex: (input) => sha256Hex(input),
+    } as Partial<HanzioOtaNative> as HanzioOtaNative);
+    const checkWith = async (stagedSha: string, releases: OtaRelease[] | null) => {
+      cleared = 0;
+      staged = stagedSha;
+      const trackJson = releases ? JSON.stringify({ major: 1, releases }) : '';
+      fetched = { policyJson: '', trackJson, offline: releases === null, verificationError: '' };
+      const { status } = await client.check();
+      return [status, cleared];
+    };
+
+    // 1.2 is still offered, so it stays ready for the next launch.
+    expect(await checkWith('sha12', [release(2), release(1)])).toEqual(['ota-available', 0]);
+    // It was rolled back to the running 1.1, replaced by 1.3, or withdrawn with everything else.
+    expect(await checkWith('sha12', [release(1)])).toEqual(['up-to-date', 1]);
+    expect(await checkWith('sha12', [release(3), release(1)])).toEqual(['ota-available', 1]);
+    expect(await checkWith('sha12', [])).toEqual(['revert-to-embedded', 1]);
+    // Already on the way back to the store bundle, or no answer from the server.
+    expect(await checkWith(OTA_EMBEDDED_TARGET, [])).toEqual(['revert-to-embedded', 0]);
+    expect(await checkWith('sha12', null)).toEqual(['up-to-date', 0]);
   });
 
   test('runtime entrypoint typechecks cleanly under a DOM-less Hermes tsconfig', () => {

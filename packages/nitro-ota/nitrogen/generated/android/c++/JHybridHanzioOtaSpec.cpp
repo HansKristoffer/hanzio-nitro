@@ -35,6 +35,7 @@ namespace margelo::nitro::hanzio::ota {
       clazz.registerHybridMethod("fetchVerifiedManifests", &JHybridHanzioOtaSpec::fetchVerifiedManifests);
       clazz.registerHybridMethod("downloadRelease", &JHybridHanzioOtaSpec::downloadRelease);
       clazz.registerHybridMethod("stageRevertToEmbedded", &JHybridHanzioOtaSpec::stageRevertToEmbedded);
+      clazz.registerHybridMethod("clearStagedTarget", &JHybridHanzioOtaSpec::clearStagedTarget);
       clazz.registerHybridMethod("applyStagedAndReload", &JHybridHanzioOtaSpec::applyStagedAndReload);
       clazz.registerHybridMethod("sha256Hex", &JHybridHanzioOtaSpec::sha256Hex);
       clazz.registerHybridMethod("fetchDevIndex", &JHybridHanzioOtaSpec::fetchDevIndex);
@@ -107,6 +108,10 @@ namespace margelo::nitro::hanzio::ota {
   }
   void JHybridHanzioOtaSpec::stageRevertToEmbedded() {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void()>("stageRevertToEmbedded");
+    __method(_javaPart, CxxPart::getClass());
+  }
+  void JHybridHanzioOtaSpec::clearStagedTarget() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void()>("clearStagedTarget");
     __method(_javaPart, CxxPart::getClass());
   }
   void JHybridHanzioOtaSpec::applyStagedAndReload() {

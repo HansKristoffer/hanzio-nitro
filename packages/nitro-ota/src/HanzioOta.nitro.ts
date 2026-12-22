@@ -58,6 +58,8 @@ export declare class HanzioOta extends HybridObject {
   fetchVerifiedManifests(): Promise<NativeVerifiedFetch>;
   downloadRelease(sha256: string): Promise<boolean>;
   stageRevertToEmbedded(): void;
+  /** Forgets the bundle that would start next, so the active one stays. */
+  clearStagedTarget(): void;
   applyStagedAndReload(): void;
   sha256Hex(input: string): string;
   fetchDevIndex(): Promise<string>;

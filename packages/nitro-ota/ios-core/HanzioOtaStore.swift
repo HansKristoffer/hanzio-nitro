@@ -533,6 +533,14 @@ public final class HanzioOtaStore {
     persistLocked()
   }
 
+  public func clearStagedTarget() {
+    lock.lock()
+    defer { lock.unlock() }
+    guard config != nil, !stateLoadUnreadable, state.stagedTargetSha256 != nil else { return }
+    clearStagedLocked()
+    persistLocked()
+  }
+
   /// Promote stagedTarget immediately (for mandatory OTA reload). Does NOT promote unconfirmed old bundle to lastKnownGood.
   @discardableResult
   public func promoteStagedForReload() -> Bool {

@@ -484,6 +484,12 @@ class HanzioOtaStore(
     persistLocked()
   }
 
+  fun clearStagedTarget() = synchronized(lock) {
+    if (config == null || stateLoadUnreadable || state.stagedTargetSha256 == null) return
+    clearStagedLocked()
+    persistLocked()
+  }
+
   fun promoteStagedForReload(): Boolean = synchronized(lock) {
     if (config == null || stateLoadUnreadable) return false
     val staged = state.stagedTargetSha256 ?: return false

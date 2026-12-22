@@ -220,6 +220,12 @@ class HanzioOtaCoreTest {
       assertEquals("rolled_back", bootAfterTwoFails.launchStatus)
       assertEquals(sha11, bootAfterTwoFails.activeSha256)
 
+      // A staged release that was withdrawn never starts.
+      val withdrawn = "bundle-withdrawn".toByteArray()
+      storeAfterCrash.stageDownloadedBundle(HanzioOtaCrypto.sha256Hex(withdrawn), "1.9", withdrawn.size, withdrawn)
+      storeAfterCrash.clearStagedTarget()
+      assertEquals(sha11, HanzioOtaStore(dir, cfg1).selectBundleForLaunch().activeSha256)
+
       // Late markReady ignored when rollbackPending is true.
       val bytes14 = "bundle-1.4".toByteArray()
       val sha14 = HanzioOtaCrypto.sha256Hex(bytes14)
