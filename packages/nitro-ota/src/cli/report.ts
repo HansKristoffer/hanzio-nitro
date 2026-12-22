@@ -9,11 +9,16 @@ import type {
   OtaTrackPayload,
 } from '../core/types';
 import { readOtaConfig } from './config';
-import { computeFingerprint, diffFingerprintSources, type FingerprintResult } from './fingerprint';
+import {
+  computeFingerprint,
+  diffFingerprintSources,
+  writePrebuilt,
+  type FingerprintResult,
+} from './fingerprint';
 import { checkGitAncestry, hasImpactChanges } from './git';
 import {
   findLatestMajorRecord,
-  getStorage,
+  getReadStorage,
   readVerifiedMajors,
   readVerifiedPolicy,
   readVerifiedTrack,
@@ -28,6 +33,8 @@ export interface DecideOptions {
   head?: string;
   impactPaths?: string[];
   otaOnly?: boolean;
+  /** Keep the compiled bundle here for `publish --prebuilt`. */
+  outDir?: string;
 }
 
 export async function decideCommand(
@@ -37,7 +44,7 @@ export async function decideCommand(
   const root = resolve(options.root);
   const config = readOtaConfig(root);
   const channel = options.channel ?? config.channel;
-  const storage = getStorage(runtime);
+  const storage = getReadStorage(config, runtime);
 
   if (options.impactPaths && options.impactPaths.length > 0 && options.base) {
     const impacted = hasImpactChanges(root, options.base, options.head ?? 'HEAD', options.impactPaths);
@@ -56,8 +63,10 @@ export async function decideCommand(
       root,
       platform: options.platform,
       config,
+      keepBundle: options.outDir !== undefined,
       bundleRunner: runtime?.bundleRunner,
     });
+    if (options.outDir) writePrebuilt(options.outDir, options.platform, fp);
   } catch (err) {
     return {
       platform: options.platform,
@@ -185,7 +194,7 @@ export interface PrReportOptions {
   otaOnly?: boolean;
   previewChannel?: string;
   previewScheme?: string;
-  previewVersions?: Partial<Record<OtaPlatform, string>>;
+  outDir?: string;
 }
 
 export async function prReportCommand(
@@ -203,12 +212,12 @@ export async function prReportCommand(
         head: options.head,
         impactPaths: options.impactPaths,
         otaOnly: options.otaOnly,
+        outDir: options.outDir,
       },
       runtime,
     );
     if (report.status === 'minor' && options.previewChannel) {
       report.previewChannel = options.previewChannel;
-      report.previewVersion = options.previewVersions?.[platform];
       if (options.previewScheme) {
         report.previewUrl = `${options.previewScheme}://ota?channel=${encodeURIComponent(options.previewChannel)}`;
       }
@@ -256,15 +265,22 @@ export function renderPrReportMarkdown(
         ? `Major \`${r.major}\``
         : '—';
     const preview = previewCell(r);
-    lines.push(`| ${r.platform} | ${STATUS_BADGE[r.status]} | ${target} | ${r.explanation}${preview} |`);
+    lines.push(
+      `| ${r.platform} | ${STATUS_BADGE[r.status]} | ${target} | ${tableText(r.explanation)}${preview} |`,
+    );
   }
 
   return lines.join('\n');
 }
 
+/** A build error can span lines and contain pipes, and both would end the table cell. */
+function tableText(value: string): string {
+  return value.trim().replace(/\|/g, '\\|').replace(/\s*\r?\n\s*/g, '<br>');
+}
+
 function previewCell(report: OtaPrPlatformReport): string {
   if (!report.previewChannel) return '';
-  const label = `Preview: \`${report.previewVersion ?? report.previewChannel}\``;
+  const label = `Preview: \`${report.previewChannel}\``;
   return report.previewUrl ? ` ${label} ([open](${report.previewUrl}))` : ` ${label}`;
 }
 
@@ -279,7 +295,7 @@ export async function inspectCommand(
   const root = resolve(options.root);
   const config = readOtaConfig(root);
   const channel = options.channel ?? config.channel;
-  const storage = getStorage(runtime);
+  const storage = getReadStorage(config, runtime);
 
   const [majorsRes, policyRes] = await Promise.all([
     readVerifiedMajors(storage, config, options.platform),

@@ -37,7 +37,7 @@ abstract class HybridHanzioAppleAuthSpec: HybridObject() {
 
   @DoNotStrip
   @Keep
-  abstract fun signIn(): Promise<AppleSignInResult>
+  abstract fun signIn(nonce: String?): Promise<AppleSignInResult>
 
   // Default implementation of `HybridObject.toString()`
   override fun toString(): String {

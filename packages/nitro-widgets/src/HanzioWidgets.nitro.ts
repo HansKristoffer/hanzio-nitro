@@ -19,15 +19,19 @@ export interface StartLiveActivityInput {
   enablePushToken: boolean;
 }
 
+/** A field that is left out keeps its current value. */
 export interface LiveActivityStateInput {
-  subtitle: string;
-  status: string;
-  startsAtEpochMs: number;
-  endsAtEpochMs: number;
-  progress: number;
-  payloadJson: string;
-  /** Unix timestamp in ms when iOS should mark the activity stale, or 0 if unset. */
-  staleAtEpochMs: number;
+  subtitle?: string;
+  status?: string;
+  /** Unix timestamp in ms, or 0 to clear it. */
+  startsAtEpochMs?: number;
+  /** Unix timestamp in ms, or 0 to clear it. */
+  endsAtEpochMs?: number;
+  /** Progress between 0 and 1, or -1 to make it indeterminate. */
+  progress?: number;
+  payloadJson?: string;
+  /** Unix timestamp in ms when iOS should mark the activity stale, or 0 for never. */
+  staleAtEpochMs?: number;
 }
 
 export interface LiveActivityHandle {

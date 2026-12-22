@@ -57,6 +57,7 @@ namespace margelo::nitro::hanzio::qr {
 
     // Properties
     // Methods
+    bool isAvailable();
     swift::String getCameraPermissionStatus();
     Promise<bool> requestCameraPermission();
     // Constructor

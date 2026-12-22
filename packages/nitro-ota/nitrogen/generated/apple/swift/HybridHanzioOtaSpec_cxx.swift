@@ -189,6 +189,15 @@ public final class HybridHanzioOtaSpec_cxx {
     }
   }
 
+  public final func clearStagedTarget() -> bridge.Result_void {
+    do {
+      try __implementation.clearStagedTarget()
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
   public final func applyStagedAndReload() -> bridge.Result_void {
     do {
       try __implementation.applyStagedAndReload()

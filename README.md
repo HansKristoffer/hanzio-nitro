@@ -6,10 +6,10 @@ Shared NitroUI native modules and `@nucss/core` utilities across mobile apps. Sm
 
 | Package | What it provides | Native frameworks |
 | --- | --- | --- |
-| [`@hanskristoffer/nitro-device`](packages/nitro-device) | Keychain/SharedPreferences secure storage, Hermes crypto (`randomBytes`, `digest`), live network reachability (`NWPathMonitor` / `ConnectivityManager`), haptics (`impact`, `selection`, `notification`), native alerts/confirms/multi-button alerts, clipboard, `openExternalUrl`, `openInAppBrowser`, `shareTextFile`, `requestAppReview`, push permissions, APNs token & notification tap bridge, Home Screen Quick Actions, app/device info, memory (`task_vm_info`) & uptime (`sysctl`), app-state & deep-link subscriptions. | UIKit, Network, CryptoKit, SafariServices, Security, StoreKit, UserNotifications, Darwin |
+| [`@hanskristoffer/nitro-device`](packages/nitro-device) | Keychain / Android Keystore secure storage, Hermes crypto (`randomBytes`, `digest`), live network reachability (`NWPathMonitor` / `ConnectivityManager`), haptics (`impact`, `selection`, `notification`), native alerts/confirms/multi-button alerts, clipboard, `openExternalUrl`, `openInAppBrowser`, `shareTextFile`, `requestAppReview`, push permissions, APNs token & notification tap bridge, Home Screen Quick Actions, app/device info, memory (`task_vm_info`) & uptime (`sysctl`), app-state & deep-link subscriptions. | UIKit, Network, CryptoKit, SafariServices, Security, StoreKit, UserNotifications, Darwin |
 | [`@hanskristoffer/nitro-webview`](packages/nitro-webview) | Inline native `WKWebView` / `android.webkit.WebView` `HybridView` and `<WebView>` with weak message handler, `window.ReactNativeWebView.postMessage` + `postToPage` / `runScript`, inline `html`/`baseUrl`, `injectedScript`, `nested` scroll mode, HTTP `>= 400` error reporting, and `onTerminate` crash recovery. | WebKit / `android.webkit.WebView` |
 | [`@hanskristoffer/nitro-video`](packages/nitro-video) | Inline hardware-accelerated `AVPlayerViewController` / Android `VideoView` `HybridView` and `<VideoView>` with audio-session playback activation, auto-pause on unmount, PiP, `showsControls`, `(width, height, duration)` ready callback, and `generateVideoPoster`. | AVFoundation, AVKit / `android.widget.VideoView` |
-| [`@hanskristoffer/nitro-photos`](packages/nitro-photos) | Native single-image picker (`PHPickerViewController` on iOS) returning `{ uri, base64, width, height, mimeType }`. | PhotosUI |
+| [`@hanskristoffer/nitro-photos`](packages/nitro-photos) | Native single-image picker (`PHPickerViewController` on iOS) returning `{ uri, base64, width, height, mimeType }`, with `quality`, `maxDimension` and `includeBase64` options. | PhotosUI |
 | [`@hanskristoffer/nitro-apple-auth`](packages/nitro-apple-auth) | Native Sign in with Apple (`ASAuthorizationController` on iOS; `isAvailable() === false` on Android). | AuthenticationServices |
 | [`@hanskristoffer/nitro-widgets`](packages/nitro-widgets) | iOS WidgetKit App Group JSON bridge (off-main-thread deduplicated `setWidgetData`, `hasInstalledWidget`, `reloadWidgets`) and generic `ActivityKit` Live Activities (`startLiveActivity`, `updateLiveActivity`, `endLiveActivity`, `endAllLiveActivities`, `dismissEndedLiveActivities`, APNs push token & push-to-start listeners) with Unix-ms APNs-safe timestamps and a standalone `HanzioWidgetModels` SwiftPM target for Widget Extensions. | WidgetKit, ActivityKit |
 | [`@hanskristoffer/nitro-ui`](packages/nitro-ui) | Native OS UI controls & sheets: `<ModalScreen>` (`UISheetPresentationController` with fractional `detents`), `<ContextMenuView>`, `<MenuButton>`, `<SymbolIconView>` (cached SF Symbols + `preloadSymbols`), `<SwipeActionsView>`, `<SegmentedControlView>`, `<ActivityIndicatorView>`, `dismissKeyboard`, and full-screen pinch-zoom `presentImageViewer`. | UIKit |
@@ -18,6 +18,18 @@ Shared NitroUI native modules and `@nucss/core` utilities across mobile apps. Sm
 | [`@hanskristoffer/nitro-ota`](packages/nitro-ota) | Self-hosted ECDSA P-256 (`ES256`) signed OTA updates for iOS & Android backed by static R2/S3 files: CLI-owned `<major>.<minor>` versioning, global `majors.json`, fast-forward `gitSha` ancestry checks, forced store upgrades (`minMajor`), foreground-watchdog & render-error crash rollback, content-addressed `sha256` storage, isolated `pr-<number>` preview signing key & dev switcher, `pr-report` sticky PR comments, and reusable GitHub Actions workflow templates. | CryptoKit, Foundation / `java.security` |
 | [`@hanskristoffer/nitro-sync`](packages/nitro-sync) | Local-first sync engine for NitroUI: synchronous MMKV reads on frame 1, typed 1-hop navigation prefetch graph (`needs` / `next` / `pauseAllReads`), event-driven refresh triggers, idle-aware screen polling with per-device jitter, anti-flicker optimistic overlays, `useResource` React hooks, drop-in TanStack Query adapter (`./tanstack`), and native off-thread HTTP (`HanzioSync`) with `ETag` + SHA-256 byte-hash skip so unchanged responses never cross JSI into Hermes. | CryptoKit, Foundation / `java.net.HttpURLConnection`, `java.security` |
 | [`@hanskristoffer/nitro-blur`](packages/nitro-blur) | Cross-platform native blur, progressive blur, vibrancy, and Liquid Glass: `<BlurView>`, `<ProgressiveBlurView>` (100% public stepped masked blur bands on iOS & Android), `<VibrancyView>`, `<LiquidGlassView>` (iOS 26+ `UIGlassEffect`, Android 13+ AGSL `RuntimeShader` lens, automatic frosted blur fallback on older OS), `<LiquidGlassContainer>` (`UIGlassContainerEffect` merging on iOS 26+), calibrated iOS material presets (`materialFor`), and `isLiquidGlassAvailable()`. | UIKit, QuartzCore / `android.graphics.RenderEffect`, `RuntimeShader` (AGSL) |
+
+### What Android doesn't have yet
+
+Every package builds for Android, but these parts only work on iOS. Photo and QR calls reject there, and the others log a warning and do nothing.
+
+| Package | Missing on Android |
+| --- | --- |
+| `nitro-device` | Push tokens, notification taps, app shortcuts and the review prompt. `requestPushPermission` returns the current status without asking, and `openInAppBrowser` opens the browser app. |
+| `nitro-photos` | The picker. Check `isPhotoPickerAvailable()`. |
+| `nitro-qr` | The scanner. Check `isQrScannerAvailable()`. |
+| `nitro-ui` | `SymbolIconView`, the actions in `SwipeActionsView`, `presentImageViewer`, and the `presentation`, `detents` and `showGrabber` of `ModalScreen`. |
+| `nitro-apple-auth`, `nitro-widgets` | Everything, since these are Apple features. Check `isAppleSignInAvailable()` and `isLiveActivitySupported()`. |
 
 ## Usage in a NitroUI app
 
@@ -35,24 +47,38 @@ bun run nitro-ui prepare
 
 ### iOS `AppDelegate` / `SceneDelegate` wiring (optional, for deep links & APNs)
 
-Import `HanzioDevice` in your host app's `AppDelegate.swift` and `SceneDelegate.swift`:
-
 ```swift
+// In AppDelegate.swift:
 import HanzioDevice
 
-// In AppDelegate:
 func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
   HanzioDeviceEvents.setDevicePushToken(deviceToken)
 }
 
-func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
-  HanzioDeviceEvents.handleIncomingUrl(url)
-  return true
+// In SceneDelegate.swift:
+import HanzioDevice
+import UIKit
+
+// A link that starts the app. `getInitialUrl()` returns it.
+override func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+  if let url = options.urlContexts.first?.url ?? options.userActivities.first?.webpageURL {
+    HanzioDeviceEvents.handleIncomingUrl(url)
+  }
+  super.scene(scene, willConnectTo: session, options: options)
 }
 
-// In SceneDelegate:
-func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-  if let url = URLContexts.first?.url {
+// Links to the running app, first the app's own scheme and then universal links. They go to `subscribeIncomingUrl`.
+// Before NitroUI 0.7, leave out `override` and the `super` line in these two.
+override func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
+  super.scene(scene, openURLContexts: contexts)
+  if let url = contexts.first?.url {
+    HanzioDeviceEvents.handleIncomingUrl(url)
+  }
+}
+
+override func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+  super.scene(scene, continue: userActivity)
+  if let url = userActivity.webpageURL {
     HanzioDeviceEvents.handleIncomingUrl(url)
   }
 }
@@ -62,6 +88,16 @@ func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>)
 
 Every package guards native Nitro module loading behind `'NitroModulesProxy' in globalThis` (`isNitroRuntimeAvailable()`), so unit tests run directly with `bun test` without mocking `nitro-core`. `@hanskristoffer/nitro-device` also exports `setDeviceAdapter` / `resetDeviceAdapter` for deterministic test overrides.
 
+## Upgrading from 0.2 to 0.3
+
+- **`nitro-ota`** needs NitroUI 0.7.0 or newer, and `@nucss/core` 0.3.2 only goes up to 0.6.1. So leave `nitro-ota` out for now if you use nucss or our components that need it: `<WebView>`, `<Pressable>`, `<RemoteImage>` and `<Sheet>`. Otherwise, follow [the steps in its README](packages/nitro-ota#upgrading-from-02) and copy [the workflow files](packages/nitro-ota#4-github-actions-workflows) over your old ones. The other packages build with NitroUI 0.4.0 to 0.7.0.
+- **Session cookie:** the Better Auth plugin now sends it to the auth server only. If your API has another origin, send it along yourself: `headers: { cookie: await authClient.getCookie() }`.
+- **Secure storage** throws when it can't save or delete a value, instead of losing it quietly. Android now encrypts it. Old values are converted on first use, and going back to 0.2 after that signs people out.
+- **Links on iOS:** copy the `SceneDelegate` code [above](#ios-appdelegate--scenedelegate-wiring-optional-for-deep-links--apns). With the old code, a link that starts the app gets lost.
+- **WebView:** `onMessage` no longer gets messages from frames inside the page. A second argument says which origin a message came from. It's empty on Android phones whose WebView is too old to tell, and there frames still get through.
+- **Photos and QR on Android:** the calls reject, because there is no picker or scanner there yet. They used to look like "cancelled" and "camera refused".
+- **Live Activities:** `updateLiveActivity` keeps the fields you leave out. Pass `null` to clear one.
+
 ## Development
 
 ```bash
@@ -70,7 +106,26 @@ bun run codegen     # runs nitrogen in every native package
 bun run typecheck   # checks every workspace package
 bun run test        # runs unit tests across all packages
 bun run check       # codegen + typecheck + test
+bun run check:android  # compiles every package's Kotlin in a real NitroUI app (JDK 17 + Android SDK)
+bun run check:ios      # the same for Swift (Mac with Xcode 27)
 ```
+
+`check` never compiles Swift or Kotlin, so run the native checks after changing either. CI runs all of them.
+
+### Releasing
+
+Merging the release-please PR tags a release. `release.yml` then runs every CI job on that tag and publishes the packages to npm if all of them pass.
+
+npm accepts our `NPM_TOKEN` for this [until January 2027](https://docs.npmjs.com/about-access-tokens). After that every package needs a [trusted publisher](https://docs.npmjs.com/trusted-publishers). It needs npm 11.15 and two-factor login. Run this right before a release, because one that isn't used within two days expires, and has to go with `npm trust revoke` before you can add it again:
+
+```bash
+for name in device webview video photos apple-auth widgets ui qr kit ota sync blur; do
+  npm trust github "@hanskristoffer/nitro-$name" --repo HansKristoffer/hanzio-nitro --file release.yml --allow-publish --yes
+  sleep 2 # npm asks for this
+done
+```
+
+A new package can't have a trusted publisher yet, so publish its first version yourself with `npm publish --access public` in its folder.
 
 ## License
 

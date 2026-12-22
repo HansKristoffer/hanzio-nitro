@@ -27,6 +27,16 @@ function createDeferred<T = void>() {
   return { promise, resolve, reject };
 }
 
+const okResult: SyncTransportResult = {
+  status: 200,
+  unchanged: false,
+  cancelled: false,
+  hash: 'hash',
+  etag: '',
+  body: '',
+  durationMs: 1,
+};
+
 beforeEach(() => {
   clearMemorySyncStores();
 });
@@ -713,6 +723,177 @@ describe('@hanskristoffer/nitro-sync', () => {
     await expect(abortPromise).rejects.toBeInstanceOf(SyncCancelledError);
 
     errEngine.destroy();
+  });
+
+  test('data saved while the clock was wrong counts as stale once it is corrected', async () => {
+    let clock = Date.UTC(2030, 0, 1);
+    let fetches = 0;
+    const engine = createSyncEngine({
+      id: 'test.clock',
+      now: () => clock,
+      transport: {
+        fetchIfChanged: async () => ({ ...okResult, hash: `h${++fetches}`, body: '1' }),
+        cancel() {},
+        cancelGroup() {},
+      },
+      resources: {
+        menu: defineResource<number>({
+          key: () => 'menu',
+          minIntervalMs: 60_000,
+          request: () => ({ url: 'https://api.example.com/menu' }),
+        }),
+      },
+    });
+
+    await engine.refresh('menu', undefined);
+    clock = Date.UTC(2026, 11, 22);
+    expect(engine.isStale('menu')).toBe(true);
+    await engine.refresh('menu', undefined);
+    await engine.refresh('menu', undefined, { priority: 'low' });
+    expect(fetches).toBe(2);
+    expect(engine.isStale('menu')).toBe(false);
+  });
+
+  test('setData wins over a response that was already on its way', async () => {
+    const responses: Array<ReturnType<typeof createDeferred<SyncTransportResult>>> = [];
+    const custom: Array<ReturnType<typeof createDeferred<string>>> = [];
+    const errors: string[] = [];
+    const engine = createSyncEngine({
+      id: 'test.superseded',
+      onError: (error) => errors.push(error.message),
+      transport: {
+        fetchIfChanged: () => {
+          const response = createDeferred<SyncTransportResult>();
+          responses.push(response);
+          return response.promise;
+        },
+        cancel() {},
+        cancelGroup() {},
+      },
+      resources: {
+        http: defineResource<string>({
+          key: () => 'http',
+          minIntervalMs: 0,
+          request: () => ({ url: 'https://api.example.com/order' }),
+        }),
+        custom: defineResource<string>({
+          key: () => 'custom',
+          minIntervalMs: 0,
+          fetch: () => {
+            const response = createDeferred<string>();
+            custom.push(response);
+            return response.promise;
+          },
+        }),
+      },
+    });
+    const refresh = (name: 'http' | 'custom') =>
+      engine.refresh(name, undefined, { throwOnCancel: true, force: true });
+
+    const answers: Array<['http' | 'custom', () => void]> = [
+      ['http', () => responses.at(-1)!.resolve({ ...okResult, body: '"OPEN"' })],
+      ['http', () => responses.at(-1)!.resolve({ ...okResult, cancelled: true })],
+      ['http', () => responses.at(-1)!.reject(new Error('timed out'))],
+      ['custom', () => custom.at(-1)!.resolve('OPEN')],
+      ['custom', () => custom.at(-1)!.reject(new Error('aborted'))],
+    ];
+    for (const [name, answer] of answers) {
+      const refreshed = refresh(name);
+      engine.setData(name, undefined, 'PAID');
+      answer();
+      await refreshed;
+      expect(engine.get(name)).toMatchObject({ data: 'PAID', meta: { isSyncing: false, error: null } });
+    }
+    expect(errors).toEqual([]);
+
+    // An overlay that waits for the next sync stays, because the dropped response confirmed nothing.
+    const pay = () => engine.applyOverlay('http', undefined, 'pay', () => 'PAID')({ waitForNextSync: true });
+    pay();
+    const dropped = refresh('http');
+    engine.setData('http', undefined, 'OPEN');
+    responses.at(-1)!.resolve({ ...okResult, body: '"OPEN"' });
+    await dropped;
+    expect(engine.get('http').data).toBe('PAID');
+
+    // The engine asks again by itself, or the overlay would cover every later push.
+    responses.at(-1)!.resolve({ ...okResult, body: '"REFUNDED"' });
+    await engine.refresh('http', undefined);
+    expect(engine.get('http')).toMatchObject({ data: 'REFUNDED', meta: { overlayCount: 0 } });
+
+    // It asks only once. When pushes keep overtaking the answers, the pushes win.
+    pay();
+    const before = responses.length;
+    const overtaken = refresh('http');
+    for (const pushed of ['SENT', 'DELIVERED', 'RETURNED']) {
+      engine.setData('http', undefined, pushed);
+      for (const response of responses) response.resolve({ ...okResult, body: '"OLD"' });
+      await overtaken;
+      await Bun.sleep(0);
+    }
+    expect(responses.length).toBe(before + 2);
+    expect(engine.get('http')).toMatchObject({ data: 'RETURNED', meta: { overlayCount: 0 } });
+
+    // And a normal request works as before.
+    const count = responses.length;
+    const refreshed = refresh('http');
+    expect(responses.length).toBe(count + 1);
+    responses.at(-1)!.resolve({ ...okResult, body: '"OPEN"' });
+    await refreshed;
+    expect(engine.get('http').data).toBe('OPEN');
+  });
+
+  test('an unchanged poll saves its time without writing the payload again', async () => {
+    let clock = 1_000;
+    let answer: Partial<SyncTransportResult> = { hash: 'h1', etag: 'e1', body: '"payload one"' };
+    const backing = createSyncKVStore('test.touch');
+    const written: string[] = [];
+    const store = {
+      ...backing,
+      set: (key: string, value: string) => {
+        written.push(value);
+        backing.set(key, value);
+      },
+    };
+    const boot = () =>
+      createSyncEngine({
+        id: 'test.touch',
+        store,
+        now: () => clock,
+        transport: {
+          fetchIfChanged: async () => ({ ...okResult, ...answer }),
+          cancel() {},
+          cancelGroup() {},
+        },
+        resources: {
+          catalog: defineResource<string>({
+            key: () => 'catalog',
+            minIntervalMs: 0,
+            request: () => ({ url: 'https://api.example.com/catalog' }),
+          }),
+        },
+      });
+
+    const engine = boot();
+    await engine.refresh('catalog', undefined);
+    written.length = 0;
+    clock = 2_000;
+    answer = { status: 304, unchanged: true, hash: 'h1', etag: 'e2' };
+    await engine.refresh('catalog', undefined, { priority: 'low' });
+    expect(written.join()).not.toContain('payload one');
+
+    const restarted = boot();
+    expect(restarted.get('catalog')).toMatchObject({
+      data: 'payload one',
+      meta: { updatedAt: 2_000, hash: 'h1', etag: 'e2' },
+    });
+
+    // The saved time belongs to that payload only, and goes away with it.
+    clock = 3_000;
+    answer = { hash: 'h2', etag: 'e3', body: '"payload two"' };
+    await restarted.refresh('catalog', undefined);
+    expect(boot().get('catalog').meta).toMatchObject({ updatedAt: 3_000, hash: 'h2', etag: 'e3' });
+    restarted.clearSession();
+    expect(backing.getAllKeys()).toEqual([]);
   });
 
   test('deterministicJitterFactor spreads distinct device IDs evenly within [-1, 1]', () => {

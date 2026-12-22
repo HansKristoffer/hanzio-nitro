@@ -1,3 +1,5 @@
+import type { PersistedRecord } from './store';
+
 export interface KVStore {
   getString(key: string): string | undefined;
   set(key: string, value: string): void;
@@ -263,6 +265,8 @@ export interface SyncEngineOptions<
   resources: TResources;
   /** Optional custom synchronous KV store (defaults to MMKV on device, in-memory Map in tests). */
   store?: KVStore | undefined;
+  /** Records already read from `store`, by resource key, so the engine doesn't parse them again. */
+  initialRecords?: ReadonlyMap<string, PersistedRecord> | undefined;
   /** Optional transport override (defaults to native `HanzioSync` on device, `fetch` fallback in tests). */
   transport?: SyncTransport | undefined;
   /** 1-hop navigation graph & per-screen poll policies. */

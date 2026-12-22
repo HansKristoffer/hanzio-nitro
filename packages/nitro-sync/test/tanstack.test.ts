@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import {
   clearMemorySyncStores,
   createSyncKVStore,
@@ -164,6 +164,38 @@ describe('@hanskristoffer/nitro-sync/tanstack', () => {
     expect(qc2.setCalls).toHaveLength(1); // single boot hydration, no duplicate re-parses!
     expect(fetches).toBe(1);
     sync2.destroy();
+  });
+
+  test('a cold boot parses each stored record once and hands the engine the same data', () => {
+    const store = createSyncKVStore('test.tanstack.parse');
+    const record = { v: 1, updatedAt: 1_000, hash: 'h', etag: '', partition: 'session', data: { a: 1 } };
+    const raw = JSON.stringify(record);
+    store.set('r:["cart"]', raw);
+    store.set('qk:["cart"]', '["cart"]');
+    const { client, setCalls } = createMockQueryClient();
+
+    const parse = spyOn(JSON, 'parse');
+    try {
+      const sync = createTanStackSync({
+        id: 'test.tanstack.parse',
+        store,
+        queryClient: client,
+        queries: {
+          cart: defineTanStackQuery<{ a: number }>({
+            queryKey: () => ['cart'],
+            minIntervalMs: 1_000,
+            request: () => ({ url: 'https://api.example.com/cart' }),
+          }),
+        },
+      });
+      expect(sync.queryOptions('cart').initialData?.()).toBe(setCalls[0]!.data as { a: number });
+      expect(parse.mock.calls.filter(([text]) => text === raw)).toHaveLength(1);
+
+      sync.clearSession();
+      expect(sync.get('cart').data).toBeUndefined();
+    } finally {
+      parse.mockRestore();
+    }
   });
 
   test('unchanged background poll triggers 0 JSON.parse & 0 QueryClient writes; explicit refetch/invalidate still hits network', async () => {

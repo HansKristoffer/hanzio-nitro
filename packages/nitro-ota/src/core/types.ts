@@ -257,7 +257,6 @@ export interface OtaPrPlatformReport {
   blockReason?: OtaPrBlockReason;
   explanation: string;
   previewChannel?: string;
-  previewVersion?: string;
   previewUrl?: string;
 }
 

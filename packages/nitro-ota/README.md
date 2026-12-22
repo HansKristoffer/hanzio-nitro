@@ -9,18 +9,21 @@ Self-hosted, ECDSA P-256 (`ES256`) signed Over-The-Air (OTA) updates for NitroUI
   - **JS-only changes = next Minor (`1.1`, `1.2`, `2.1`...)** compiled as standalone Hermes `.hbc` bundles and published automatically to `<channel>/tracks/<fp>.json`.
   - **PR previews** publish to isolated `pr-<number>` channels signed with a separate preview key and display as **`1.pr-102.1`**, **`1.pr-102.2`**.
 - **Forced store upgrades (`minMajor`):** raise `policy.{ios,android}.minMajor` in `ota.json` on `main` (e.g. `minMajor: 2`) to block all `1.x` binaries and send them to the App Store / Google Play (persisted offline in `state.json`).
-- **Crash & render-error safety:** pre-evaluation rollback (`evaluatingInProgress` marker + foreground-only boot threshold `2`), foreground watchdog (`bootWatchdogMs`, paused when backgrounded), `Ota.reportBootError()` for root `ErrorBoundary`, single-retry mount recovery on both iOS and Android, and content-addressed (`sha256`) storage in a no-backup directory.
+- **Crash & render-error safety:** pre-evaluation rollback (`evaluatingInProgress` marker + foreground-only boot threshold `2`), rollback of a release that used to work after five failed launches in a row, foreground watchdog (`bootWatchdogMs`, paused when backgrounded), `Ota.reportBootError()` for root `ErrorBoundary`, single-retry mount recovery on both iOS and Android, and content-addressed (`sha256`) storage in a no-backup directory.
 
 ## 1. One-time storage & keygen setup
 
-Create an R2 (or S3-compatible) bucket behind a public HTTPS custom domain (e.g. `https://ota.example.com`). Generate a production signing keypair (and optionally a separate preview keypair for `pull_request` previews):
+Create an R2 (or S3-compatible) bucket behind a public HTTPS custom domain (e.g. `https://ota.example.com`). From your app's folder, install the package and generate a production signing keypair (and optionally a separate preview keypair for `pull_request` previews):
 
 ```bash
-bunx @hanskristoffer/nitro-ota keygen --key-id k1 --out-dir ./ota-keys
-bunx @hanskristoffer/nitro-ota keygen --key-id preview-1 --out-dir ./ota-keys
+bun add @hanskristoffer/nitro-ota
+bunx --no-install @hanskristoffer/nitro-ota keygen --key-id k1 --out-dir ./ota-keys
+bunx --no-install @hanskristoffer/nitro-ota keygen --key-id preview-1 --out-dir ./ota-keys
 ```
 
-Put `k1.private.pem` into a **branch-protected GitHub Environment** (`main` / `release/*`) as `OTA_SIGNING_PRIVATE_KEY` (and `preview-1.private.pem` as `OTA_PREVIEW_SIGNING_PRIVATE_KEY` for `pull_request` previews). Delete `./ota-keys` locally.
+Always pass `--no-install` and run the CLI from the app's folder. It handles your signing key, and plain `bunx` downloads and runs the newest version from npm when it can't find a local one.
+
+Put `k1.private.pem` into a **GitHub Environment restricted to `main` and `release/*`** as `OTA_SIGNING_PRIVATE_KEY`, and `preview-1.private.pem` into a second one named `ota-preview`, restricted to `main`, as `OTA_PREVIEW_SIGNING_PRIVATE_KEY`. Delete `./ota-keys` locally.
 
 Commit `ota.json` beside your app's `app.json`:
 
@@ -48,12 +51,11 @@ Commit `ota.json` beside your app's `app.json`:
 }
 ```
 
-## 2. Install & patch `nitro-ui-runtime@0.4.0`
+## 2. Native setup
+
+You need NitroUI 0.7.0 or newer. There is no native code to write: the package registers itself with NitroUI's own update hooks on both platforms, and debug builds always run your local code.
 
 ```bash
-bun add @hanskristoffer/nitro-ota
-bunx @hanskristoffer/nitro-ota init-patch --root .
-bun install
 bun run nitro-ui prepare
 ```
 
@@ -66,55 +68,11 @@ android/app/src/main/assets/hanzio-ota.json
 
 On iOS, ensure `ios/NitroUI/Info.plist` uses `$(MARKETING_VERSION)` for `CFBundleShortVersionString` so CLI Major injection (`MARKETING_VERSION=2.0`) takes effect.
 
-## 3. Native host hooks
+### Upgrading from 0.2
 
-### iOS (`AppDelegate.swift`)
+That version patched NitroUI 0.4.0. Delete `patches/nitro-ui-runtime@0.4.0.patch` and its `patchedDependencies` entry, remove every `HanzioOtaBoot` line from `AppDelegate.swift` and `MainActivity.kt`, update NitroUI, run `nitro-ui prepare` again, and ship a new native build.
 
-```swift
-import HanzioOta
-import NitroUIRuntime
-import UIKit
-
-@main
-final class AppDelegate: NitroUIAppDelegate {
-  override func application(
-    _ application: UIApplication,
-    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
-  ) -> Bool {
-    HanzioOtaBoot.registerReloader { [weak self] in self?.reloadRuntime() }
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
-  }
-
-  override func releaseBundleURL() -> URL { HanzioOtaBoot.releaseBundleURL() }
-  override func didEvaluateReleaseBundle(at url: URL) { HanzioOtaBoot.didEvaluateReleaseBundle(at: url) }
-  override func shouldRetryReleaseBundle(at url: URL, after error: Error) -> Bool {
-    HanzioOtaBoot.shouldRetryReleaseBundle(at: url, after: error)
-  }
-  override func willMountReleaseRootWindow() { HanzioOtaBoot.willMountReleaseRootWindow() }
-  override func shouldRetryReleaseMount(after error: Error) -> Bool {
-    HanzioOtaBoot.shouldRetryReleaseMount(after: error)
-  }
-}
-```
-
-### Android (`MainActivity.kt`)
-
-```kotlin
-package com.example.myapp
-
-import com.margelo.nitro.hanzio.ota.HanzioOtaBoot
-import com.margelo.nitroui.runtime.NitroActivity
-import java.io.File
-
-class MainActivity : NitroActivity() {
-  override fun releaseBundleFile(): File? = HanzioOtaBoot.releaseBundleFile(this)
-  override fun didStartReleaseBundle(file: File?) = HanzioOtaBoot.didStartReleaseBundle(this, file)
-  override fun shouldRetryReleaseBundle(file: File, error: Throwable): Boolean =
-    HanzioOtaBoot.shouldRetryReleaseBundle(this, file, error)
-}
-```
-
-## 4. App boot, PostHog telemetry & update check
+## 3. App boot, PostHog telemetry & update check
 
 ```ts
 import { getOta } from '@hanskristoffer/nitro-ota';
@@ -192,12 +150,15 @@ if (ota.getState().allowDevMenu) {
 }
 ```
 
-## 5. GitHub Actions workflows
+## 4. GitHub Actions workflows
 
-Copy both templates into `.github/workflows/`:
+Copy the templates into `.github/workflows/`:
 
 - `templates/nitro-release.yml` — push-to-`main` deploys (auto Minor vs Major + `sync-policy`), `release/*` `--ota-only` hotfixes, and `workflow_dispatch` (`deploy`, `rollback`, `prune`).
-- `templates/nitro-pr-check.yml` — checks out `refs/pull/<n>/merge`, posts one sticky PR comment (`<!-- nitro-ota-status -->`) with exact changed native inputs or rebase fix instructions, optionally publishes isolated `pr-<number>` previews signed with `OTA_PREVIEW_SIGNING_PRIVATE_KEY`, and cleans up on PR close. (For strict bucket isolation between PR code and production objects, use a dedicated preview R2 bucket with `OTA_PREVIEW_R2_*` credentials.)
+- `templates/nitro-pr-check.yml` — builds `refs/pull/<n>/merge` and shows the exact changed native inputs, or how to fix a blocked PR, in the run summary. It runs the PR's code, so it has no secrets and reads the signed files over `baseUrl`.
+- `templates/nitro-pr-preview.yml` (optional) — posts that result as one sticky PR comment (`<!-- nitro-ota-status -->`), publishes `pr-<number>` previews signed with the preview key, and deletes them when the PR closes. It has the secrets, so it never runs the PR's code.
+
+Give the `ota-preview` environment the `OTA_R2_*` secrets and `OTA_PREVIEW_SIGNING_PRIVATE_KEY`. An R2 key can write to its whole bucket, and previews have to share the production bucket because the app finds both behind `baseUrl`. Keeping the PR's code away from that key is what protects production.
 
 ## Runbooks
 

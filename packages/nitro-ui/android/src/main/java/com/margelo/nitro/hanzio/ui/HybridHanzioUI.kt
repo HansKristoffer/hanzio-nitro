@@ -1,20 +1,30 @@
 package com.margelo.nitro.hanzio.ui
 
 import android.graphics.Color
+import android.util.Log
 import android.view.Gravity
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.TextView
 import com.margelo.nitro.core.Callback
+import com.margelo.nitro.core.callOnUI
 import com.margelo.nitro.renderer.AndroidHost
 import com.margelo.nitro.renderer.HybridViewController
 import com.margelo.nitro.renderer.HybridViewControllerSpec
 import com.margelo.nitro.renderer.NativeView
 import com.margelo.nitro.renderer.ViewOperations
 import com.margelo.nitro.renderer.ViewState
+
+private val warned = mutableSetOf<String>()
+
+/** Says once in the log why nothing shows, because a view can't report it. */
+private fun warnUnsupported(name: String, effect: String) {
+  if (warned.add(name)) Log.w("HanzioUI", "$name is not supported on Android yet and $effect")
+}
 
 private fun parseColorOrNull(raw: String): Int? {
   if (raw.isBlank()) return null
@@ -163,6 +173,7 @@ class HybridHanzioSymbolIconView private constructor(
 
   init {
     nativeState.bind(this)
+    warnUnsupported("SymbolIconView", "stays empty")
   }
 
   companion object : HybridHanzioSymbolIconViewSpec.Companion {
@@ -276,6 +287,7 @@ class HybridHanzioSwipeActionsView private constructor(
 
   init {
     nativeState.bind(this)
+    warnUnsupported("SwipeActionsView", "shows its content without actions")
   }
 
   override fun close() {}
@@ -293,7 +305,13 @@ class HybridHanzioSwipeActionsView private constructor(
 }
 
 class HybridHanzioUITools : HybridHanzioUIToolsSpec() {
-  override fun dismissKeyboard() {}
+  override fun dismissKeyboard() {
+    val focused = AndroidHost.activity.currentFocus ?: return
+    focused.clearFocus()
+    val keyboard = focused.context.getSystemService(InputMethodManager::class.java)
+    keyboard.hideSoftInputFromWindow(focused.windowToken, 0)
+  }
+
   override fun preloadSymbols(symbols: Array<SymbolPreload>) {}
   override fun presentImageViewer(
     urls: Array<String>,
@@ -301,6 +319,7 @@ class HybridHanzioUITools : HybridHanzioUIToolsSpec() {
     title: String,
     onDismiss: Callback<() -> Unit>?,
   ) {
+    warnUnsupported("presentImageViewer", "closes at once")
     onDismiss?.callOnUI()
   }
 

@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -18,10 +19,13 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.util.Log
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.view.WindowCompat
 import com.margelo.nitro.core.ArrayBuffer
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
+import com.margelo.nitro.core.callOnUI
 import java.io.File
 import java.lang.ref.WeakReference
 import java.security.MessageDigest
@@ -31,11 +35,6 @@ import java.util.Locale
 class HybridHanzioDevice : HybridHanzioDeviceSpec() {
   private val secureRandom = SecureRandom()
   private var networkCallback: ConnectivityManager.NetworkCallback? = null
-
-  private val prefs by lazy {
-    val pkg = appContext?.packageName ?: "com.hanzio.nitro"
-    appContext?.getSharedPreferences("$pkg.secure", Context.MODE_PRIVATE)
-  }
 
   private fun vibrate(durationMs: Long, amplitude: Int) {
     val ctx = currentActivity ?: appContext ?: return
@@ -55,15 +54,11 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     }
   }
 
-  override fun getSecureItem(key: String): String? = prefs?.getString(key, null)
+  override fun getSecureItem(key: String): String? = secureStore.get(key)
 
-  override fun setSecureItem(key: String, value: String) {
-    prefs?.edit()?.putString(key, value)?.apply()
-  }
+  override fun setSecureItem(key: String, value: String) = secureStore.set(key, value)
 
-  override fun deleteSecureItem(key: String) {
-    prefs?.edit()?.remove(key)?.apply()
-  }
+  override fun deleteSecureItem(key: String) = secureStore.remove(key)
 
   override fun randomBytes(length: Double): ArrayBuffer {
     val count = length.toInt().coerceAtLeast(0)
@@ -186,7 +181,12 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
       ctx.startActivity(Intent.createChooser(intent, filename).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-  override fun requestAppReview(): Promise<Unit> = Promise.async {}
+  /** These calls can't report a failure, so the log at least says why nothing happens. */
+  private fun warnUnsupported(name: String) {
+    Log.w("HanzioDevice", "$name is not supported on Android yet and does nothing")
+  }
+
+  override fun requestAppReview(): Promise<Unit> = Promise.async { warnUnsupported("requestAppReview") }
 
   override fun requestPushPermission(): Promise<String> = getPushPermissionStatus()
 
@@ -195,7 +195,10 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     if (NotificationManagerCompat.from(ctx).areNotificationsEnabled()) "granted" else "denied"
   }
 
-  override fun getDevicePushToken(): Promise<String?> = Promise.async { null }
+  override fun getDevicePushToken(): Promise<String?> = Promise.async {
+    warnUnsupported("getDevicePushToken")
+    null
+  }
 
   override fun getApsEnvironment(): String = "production"
 
@@ -203,7 +206,7 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     notificationCallback = callback
   }
 
-  override fun setAppShortcuts(items: Array<AppShortcutItem>) {}
+  override fun setAppShortcuts(items: Array<AppShortcutItem>) = warnUnsupported("setAppShortcuts")
 
   override fun setAppShortcutListener(callback: Callback<(href: String) -> Unit>?) {
     shortcutCallback = callback
@@ -215,6 +218,10 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
       ?: return NetworkPath("unknown", "none")
     val caps = cm.getNetworkCapabilities(cm.activeNetwork)
       ?: return NetworkPath("offline", "none")
+    return networkPath(caps)
+  }
+
+  private fun networkPath(caps: NetworkCapabilities): NetworkPath {
     val online = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     val kind =
       when {
@@ -238,22 +245,25 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     networkCallback = null
     if (callback == null || cm == null) return
 
+    // Asking for the current network in here can still return the old one, so use what Android passes.
     val cb = object : ConnectivityManager.NetworkCallback() {
-      override fun onAvailable(network: Network) {
-        callback.callOnUI(getNetworkPath())
-      }
+      private var last: NetworkPath? = null
 
-      override fun onLost(network: Network) {
-        callback.callOnUI(getNetworkPath())
-      }
+      /** Also called for every new network, and whenever the signal strength changes. */
+      override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = report(networkPath(caps))
 
-      override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-        callback.callOnUI(getNetworkPath())
+      override fun onLost(network: Network) = report(NetworkPath("offline", "none"))
+
+      private fun report(path: NetworkPath) {
+        if (path == last) return
+        last = path
+        callback.callOnUI(path)
       }
     }
     networkCallback = cb
     try {
-      cm.registerDefaultNetworkCallback(cb)
+      // On the main thread, because callOnUI calls straight into JS.
+      cm.registerDefaultNetworkCallback(cb, mainHandler)
     } catch (_: Throwable) {}
   }
 
@@ -321,7 +331,19 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     return value
   }
 
-  override fun setStatusBarStyle(style: String) {}
+  override fun setStatusBarStyle(style: String) {
+    mainHandler.post {
+      val window = currentActivity?.window ?: return@post
+      val nightMode = window.context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+      val darkIcons =
+        when (style) {
+          "dark" -> true
+          "light" -> false
+          else -> nightMode != Configuration.UI_MODE_NIGHT_YES
+        }
+      WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = darkIcons
+    }
+  }
 
   override fun setAppStateListener(callback: Callback<(state: String) -> Unit>?) {
     appStateCallback = callback
@@ -341,16 +363,37 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     @Volatile var notificationCallback: Callback<(bodyJson: String) -> Unit>? = null
     @Volatile var shortcutCallback: Callback<(href: String) -> Unit>? = null
 
+    /** One for the whole process, because it caches what it has decrypted. */
+    private val secureStore by lazy {
+      SecureStore(checkNotNull(appContext) { "HanzioDevice was used before an Activity started" })
+    }
+
     val currentActivity: Activity?
       get() = activityRef?.get()
 
     fun attachActivity(activity: Activity) {
       appContext = activity.applicationContext
       activityRef = WeakReference(activity)
-      activity.intent?.dataString?.let { url ->
-        pendingInitialUrl = url
-        incomingUrlCallback?.callOnUI(url)
-      }
+    }
+
+    /**
+     * Android keeps the launch intent and hands it out again when it recreates the Activity, after a
+     * rotation or from the recent apps list. Only a real launch may open its link.
+     */
+    fun receiveLaunchLink(activity: Activity, isRestored: Boolean) {
+      val intent = activity.intent ?: return
+      val isFromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+      if (isRestored || isFromRecents || activity.lastNonConfigurationInstance != null) return
+      // JS starts after this. A listener left over from an earlier run would swallow the link.
+      incomingUrlCallback = null
+      pendingInitialUrl = intent.dataString
+    }
+
+    /** A link opened while the app runs. It goes to the listener or waits for `getInitialUrl`, never both. */
+    fun receiveLink(intent: Intent) {
+      val url = intent.dataString ?: return
+      val callback = incomingUrlCallback
+      if (callback != null) callback.callOnUI(url) else pendingInitialUrl = url
     }
 
     fun emitAppState(state: String) {

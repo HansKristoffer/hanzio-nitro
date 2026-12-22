@@ -169,6 +169,27 @@ export function selectOtaAction(input: SelectionInput): OtaCheckResult {
   };
 }
 
+/**
+ * Whether a release staged by an earlier check is no longer what the track asks for, most likely
+ * because it was rolled back. Without this it would still start on the next launch.
+ */
+export function isStagedTargetObsolete(
+  stagedTargetSha256: string | typeof OTA_EMBEDDED_TARGET | null,
+  result: OtaCheckResult,
+): boolean {
+  if (stagedTargetSha256 === null) return false;
+  switch (result.status) {
+    case 'up-to-date':
+      return true;
+    case 'ota-available':
+      return stagedTargetSha256 !== result.release.sha256;
+    case 'revert-to-embedded':
+      return stagedTargetSha256 !== OTA_EMBEDDED_TARGET;
+    default:
+      return false;
+  }
+}
+
 function toAvailableRelease(
   release: OtaRelease,
   stagedTargetSha256: string | typeof OTA_EMBEDDED_TARGET | null,

@@ -2,10 +2,11 @@ package com.margelo.nitro.hanzio.device
 
 import android.app.Activity
 import android.app.Application
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
-import com.margelo.nitro.renderer.NitroActivity
-import com.margelo.nitro.renderer.NitroActivityInitializer
+import com.margelo.nitroui.runtime.NitroActivity
+import com.margelo.nitroui.runtime.NitroActivityInitializer
 import java.util.concurrent.atomic.AtomicBoolean
 
 object HanzioDeviceInitializer : NitroActivityInitializer {
@@ -14,9 +15,21 @@ object HanzioDeviceInitializer : NitroActivityInitializer {
 
   override fun onCreate(activity: NitroActivity) {
     HybridHanzioDevice.attachActivity(activity)
+    activity.addOnNewIntentListener { HybridHanzioDevice.receiveLink(it) }
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+      // Older versions never call onActivityPostCreated.
+      HybridHanzioDevice.receiveLaunchLink(activity, isRestored = false)
+    }
     if (registered.compareAndSet(false, true)) {
       activity.application.registerActivityLifecycleCallbacks(
         object : Application.ActivityLifecycleCallbacks {
+          /** Runs before JS starts, and is the only callback that can tell a new launch from a restore. */
+          override fun onActivityPostCreated(a: Activity, savedInstanceState: Bundle?) {
+            if (a is NitroActivity) {
+              HybridHanzioDevice.receiveLaunchLink(a, isRestored = savedInstanceState != null)
+            }
+          }
+
           override fun onActivityResumed(a: Activity) {
             HybridHanzioDevice.attachActivity(a)
             HybridHanzioDevice.emitAppState("active")

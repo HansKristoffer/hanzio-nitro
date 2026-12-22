@@ -17,6 +17,10 @@
 #include <HanzioAppleAuth/private/JAppleSignInResult.hpp>
 #include <NitroModules/JNIConverter+Promise.hpp>
 #include <NitroModules/JSIConverter+JTypedPromise.hpp>
+#include <NitroModules/JNIConverter+String.hpp>
+#include <NitroModules/JSIConverter+JString.hpp>
+#include <NitroModules/JNIConverter+Optional.hpp>
+#include <NitroModules/JSIConverter+JOptional.hpp>
 #include <HanzioAppleAuth/private/JHybridHanzioAppleAuthSpec.hpp>
 #include <memory>
 #include <NitroModules/JNIConverter+HybridObject.hpp>
@@ -72,7 +76,7 @@ namespace margelo::nitro::hanzio::appleauth {
   public:
     // Methods
     jboolean isAvailable();
-    jni::local_ref<JTypedPromise<jni::local_ref<JAppleSignInResult>>> signIn();
+    jni::local_ref<JTypedPromise<jni::local_ref<JAppleSignInResult>>> signIn(const jni::local_ref<JOptional<jni::JString>>& nonce);
 
   public:
     // Constructor and static members

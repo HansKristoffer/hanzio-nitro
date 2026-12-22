@@ -33,6 +33,10 @@ abstract class HybridHanzioQrToolsSpec: HybridObject() {
   // Methods
   @DoNotStrip
   @Keep
+  abstract fun isAvailable(): Boolean
+
+  @DoNotStrip
+  @Keep
   abstract fun getCameraPermissionStatus(): String
 
   @DoNotStrip

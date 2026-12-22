@@ -58,7 +58,7 @@ namespace margelo::nitro::hanzio::appleauth {
     // Properties
     // Methods
     bool isAvailable();
-    Promise<::HanzioAppleAuth::AppleSignInResult> signIn();
+    Promise<::HanzioAppleAuth::AppleSignInResult> signIn(const swift::Optional<swift::String>& nonce);
     // Constructor
     static ::HanzioAppleAuth::HybridHanzioAppleAuthSpec_cxx constructor();
 

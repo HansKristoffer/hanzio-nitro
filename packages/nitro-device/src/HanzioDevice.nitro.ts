@@ -29,7 +29,7 @@ export interface AppShortcutItem {
 export declare class HanzioDevice extends HybridObject {
   public constructor();
 
-  // Secure storage (iOS Keychain / Android private SharedPreferences)
+  // Secure storage (iOS Keychain / Android Keystore)
   getSecureItem(key: string): string | undefined;
   setSecureItem(key: string, value: string): void;
   deleteSecureItem(key: string): void;

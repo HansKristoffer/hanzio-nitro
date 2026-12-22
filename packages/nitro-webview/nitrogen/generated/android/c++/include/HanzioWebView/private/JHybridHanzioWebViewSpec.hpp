@@ -16,11 +16,12 @@
 #include <NitroModules/JSIConverter+JString.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
-#include <HanzioWebView/private/JCallback_void_std__string.hpp>
+#include <HanzioWebView/private/JCallback_void_std__string_std__string.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
 #include <HanzioWebView/private/JCallback_bool_std__string.hpp>
+#include <HanzioWebView/private/JCallback_void_std__string.hpp>
 #include <HanzioWebView/private/JCallback_void_double_std__string.hpp>
 #include <HanzioWebView/private/JCallback_void.hpp>
 #include <HanzioWebView/private/JHybridHanzioWebViewSpec.hpp>
@@ -88,8 +89,8 @@ namespace margelo::nitro::hanzio::webview {
     void setNested(jboolean nested);
     jboolean getOpensLinksExternally();
     void setOpensLinksExternally(jboolean opensLinksExternally);
-    jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>> getOnMessage();
-    void setOnMessage(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>>& onMessage);
+    jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string_std__string::JavaPart>>> getOnMessage();
+    void setOnMessage(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string_std__string::JavaPart>>>& onMessage);
     jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_bool_std__string::JavaPart>>> getOnNavigationUrl();
     void setOnNavigationUrl(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_bool_std__string::JavaPart>>>& onNavigationUrl);
     jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>> getOnLoadEnd();

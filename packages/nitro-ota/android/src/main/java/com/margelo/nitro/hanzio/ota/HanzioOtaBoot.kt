@@ -5,12 +5,16 @@ import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.margelo.nitro.hanzio.ota.core.HanzioOtaLaunchSelection
 import com.margelo.nitro.hanzio.ota.core.HanzioOtaStampedConfig
 import com.margelo.nitro.hanzio.ota.core.HanzioOtaStore
 import com.margelo.nitro.renderer.AndroidHost
+import com.margelo.nitroui.runtime.OTABundleDescriptor
+import com.margelo.nitroui.runtime.OTABundleProvider
 import java.io.File
 
-object HanzioOtaBoot {
+/** Tells NitroUI which bundle to start, and rolls back one that doesn't get the app running. */
+internal object HanzioOtaBoot : OTABundleProvider {
   private val lock = Any()
   private val mainHandler = Handler(Looper.getMainLooper())
   @Volatile private var _store: HanzioOtaStore? = null
@@ -35,28 +39,31 @@ object HanzioOtaBoot {
   internal fun requireStore(): HanzioOtaStore =
     checkNotNull(_store) { "HanzioOtaBoot.initialize(context) must run before accessing HanzioOta." }
 
-  /** Forwarded from `MainActivity.releaseBundleFile()`. */
-  fun releaseBundleFile(context: Context): File? {
-    val store = initialize(context)
-    return store.selectBundleForLaunch().bundleFile
+  override fun resolveBundle(embeddedAssetName: String): OTABundleDescriptor? {
+    cancelWatchdog()
+    val store = requireStore()
+    // Starting the bundle blocks the main thread, so this only runs if it didn't take the app down.
+    mainHandler.post { store.markEvaluationSucceeded() }
+    return store.selectBundleForLaunch().toDescriptor()
   }
 
-  /** Forwarded from `MainActivity.didStartReleaseBundle(file)`. */
-  fun didStartReleaseBundle(context: Context, file: File?) {
-    val store = initialize(context)
-    store.markEvaluationSucceeded()
-    if (file != null && store.recordForegroundMount()) {
-      val ms = (store.config?.bootWatchdogMs ?: 10_000).toLong()
-      startWatchdog(ms)
+  override fun handleLaunchFailure(bundle: OTABundleDescriptor, error: Throwable): OTABundleDescriptor? {
+    cancelWatchdog()
+    val store = requireStore()
+    store.triggerRollback(onlyIfUnconfirmed = false)
+    return store.selectBundleForLaunch().toDescriptor()
+  }
+
+  override fun notifyForegroundLaunch(bundle: OTABundleDescriptor) {
+    val store = requireStore()
+    if (bundle.isOTA && store.recordForegroundMount()) {
+      startWatchdog((store.config?.bootWatchdogMs ?: 10_000).toLong())
     }
   }
 
-  /** Forwarded from `MainActivity.shouldRetryReleaseBundle(file, error)`. */
-  fun shouldRetryReleaseBundle(context: Context, file: File, error: Throwable): Boolean {
-    cancelWatchdog()
-    val store = initialize(context)
-    return store.triggerRollback(onlyIfUnconfirmed = false)
-  }
+  /** `null` starts the bundle inside the APK. */
+  private fun HanzioOtaLaunchSelection.toDescriptor(): OTABundleDescriptor? =
+    bundleFile?.let { OTABundleDescriptor(it.absolutePath, "app:///main.hbc", isOTA = true) }
 
   internal fun cancelWatchdog() {
     synchronized(lock) {

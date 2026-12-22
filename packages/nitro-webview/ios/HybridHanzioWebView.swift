@@ -24,7 +24,7 @@ final class HybridHanzioWebView: HybridHanzioWebViewSpec {
   var nested: Bool = false { didSet { view.nested = nested } }
   var opensLinksExternally: Bool = false { didSet { view.opensLinksExternally = opensLinksExternally } }
 
-  var onMessage: (any Callback<(String), Void>)? {
+  var onMessage: (any Callback<(String, String), Void>)? {
     didSet { view.onMessage = onMessage }
   }
 
@@ -82,7 +82,7 @@ final class WebHostView: UIView, WKNavigationDelegate, WKUIDelegate {
   var scrollEnabled = true { didSet { webView?.scrollView.isScrollEnabled = scrollEnabled } }
   var nested = false { didSet { applyScrollStyle() } }
   var opensLinksExternally = false
-  var onMessage: (any Callback<(String), Void>)?
+  var onMessage: (any Callback<(String, String), Void>)?
   var onNavigationUrl: (any Callback<(String), Bool>)?
   var onLoadEnd: (any Callback<(String), Void>)?
   var onLoadError: (any Callback<(Double, String), Void>)?
@@ -146,7 +146,7 @@ final class WebHostView: UIView, WKNavigationDelegate, WKUIDelegate {
     let controller = config.userContentController
     controller.add(WeakScriptMessageHandler(self), name: Self.handlerName)
     controller.addUserScript(
-      WKUserScript(source: Self.bridgeScript, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+      WKUserScript(source: Self.bridgeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true)
     )
     if !injectedScript.isEmpty {
       controller.addUserScript(
@@ -177,12 +177,22 @@ final class WebHostView: UIView, WKNavigationDelegate, WKUIDelegate {
   }
 
   fileprivate func received(_ message: WKScriptMessage) {
+    // The handler exists in every frame, so an ad or embed could call it without our script.
+    guard message.frameInfo.isMainFrame else { return }
+    let origin = Self.serialize(message.frameInfo.securityOrigin)
     if let text = message.body as? String {
-      onMessage?.callAndForget(text)
+      onMessage?.callAndForget((text, origin))
     } else if let data = try? JSONSerialization.data(withJSONObject: message.body),
               let json = String(data: data, encoding: .utf8) {
-      onMessage?.callAndForget(json)
+      onMessage?.callAndForget((json, origin))
     }
+  }
+
+  /// The format of `location.origin`, where a page without an origin is `null`.
+  private static func serialize(_ origin: WKSecurityOrigin) -> String {
+    guard !origin.host.isEmpty else { return "null" }
+    let port = origin.port == 0 ? "" : ":\(origin.port)"
+    return "\(origin.protocol)://\(origin.host)\(port)"
   }
 
   private func openExternallyIfAllowed(_ url: URL?) {

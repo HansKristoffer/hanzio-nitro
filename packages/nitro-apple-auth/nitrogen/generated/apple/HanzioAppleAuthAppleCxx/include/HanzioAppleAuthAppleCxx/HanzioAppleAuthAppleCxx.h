@@ -13,6 +13,9 @@ namespace swift { class String; }
 // Forward declaration of `AppleSignInResult` to properly resolve imports.
 namespace HanzioAppleAuth { class AppleSignInResult; }
 #include <NitroModules/Promise.hpp>
+#ifndef SWIFT_SWIFT_H
+namespace swift { template <class T> class Optional; }
+#endif
 #include <NitroModules/Result.hpp>
 #include <NitroModules/HybridObject.hpp>
 // Forward declaration of `HybridHanzioAppleAuthSpecSwift` to properly resolve imports.

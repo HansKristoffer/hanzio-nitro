@@ -20,9 +20,17 @@ namespace margelo::nitro::hanzio::photos {
 
   // Methods
 
-  Promise<::HanzioPhotos::SwiftContainer_swift__Optional___HanzioPhotos__PickedPhoto_> HybridHanzioPhotosSpecSwift::pickPhoto(double quality) {
+  bool HybridHanzioPhotosSpecSwift::isAvailable() {
+    auto __result = _swiftPart.isAvailable();
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
+  Promise<::HanzioPhotos::SwiftContainer_swift__Optional___HanzioPhotos__PickedPhoto_> HybridHanzioPhotosSpecSwift::pickPhoto(double quality, double maxDimension, bool includeBase64) {
     auto __result = withCxxResult<Promise<::HanzioPhotos::SwiftContainer_swift__Optional___HanzioPhotos__PickedPhoto_>>([&](void* __outResult) {
-      return _swiftPart.pickPhoto(quality, __outResult);
+      return _swiftPart.pickPhoto(quality, maxDimension, includeBase64, __outResult);
     });
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());
@@ -42,6 +50,7 @@ namespace margelo::nitro::hanzio::photos {
 
   const std::shared_ptr<const HybridClass>& HybridHanzioPhotosSpecSwift::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
+      clazz.registerHybridMethod("isAvailable", &HybridHanzioPhotosSpecSwift::isAvailable);
       clazz.registerHybridMethod("pickPhoto", &HybridHanzioPhotosSpecSwift::pickPhoto);
       clazz.registerHybridConstructor(&HybridHanzioPhotosSpecSwift::constructor);
     });

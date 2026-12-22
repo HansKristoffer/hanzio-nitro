@@ -18,8 +18,26 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
     val group: String,
     val cancelled: AtomicBoolean = AtomicBoolean(false),
     @Volatile var conn: HttpURLConnection? = null,
-    @Volatile var workerThread: Thread? = null,
-  )
+  ) {
+    private var workerThread: Thread? = null
+
+    @Synchronized
+    fun bindThread() {
+      workerThread = Thread.currentThread()
+    }
+
+    /** Also clears a late interrupt, because the next request to run on this pooled thread would get it. */
+    @Synchronized
+    fun releaseThread() {
+      workerThread = null
+      Thread.interrupted()
+    }
+
+    @Synchronized
+    fun interruptThread() {
+      workerThread?.interrupt()
+    }
+  }
 
   private val activeRequests = ConcurrentHashMap<String, ActiveRequest>()
 
@@ -40,7 +58,7 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
 
     // Use Promise.parallel (Dispatchers.IO) so blocking HttpURLConnection I/O never starves Dispatchers.Default.
     return Promise.parallel {
-      active.workerThread = Thread.currentThread()
+      active.bindThread()
       val deadlineNs = startedNs + timeoutMs.toLong() * 1_000_000L
       var conn: HttpURLConnection? = null
       var keepAliveSafe = false
@@ -191,13 +209,16 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
             durationMs = elapsedMs(startedNs),
           )
         }
+        // Never reached, but Kotlin types a while loop as Unit, not as the lambda's result.
+        @Suppress("UNREACHABLE_CODE")
+        error("unreachable")
       } catch (e: Exception) {
         if (active.cancelled.get()) {
           return@parallel cancelledResult(request, elapsedMs(startedNs))
         }
         throw e
       } finally {
-        active.workerThread = null
+        active.releaseThread()
         activeRequests.remove(request.requestId, active)
         if (!keepAliveSafe) {
           val toClose = conn
@@ -260,7 +281,7 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
 
   private fun abortActiveAsync(active: ActiveRequest) {
     active.cancelled.set(true)
-    active.workerThread?.interrupt()
+    active.interruptThread()
     val conn = active.conn
     if (conn != null) {
       teardownExecutor.execute {

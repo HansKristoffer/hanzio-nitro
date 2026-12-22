@@ -133,6 +133,7 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
       val store = HanzioOtaBoot.requireStore()
       val record = store.verifiedRelease(sha256)
         ?: throw IllegalArgumentException("Release $sha256 was not present in the last natively verified track.")
+      if (store.stageExistingBundle(record.sha256, record.version)) return@async true
       val (status, bytes) = fetchHttps(record.url, readTimeoutMs = 60_000)
       if (status != 200 || bytes == null) {
         throw IllegalStateException("Failed to download OTA bundle (HTTP $status).")
@@ -143,6 +144,10 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
 
   override fun stageRevertToEmbedded() {
     HanzioOtaBoot.requireStore().stageRevertToEmbedded()
+  }
+
+  override fun clearStagedTarget() {
+    HanzioOtaBoot.requireStore().clearStagedTarget()
   }
 
   override fun applyStagedAndReload() {

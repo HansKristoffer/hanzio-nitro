@@ -14,6 +14,7 @@ import {
   subscribeLiveActivityPushToken,
   subscribePushToStartToken,
   updateLiveActivity,
+  type LiveActivityStateInput,
 } from './index';
 
 afterEach(() => {
@@ -81,6 +82,24 @@ describe('@hanskristoffer/nitro-widgets', () => {
 
     await endAllLiveActivities();
     expect(listActiveLiveActivityIds()).toEqual([]);
+  });
+
+  test('an update sends only the fields it changes, and null clears one', async () => {
+    const updates: LiveActivityStateInput[] = [];
+    setWidgetsAdapter({
+      updateLiveActivity: async (_id, state) => {
+        updates.push(state);
+        return true;
+      },
+    });
+
+    await updateLiveActivity('a', { status: 'Round 2', startsAt: 1000, payload: { room: 1 } });
+    await updateLiveActivity('a', { subtitle: null, endsAt: null, progress: null, payload: null });
+
+    expect(updates).toEqual([
+      { status: 'Round 2', startsAtEpochMs: 1000, payloadJson: '{"room":1}' },
+      { subtitle: '', endsAtEpochMs: 0, progress: -1, payloadJson: '{}' },
+    ]);
   });
 
   test('fan-outs Live Activity push token and push-to-start token subscriptions', () => {

@@ -16,6 +16,7 @@ public protocol HybridHanzioQrToolsSpec_protocol: HybridHanzioQrToolsSpec_base, 
 
 
   // Methods
+  func isAvailable() throws -> Bool
   func getCameraPermissionStatus() throws -> String
   func requestCameraPermission() throws -> any Promise<Bool>
 

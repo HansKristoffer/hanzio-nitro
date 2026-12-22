@@ -21,25 +21,26 @@ jobs:
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
-  publish-npm:
+  checks:
     needs: release-please
     if: always() && (needs.release-please.outputs.created == 'true' || github.event_name == 'workflow_dispatch')
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ inputs.tag || needs.release-please.outputs.tag }}
+  publish-npm:
+    needs: [release-please, checks]
+    if: always() && needs.checks.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
+      id-token: write # npm trusted publishing and provenance
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || needs.release-please.outputs.tag }}
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-      - run: bun install --frozen-lockfile
-      - run: bun run check
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24 # its npm supports trusted publishing, which needs 11.5.1
           registry-url: https://registry.npmjs.org
       - name: Publish workspace packages
         run: |
@@ -54,5 +55,7 @@ jobs:
             fi
           done
         env:
+          # npm uses a package's trusted publisher first, and this token only without one.
+          # From January 2027 npm no longer accepts tokens here.
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: ${{ !github.event.repository.private }}

@@ -138,9 +138,9 @@ public final class HybridHanzioAppleAuthSpec_cxx {
     }
   }
 
-  public final func signIn(__outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+  public final func signIn(nonce: String?, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
     do {
-      let value = try __implementation.signIn()
+      let value = try __implementation.signIn(nonce: nonce)
       __outResult.initializeMemory(as: margelo.nitro.hanzio.appleauth.swift_bridge.Promise___HanzioAppleAuth__AppleSignInResult.self, repeating: value.toCpp(), count: 1)
       return bridge.Result_void.withValue()
     } catch {

@@ -19,46 +19,46 @@ import com.facebook.proguard.annotations.DoNotStrip
 data class LiveActivityStateInput(
   @DoNotStrip
   @Keep
-  val subtitle: String,
+  val subtitle: String?,
   @DoNotStrip
   @Keep
-  val status: String,
+  val status: String?,
   @DoNotStrip
   @Keep
-  val startsAtEpochMs: Double,
+  val startsAtEpochMs: Double?,
   @DoNotStrip
   @Keep
-  val endsAtEpochMs: Double,
+  val endsAtEpochMs: Double?,
   @DoNotStrip
   @Keep
-  val progress: Double,
+  val progress: Double?,
   @DoNotStrip
   @Keep
-  val payloadJson: String,
+  val payloadJson: String?,
   @DoNotStrip
   @Keep
-  val staleAtEpochMs: Double
+  val staleAtEpochMs: Double?
 ) {
   override fun equals(other: Any?): Boolean {
     if (this === other) return true
     if (other !is LiveActivityStateInput) return false
-    return this.subtitle == other.subtitle
-      && this.status == other.status
-      && this.startsAtEpochMs.toBits() == other.startsAtEpochMs.toBits()
-      && this.endsAtEpochMs.toBits() == other.endsAtEpochMs.toBits()
-      && this.progress.toBits() == other.progress.toBits()
-      && this.payloadJson == other.payloadJson
-      && this.staleAtEpochMs.toBits() == other.staleAtEpochMs.toBits()
+    return (this.subtitle == null && other.subtitle == null || this.subtitle != null && other.subtitle != null && this.subtitle == other.subtitle)
+      && (this.status == null && other.status == null || this.status != null && other.status != null && this.status == other.status)
+      && (this.startsAtEpochMs == null && other.startsAtEpochMs == null || this.startsAtEpochMs != null && other.startsAtEpochMs != null && this.startsAtEpochMs.toBits() == other.startsAtEpochMs.toBits())
+      && (this.endsAtEpochMs == null && other.endsAtEpochMs == null || this.endsAtEpochMs != null && other.endsAtEpochMs != null && this.endsAtEpochMs.toBits() == other.endsAtEpochMs.toBits())
+      && (this.progress == null && other.progress == null || this.progress != null && other.progress != null && this.progress.toBits() == other.progress.toBits())
+      && (this.payloadJson == null && other.payloadJson == null || this.payloadJson != null && other.payloadJson != null && this.payloadJson == other.payloadJson)
+      && (this.staleAtEpochMs == null && other.staleAtEpochMs == null || this.staleAtEpochMs != null && other.staleAtEpochMs != null && this.staleAtEpochMs.toBits() == other.staleAtEpochMs.toBits())
   }
 
   override fun hashCode(): Int {
-    var result = this.subtitle.hashCode()
-    result = 31 * result + this.status.hashCode()
-    result = 31 * result + this.startsAtEpochMs.hashCode()
-    result = 31 * result + this.endsAtEpochMs.hashCode()
-    result = 31 * result + this.progress.hashCode()
-    result = 31 * result + this.payloadJson.hashCode()
-    result = 31 * result + this.staleAtEpochMs.hashCode()
+    var result = (if (this.subtitle != null) this.subtitle.hashCode() else 0)
+    result = 31 * result + (if (this.status != null) this.status.hashCode() else 0)
+    result = 31 * result + (if (this.startsAtEpochMs != null) this.startsAtEpochMs.hashCode() else 0)
+    result = 31 * result + (if (this.endsAtEpochMs != null) this.endsAtEpochMs.hashCode() else 0)
+    result = 31 * result + (if (this.progress != null) this.progress.hashCode() else 0)
+    result = 31 * result + (if (this.payloadJson != null) this.payloadJson.hashCode() else 0)
+    result = 31 * result + (if (this.staleAtEpochMs != null) this.staleAtEpochMs.hashCode() else 0)
     return result
   }
 
@@ -70,7 +70,7 @@ data class LiveActivityStateInput(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(subtitle: String, status: String, startsAtEpochMs: Double, endsAtEpochMs: Double, progress: Double, payloadJson: String, staleAtEpochMs: Double): LiveActivityStateInput {
+    private fun fromCpp(subtitle: String?, status: String?, startsAtEpochMs: Double?, endsAtEpochMs: Double?, progress: Double?, payloadJson: String?, staleAtEpochMs: Double?): LiveActivityStateInput {
       return LiveActivityStateInput(subtitle, status, startsAtEpochMs, endsAtEpochMs, progress, payloadJson, staleAtEpochMs)
     }
   }

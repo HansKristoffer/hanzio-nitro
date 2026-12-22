@@ -13,7 +13,7 @@ import type {
 } from '../core/types';
 import { devIndexKey, majorsKey, policyKey, trackKey } from './config';
 import type { BundleRunner } from './fingerprint';
-import { createStorageFromEnv, type OtaStorage } from './r2';
+import { createStorageFromEnv, hasStorageCredentials, PublicReadStorage, type OtaStorage } from './r2';
 
 export interface CommandRuntime {
   storage?: OtaStorage;
@@ -24,6 +24,13 @@ export interface CommandRuntime {
 
 export function getStorage(runtime?: CommandRuntime): OtaStorage {
   return runtime?.storage ?? createStorageFromEnv(runtime?.env ?? process.env);
+}
+
+/** For commands that only read. Without credentials they use the public files behind `baseUrl`. */
+export function getReadStorage(config: OtaAppConfig, runtime?: CommandRuntime): OtaStorage {
+  const env = runtime?.env ?? process.env;
+  if (runtime?.storage || hasStorageCredentials(env)) return getStorage(runtime);
+  return new PublicReadStorage(config.baseUrl);
 }
 
 export function getNow(runtime?: CommandRuntime): Date {

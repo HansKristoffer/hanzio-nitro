@@ -63,12 +63,18 @@ function getQrTools(): HanzioQrTools | null {
   }
 }
 
+/** False without a camera, and on Android, which has no scanner here yet. */
+export function isQrScannerAvailable(): boolean {
+  return getQrTools()?.isAvailable() ?? false;
+}
+
 export function getCameraPermissionStatus(): CameraPermissionStatus {
   const status = getQrTools()?.getCameraPermissionStatus();
   if (status === 'granted' || status === 'denied') return status;
   return 'undetermined';
 }
 
+/** Always rejects on Android, so a missing scanner isn't taken for a denied permission. */
 export async function requestCameraPermission(): Promise<boolean> {
   const tools = getQrTools();
   if (!tools) return false;

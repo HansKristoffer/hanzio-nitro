@@ -40,6 +40,7 @@ namespace margelo::nitro::hanzio::photos::swift_bridge {
   void listen_Promise___HanzioPhotos__SwiftContainer_swift__Optional___HanzioPhotos__PickedPhoto_(const Promise___HanzioPhotos__SwiftContainer_swift__Optional___HanzioPhotos__PickedPhoto_& promise, std::function<void(const void* NON_NULL)> listener);
   // Distinct specializations prevent duplicate Swift metadata across module headers.
   struct ResultTag {};
+  using Result_bool = Result<bool, margelo::nitro::hanzio::photos::swift_bridge::ResultTag>;
   using Result_void = Result<void, margelo::nitro::hanzio::photos::swift_bridge::ResultTag>;
   using Result_void_ = Result<void*, margelo::nitro::hanzio::photos::swift_bridge::ResultTag>;
 } // namespace margelo::nitro::hanzio::photos::swift_bridge

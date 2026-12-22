@@ -8,7 +8,7 @@ import {
 } from './auth';
 import { orpcHermesPlugin, rewriteOrpcRestDestructuring } from './bundler';
 import { clearMemoryKVStores, cn, createKVStore, imageCacheKey, isNitroRuntimeAvailable } from './index';
-import { createMMKVPersister } from './query';
+import { createKVPersister, createMMKVPersister } from './query';
 import { backdropOpacityForDrag, rubberBandOffset, shouldDismissSheet } from './sheet';
 
 afterEach(() => {
@@ -24,11 +24,18 @@ describe('@hanskristoffer/nitro-kit core', () => {
     expect(isNitroRuntimeAvailable()).toBe(false);
   });
 
-  test('imageCacheKey strips rotating query strings', () => {
-    expect(imageCacheKey('https://cdn.example.com/a.jpg?X-Amz-Signature=123')).toBe(
-      'https://cdn.example.com/a.jpg',
-    );
-    expect(imageCacheKey('https://cdn.example.com/a.jpg')).toBe('https://cdn.example.com/a.jpg');
+  test('imageCacheKey ignores presigned signatures and keeps every other parameter', () => {
+    const photo = 'https://cdn.example.com/a.jpg';
+    expect(imageCacheKey(photo)).toBe(photo);
+    expect(imageCacheKey(`${photo}?X-Amz-Date=1&X-Amz-Expires=60&X-Amz-Signature=123`)).toBe(photo);
+    expect(imageCacheKey(`${photo}?X-Goog-Credential=c&X-Goog-Signature=123`)).toBe(photo);
+    expect(imageCacheKey(`${photo}?AWSAccessKeyId=k&Expires=60&Signature=123`)).toBe(photo);
+    expect(imageCacheKey(`${photo}?Policy=p&Signature=123&Key-Pair-Id=k`)).toBe(photo);
+
+    expect(imageCacheKey(`${photo}?w=200&X-Amz-Signature=123&v=2`)).toBe(`${photo}?w=200&v=2`);
+    for (const url of ['https://api.example.com/avatar?user=1', `${photo}?expires=never`]) {
+      expect(imageCacheKey(url)).toBe(url);
+    }
   });
 
   test('createKVStore isolates namespaces and supports getAllKeys in memory fallback', () => {
@@ -96,6 +103,55 @@ describe('@hanskristoffer/nitro-kit/auth cookie jar', () => {
     expect(formatCookieHeader(jar3, now + 10_000)).toBe('');
   });
 
+  test('ignores an expiry it cannot read instead of failing to save the cookie', () => {
+    const now = Date.UTC(2026, 5, 1);
+    for (const expiry of ['Expires=soon', 'Max-Age=abc', 'Max-Age=']) {
+      const jar = mergeSetCookie(`myapp.session_token=abc; ${expiry}`, undefined, now);
+      expect(formatCookieHeader(jar, now + 1e12)).toBe('myapp.session_token=abc');
+    }
+
+    const farAway = mergeSetCookie('myapp.session_token=abc; Max-Age=99999999999999', undefined, now);
+    expect(formatCookieHeader(farAway, now)).toBe('myapp.session_token=abc');
+
+    const fallsBack = 'myapp.session_token=abc; Max-Age=abc; Expires=Mon, 01 Jun 2026 00:01:00 GMT';
+    const jar = mergeSetCookie(fallsBack, undefined, now);
+    expect(formatCookieHeader(jar, now + 30_000)).toBe('myapp.session_token=abc');
+    expect(formatCookieHeader(jar, now + 90_000)).toBe('');
+  });
+
+  test('plugin shares the session with the auth server only', async () => {
+    const store = new Map<string, string>();
+    const plugin = createNitroCookiePlugin({
+      storage: {
+        getItem: (k) => store.get(k),
+        setItem: (k, v) => void store.set(k, v),
+        deleteItem: (k) => void store.delete(k),
+      },
+      storagePrefix: 'demo',
+      cookiePrefix: 'myapp',
+      origin: 'myapp://',
+    });
+    const actions = plugin.getActions(null, null);
+    const { init, hooks } = plugin.fetchPlugins[0]!;
+    const baseURL = 'https://api.example.com/api/auth';
+    await actions.setCookie('myapp.session_token=mine');
+
+    const own = await init('https://api.example.com/other', { baseURL });
+    expect(own.options.headers.cookie).toBe('myapp.session_token=mine');
+
+    for (const url of ['https://evil.example/sign-out', 'http://api.example.com/sign-out']) {
+      const other = await init(url, { baseURL, headers: { 'x-custom': '1' } });
+      expect(other.options.headers).toEqual({ 'x-custom': '1' });
+      expect(other.options.credentials).toBe('omit');
+
+      const headers = new Headers({ 'set-cookie': 'myapp.session_token=theirs' });
+      await hooks.onSuccess({ request: { url, baseURL }, response: { headers } });
+      // The auth server redirected to this url.
+      await hooks.onSuccess({ request: { url: baseURL, baseURL }, response: { url, headers } });
+      expect(await actions.getCookie()).toBe('myapp.session_token=mine');
+    }
+  });
+
   test('plugin captures set-auth-cookie with URL request objects and preserves Headers instances', async () => {
     const store = new Map<string, string>();
     const plugin = createNitroCookiePlugin({
@@ -115,8 +171,12 @@ describe('@hanskristoffer/nitro-kit/auth cookie jar', () => {
 
     const fetchPlugin = plugin.fetchPlugins[0]!;
     await fetchPlugin.hooks.onSuccess({
-      request: { url: new URL('https://api.example.com/api/auth/sign-in/email') },
+      request: {
+        url: new URL('https://api.example.com/api/auth/get-session'),
+        baseURL: 'https://api.example.com/api/auth',
+      },
       response: {
+        url: 'https://api.example.com/api/auth/get-session',
         headers: new Headers({
           'set-auth-cookie': '__Secure-platform.session_token=tok_abc; Path=/; Max-Age=3600',
         }),
@@ -125,6 +185,7 @@ describe('@hanskristoffer/nitro-kit/auth cookie jar', () => {
 
     const actions = plugin.getActions(null, null);
     expect(await actions.getCookie()).toBe('__Secure-platform.session_token=tok_abc');
+    expect([...store.keys()]).toEqual(['demo_cookie']);
 
     const prepared = await fetchPlugin.init('/get-session', {
       baseURL: 'https://api.example.com/api/auth',
@@ -197,6 +258,42 @@ describe('@hanskristoffer/nitro-kit/query persister', () => {
     expect(restored?.startsAt.toISOString()).toBe('2026-12-08T10:00:00.000Z');
 
     persister.removeClient();
+    expect(persister.restoreClient()).toBeUndefined();
+  });
+
+  test('writes a burst once, with the latest client, and never after removeClient', async () => {
+    const written: string[] = [];
+    let stored: string | undefined;
+    const persister = createKVPersister<number>({
+      key: 'cache',
+      throttleMs: 20,
+      store: {
+        getString: () => stored,
+        set: (_key, value) => {
+          stored = value;
+          written.push(value);
+        },
+        remove: () => {
+          stored = undefined;
+        },
+        getAllKeys: () => [],
+      },
+    });
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 40));
+
+    for (const client of [1, 2, 3]) persister.persistClient(client);
+    expect(written).toEqual([]);
+    await wait();
+    expect(written).toEqual(['3']);
+
+    persister.persistClient(4);
+    persister.flush();
+    expect(written).toEqual(['3', '4']);
+
+    persister.persistClient(5);
+    persister.removeClient();
+    await wait();
+    expect(written).toEqual(['3', '4']);
     expect(persister.restoreClient()).toBeUndefined();
   });
 });

@@ -12,13 +12,13 @@
 #include <fbjni/fbjni.h>
 #include <stdexcept>
 #include <HanzioPhotos/private/JHybridHanzioPhotosSpecJavaPart.hpp>
+#include <NitroModules/JNIConverter+Primitives.hpp>
+#include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <HanzioPhotos/private/JPickedPhoto.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
 #include <NitroModules/JNIConverter+Promise.hpp>
 #include <NitroModules/JSIConverter+JTypedPromise.hpp>
-#include <NitroModules/JNIConverter+Primitives.hpp>
-#include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <HanzioPhotos/private/JHybridHanzioPhotosSpec.hpp>
 #include <memory>
 #include <NitroModules/JNIConverter+HybridObject.hpp>
@@ -73,7 +73,8 @@ namespace margelo::nitro::hanzio::photos {
 
   public:
     // Methods
-    jni::local_ref<JTypedPromise<jni::local_ref<JOptional<JPickedPhoto>>>> pickPhoto(jdouble quality);
+    jboolean isAvailable();
+    jni::local_ref<JTypedPromise<jni::local_ref<JOptional<JPickedPhoto>>>> pickPhoto(jdouble quality, jdouble maxDimension, jboolean includeBase64);
 
   public:
     // Constructor and static members

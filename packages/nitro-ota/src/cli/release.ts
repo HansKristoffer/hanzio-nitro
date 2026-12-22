@@ -1,11 +1,10 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import {
   generateKeyPair,
   sha256Hex,
   signEnvelope,
   verifyEnvelope,
-  type GeneratedKeyPair,
 } from '../core/crypto';
 import {
   formatReleaseVersion,
@@ -25,14 +24,13 @@ import type {
 import {
   bundleKey,
   bundlePublicUrl,
-  findLockfileRoot,
   majorsKey,
   policyKey,
   readOtaConfig,
   resolveSigningKeys,
   trackKey,
 } from './config';
-import { computeFingerprint, type FingerprintResult } from './fingerprint';
+import { computeFingerprint, readPrebuilt, type FingerprintResult } from './fingerprint';
 import { checkGitAncestry, getHeadGitSha } from './git';
 import {
   getNow,
@@ -47,56 +45,30 @@ import {
 } from './manifests';
 import { withOptimisticRetry } from './r2';
 
-const RUNTIME_PATCH_FILENAME = 'nitro-ui-runtime@0.4.0.patch';
-const RUNTIME_PATCH_PACKAGE = 'nitro-ui-runtime@0.4.0';
-
-/** Generate an ECDSA P-256 signing keypair and optionally write PEM/public key files. */
-export function keygenCommand(options: { keyId?: string; outDir?: string } = {}): GeneratedKeyPair {
-  const pair = generateKeyPair(options.keyId ?? 'k1');
-  if (options.outDir) {
-    mkdirSync(options.outDir, { recursive: true });
-    writeFileSync(join(options.outDir, `${pair.keyId}.private.pem`), pair.privateKeyPem, {
-      mode: 0o600,
-    });
-    writeFileSync(join(options.outDir, `${pair.keyId}.public.txt`), `${pair.publicKeyBase64}\n`);
-  }
-  return pair;
+export interface KeygenResult {
+  keyId: string;
+  publicKeyBase64: string;
+  publicKeyPath: string;
+  privateKeyPath: string;
 }
 
 /**
- * Copy `patches/nitro-ui-runtime@0.4.0.patch` into `<lockfile-dir>/patches/`
- * and register it in `<lockfile-dir>/package.json` `patchedDependencies`.
+ * Write a new ECDSA P-256 signing keypair to two files. The private key is never returned, so it
+ * can't end up in a terminal or CI log, and an existing key is never overwritten: installed apps
+ * only accept updates signed with the key they were built with.
  */
-export function initPatchCommand(options: { root: string }): {
-  patchPath: string;
-  packageJsonPath: string;
-} {
-  const root = resolve(options.root);
-  const lockRoot = findLockfileRoot(root);
-  const sourcePatch = resolve(import.meta.dir, '../../patches', RUNTIME_PATCH_FILENAME);
-  if (!existsSync(sourcePatch)) {
-    throw new Error(`Bundled runtime patch not found at ${sourcePatch}`);
+export function keygenCommand(options: { keyId?: string; outDir: string }): KeygenResult {
+  const pair = generateKeyPair(options.keyId ?? 'k1');
+  const privateKeyPath = join(options.outDir, `${pair.keyId}.private.pem`);
+  const publicKeyPath = join(options.outDir, `${pair.keyId}.public.txt`);
+  if (existsSync(privateKeyPath) || existsSync(publicKeyPath)) {
+    throw new Error(`keygen: "${pair.keyId}" already exists in ${options.outDir}. Choose another --key-id.`);
   }
 
-  const destDir = join(lockRoot, 'patches');
-  mkdirSync(destDir, { recursive: true });
-  const destPatch = join(destDir, RUNTIME_PATCH_FILENAME);
-  copyFileSync(sourcePatch, destPatch);
-
-  const pkgJsonPath = join(lockRoot, 'package.json');
-  if (!existsSync(pkgJsonPath)) {
-    throw new Error(`Cannot find package.json at lockfile root ${pkgJsonPath}`);
-  }
-  const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf8')) as Record<string, unknown>;
-  const existing =
-    pkg.patchedDependencies && typeof pkg.patchedDependencies === 'object'
-      ? { ...(pkg.patchedDependencies as Record<string, string>) }
-      : {};
-  existing[RUNTIME_PATCH_PACKAGE] = `patches/${RUNTIME_PATCH_FILENAME}`;
-  pkg.patchedDependencies = existing;
-  writeFileSync(pkgJsonPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
-
-  return { patchPath: destPatch, packageJsonPath: pkgJsonPath };
+  mkdirSync(options.outDir, { recursive: true });
+  writeFileSync(privateKeyPath, pair.privateKeyPem, { mode: 0o600, flag: 'wx' });
+  writeFileSync(publicKeyPath, `${pair.publicKeyBase64}\n`, { flag: 'wx' });
+  return { keyId: pair.keyId, publicKeyBase64: pair.publicKeyBase64, publicKeyPath, privateKeyPath };
 }
 
 export async function fingerprintCommand(
@@ -280,6 +252,8 @@ export interface PublishOptions {
   force?: boolean;
   dryRun?: boolean;
   gitSha?: string;
+  /** Folder written by `pr-report --out-dir`. Publishes that bundle instead of building one. */
+  prebuilt?: string;
 }
 
 export interface PublishResult {
@@ -383,17 +357,23 @@ export async function publishCommand(
     );
   }
 
+  if (options.prebuilt && (!isPreview || !options.gitSha)) {
+    throw new Error('publish: --prebuilt needs --preview, and --git-sha of the commit it was built from');
+  }
+
   const storage = getStorage(runtime);
   const signingKeys = resolveSigningKeys(config, isPreview, runtime?.env);
   const gitSha = options.gitSha ?? getHeadGitSha(root);
 
-  const fp = await computeFingerprint({
-    root,
-    platform: options.platform,
-    config,
-    keepBundle: true,
-    bundleRunner: runtime?.bundleRunner,
-  });
+  const fp = options.prebuilt
+    ? readPrebuilt(options.prebuilt, options.platform)
+    : await computeFingerprint({
+        root,
+        platform: options.platform,
+        config,
+        keepBundle: true,
+        bundleRunner: runtime?.bundleRunner,
+      });
 
   if (!fp.bundleBytes || fp.bundleBytes.byteLength === 0) {
     throw new Error('publish: compiled bundle is empty');

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   getCameraPermissionStatus,
   getQrScannerHost,
+  isQrScannerAvailable,
   QrScannerView,
   requestCameraPermission,
 } from './index';
@@ -12,5 +13,6 @@ describe('@hanskristoffer/nitro-qr', () => {
     expect(typeof QrScannerView).toBe('function');
     expect(getCameraPermissionStatus()).toBe('undetermined');
     expect(await requestCameraPermission()).toBe(false);
+    expect(isQrScannerAvailable()).toBe(false);
   });
 });

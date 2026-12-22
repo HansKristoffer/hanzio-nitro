@@ -220,6 +220,22 @@ class HanzioOtaCoreTest {
       assertEquals("rolled_back", bootAfterTwoFails.launchStatus)
       assertEquals(sha11, bootAfterTwoFails.activeSha256)
 
+      // A staged release that was withdrawn never starts.
+      val withdrawn = "bundle-withdrawn".toByteArray()
+      storeAfterCrash.stageDownloadedBundle(HanzioOtaCrypto.sha256Hex(withdrawn), "1.9", withdrawn.size, withdrawn)
+      storeAfterCrash.clearStagedTarget()
+      assertEquals(sha11, HanzioOtaStore(dir, cfg1).selectBundleForLaunch().activeSha256)
+
+      // A bundle that is still on disk is staged without a download, unless the file is damaged.
+      assertTrue(storeAfterCrash.stageExistingBundle(sha11, "1.1"))
+      assertEquals(sha11, storeAfterCrash.currentSnapshot().state.stagedTargetSha256)
+      storeAfterCrash.clearStagedTarget()
+      val leftover = HanzioOtaCrypto.sha256Hex(withdrawn)
+      storeAfterCrash.bundleFile("fp_1", leftover).writeText("damaged")
+      assertFalse(storeAfterCrash.stageExistingBundle(leftover, "1.9"))
+      assertFalse(storeAfterCrash.stageExistingBundle("0".repeat(64), "9.9"))
+      assertNull(storeAfterCrash.currentSnapshot().state.stagedTargetSha256)
+
       // Late markReady ignored when rollbackPending is true.
       val bytes14 = "bundle-1.4".toByteArray()
       val sha14 = HanzioOtaCrypto.sha256Hex(bytes14)
@@ -337,6 +353,71 @@ class HanzioOtaCoreTest {
       assertTrue(savedId.isNotEmpty())
     } finally {
       dir.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun confirmedBundleThatKeepsFailingIsRolledBackAfterFiveLaunches() {
+    val cfg = HanzioOtaStampedConfig(
+      app = "demo",
+      baseUrl = "https://ota.example.com",
+      channel = "production",
+      platform = "android",
+      major = 1,
+      fingerprint = "fp_1",
+      buildId = "sha1:t1",
+      allowDevMenu = false,
+      publicKeys = mapOf("k1" to "pub"),
+    )
+    val bytes = "bundle-1.1".toByteArray()
+    val sha = HanzioOtaCrypto.sha256Hex(bytes)
+
+    // Each new store is a new process. A failing launch ends without markReady.
+    fun failsAfterMount(store: HanzioOtaStore) {
+      store.markEvaluationSucceeded()
+      assertFalse(store.recordForegroundMount())
+    }
+    val failures = listOf<(HanzioOtaStore) -> Unit>({ /* dies while the bundle starts */ }, ::failsAfterMount)
+
+    for (fail in failures) {
+      val dir = Files.createTempDirectory("hanzio-ota-kt-loop-").toFile()
+      try {
+        val first = HanzioOtaStore(dir, cfg)
+        first.stageDownloadedBundle(sha, "1.1", bytes.size, bytes)
+        first.selectBundleForLaunch()
+        first.markEvaluationSucceeded()
+        first.recordForegroundMount()
+        first.markReady()
+
+        fun launch(): HanzioOtaStore = HanzioOtaStore(dir, cfg).also {
+          assertEquals(sha, it.selectBundleForLaunch().activeSha256)
+        }
+
+        // Four bad launches in a row are fine if the next one works.
+        repeat(4) { fail(launch()) }
+        launch().run {
+          markEvaluationSucceeded()
+          recordForegroundMount()
+          markReady()
+        }
+
+        // So are launches where the user leaves before the app calls markReady.
+        repeat(10) {
+          val store = launch()
+          store.markEvaluationSucceeded()
+          store.recordForegroundMount()
+          store.markLeftForeground()
+        }
+
+        repeat(5) { fail(launch()) }
+        val recovered = HanzioOtaStore(dir, cfg)
+        val selection = recovered.selectBundleForLaunch()
+        assertNull(selection.bundleFile)
+        assertEquals("rolled_back", selection.launchStatus)
+        assertEquals(listOf(sha), recovered.currentSnapshot().state.blacklistedSha256s)
+      } finally {
+        dir.deleteRecursively()
+      }
     }
   }
 }

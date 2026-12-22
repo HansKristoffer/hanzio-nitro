@@ -20,6 +20,14 @@ namespace margelo::nitro::hanzio::qr {
 
   // Methods
 
+  bool HybridHanzioQrToolsSpecSwift::isAvailable() {
+    auto __result = _swiftPart.isAvailable();
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
   swift::String HybridHanzioQrToolsSpecSwift::getCameraPermissionStatus() {
     auto __result = receiveSwiftResult<swift::String>([&](const void* __onResult) {
       return _swiftPart.getCameraPermissionStatus(__onResult);
@@ -52,6 +60,7 @@ namespace margelo::nitro::hanzio::qr {
 
   const std::shared_ptr<const HybridClass>& HybridHanzioQrToolsSpecSwift::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
+      clazz.registerHybridMethod("isAvailable", &HybridHanzioQrToolsSpecSwift::isAvailable);
       clazz.registerHybridMethod("getCameraPermissionStatus", &HybridHanzioQrToolsSpecSwift::getCameraPermissionStatus);
       clazz.registerHybridMethod("requestCameraPermission", &HybridHanzioQrToolsSpecSwift::requestCameraPermission);
       clazz.registerHybridConstructor(&HybridHanzioQrToolsSpecSwift::constructor);

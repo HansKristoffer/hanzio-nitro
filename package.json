@@ -10,7 +10,9 @@
     "codegen": "bun scripts/codegen.ts",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun test --isolate",
-    "check": "bun run codegen && bun run typecheck && bun run test"
+    "check": "bun run codegen && bun run typecheck && bun run test",
+    "check:android": "bun scripts/native-check.ts android",
+    "check:ios": "bun scripts/native-check.ts ios"
   },
   "devDependencies": {
     "@nucss/core": "0.1.0",
@@ -18,7 +20,6 @@
     "@types/react": "19.3.0",
     "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
     "nitro-mmkv": "0.4.0",
-    "nitro-ui-glass": "0.4.0",
     "nitro-ui-renderer": "0.4.0",
     "nitrogen": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
     "react": "19.3.0",

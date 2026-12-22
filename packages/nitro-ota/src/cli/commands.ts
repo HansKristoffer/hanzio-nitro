@@ -9,7 +9,6 @@ export {
 } from './report';
 export {
   fingerprintCommand,
-  initPatchCommand,
   keygenCommand,
   pruneCommand,
   publishCommand,
@@ -17,6 +16,7 @@ export {
   rollbackCommand,
   stampCommand,
   syncPolicyCommand,
+  type KeygenResult,
   type PublishOptions,
   type PublishResult,
   type ReserveMajorResult,

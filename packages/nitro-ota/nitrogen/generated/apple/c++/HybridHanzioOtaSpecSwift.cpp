@@ -71,6 +71,13 @@ namespace margelo::nitro::hanzio::ota {
     }
   }
 
+  void HybridHanzioOtaSpecSwift::clearStagedTarget() {
+    auto __result = _swiftPart.clearStagedTarget();
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
   void HybridHanzioOtaSpecSwift::applyStagedAndReload() {
     auto __result = _swiftPart.applyStagedAndReload();
     if (__result.hasError()) [[unlikely]] {
@@ -133,6 +140,7 @@ namespace margelo::nitro::hanzio::ota {
       clazz.registerHybridMethod("fetchVerifiedManifests", &HybridHanzioOtaSpecSwift::fetchVerifiedManifests);
       clazz.registerHybridMethod("downloadRelease", &HybridHanzioOtaSpecSwift::downloadRelease);
       clazz.registerHybridMethod("stageRevertToEmbedded", &HybridHanzioOtaSpecSwift::stageRevertToEmbedded);
+      clazz.registerHybridMethod("clearStagedTarget", &HybridHanzioOtaSpecSwift::clearStagedTarget);
       clazz.registerHybridMethod("applyStagedAndReload", &HybridHanzioOtaSpecSwift::applyStagedAndReload);
       clazz.registerHybridMethod("sha256Hex", &HybridHanzioOtaSpecSwift::sha256Hex);
       clazz.registerHybridMethod("fetchDevIndex", &HybridHanzioOtaSpecSwift::fetchDevIndex);

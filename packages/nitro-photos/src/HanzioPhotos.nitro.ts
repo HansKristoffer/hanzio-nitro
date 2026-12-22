@@ -4,6 +4,7 @@ export * from '#nitro/HanzioPhotos';
 
 export interface PickedPhoto {
   uri: string;
+  /** Empty when picked with `includeBase64: false`. */
   base64: string;
   width: number;
   height: number;
@@ -14,5 +15,11 @@ export interface PickedPhoto {
 @Android({ language: 'kotlin', implementation: { className: 'HybridHanzioPhotos' } })
 export declare class HanzioPhotos extends HybridObject {
   public constructor();
-  pickPhoto(quality: number): Promise<PickedPhoto | undefined>;
+  isAvailable(): boolean;
+  /** `maxDimension` 0 keeps the original size. */
+  pickPhoto(
+    quality: number,
+    maxDimension: number,
+    includeBase64: boolean,
+  ): Promise<PickedPhoto | undefined>;
 }

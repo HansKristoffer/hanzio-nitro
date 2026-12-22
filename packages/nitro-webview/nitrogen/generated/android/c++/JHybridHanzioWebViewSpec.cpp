@@ -10,11 +10,12 @@
 #include <NitroModules/JSIConverter+JString.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
-#include <HanzioWebView/private/JCallback_void_std__string.hpp>
+#include <HanzioWebView/private/JCallback_void_std__string_std__string.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
 #include <HanzioWebView/private/JCallback_bool_std__string.hpp>
+#include <HanzioWebView/private/JCallback_void_std__string.hpp>
 #include <HanzioWebView/private/JCallback_void_double_std__string.hpp>
 #include <HanzioWebView/private/JCallback_void.hpp>
 #include <memory>
@@ -148,13 +149,13 @@ namespace margelo::nitro::hanzio::webview {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jboolean /* opensLinksExternally */)>("setOpensLinksExternally");
     __method(_javaPart, CxxPart::getClass(), opensLinksExternally);
   }
-  jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>> JHybridHanzioWebViewSpec::getOnMessage() {
-    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>>()>("getOnMessage");
+  jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string_std__string::JavaPart>>> JHybridHanzioWebViewSpec::getOnMessage() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string_std__string::JavaPart>>>()>("getOnMessage");
     auto __result = __method(_javaPart, CxxPart::getClass());
     return __result;
   }
-  void JHybridHanzioWebViewSpec::setOnMessage(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>>& onMessage) {
-    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string::JavaPart>>> /* onMessage */)>("setOnMessage");
+  void JHybridHanzioWebViewSpec::setOnMessage(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string_std__string::JavaPart>>>& onMessage) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_void_std__string_std__string::JavaPart>>> /* onMessage */)>("setOnMessage");
     __method(_javaPart, CxxPart::getClass(), onMessage);
   }
   jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::webview::JCallback_bool_std__string::JavaPart>>> JHybridHanzioWebViewSpec::getOnNavigationUrl() {

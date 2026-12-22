@@ -2,6 +2,7 @@ package com.margelo.nitro.hanzio.qr
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.util.Log
 import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
 import com.margelo.nitro.core.Callback
@@ -20,6 +21,7 @@ class HybridHanzioQrScannerView private constructor(
 
   init {
     nativeState.bind(this)
+    Log.w("HanzioQr", "QrScannerView is not supported on Android yet and stays empty")
   }
 
   override fun setOnScan(listener: Callback<(data: String) -> Unit>?) {
@@ -35,6 +37,8 @@ class HybridHanzioQrScannerView private constructor(
 }
 
 class HybridHanzioQrTools : HybridHanzioQrToolsSpec() {
+  override fun isAvailable(): Boolean = false
+
   override fun getCameraPermissionStatus(): String {
     val granted = ContextCompat.checkSelfPermission(
       AndroidHost.context,
@@ -43,8 +47,9 @@ class HybridHanzioQrTools : HybridHanzioQrToolsSpec() {
     return if (granted) "granted" else "undetermined"
   }
 
+  /** Resolving with `false` would look as if the user had refused the camera. */
   override fun requestCameraPermission(): Promise<Boolean> = Promise.async {
-    getCameraPermissionStatus() == "granted"
+    throw UnsupportedOperationException("Scanning codes is not supported on Android yet")
   }
 
   companion object : HybridHanzioQrToolsSpec.Companion {

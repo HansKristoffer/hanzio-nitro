@@ -7,3 +7,6 @@ coverage/
 dist/
 .gradle/
 packages/nitro-ota/android-tests/build/
+native-check/.nitro/
+native-check/android/
+native-check/ios/

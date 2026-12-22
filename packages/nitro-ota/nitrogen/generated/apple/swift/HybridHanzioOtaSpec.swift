@@ -22,6 +22,7 @@ public protocol HybridHanzioOtaSpec_protocol: HybridHanzioOtaSpec_base, HybridOb
   func fetchVerifiedManifests() throws -> any Promise<NativeVerifiedFetch>
   func downloadRelease(sha256: String) throws -> any Promise<Bool>
   func stageRevertToEmbedded() throws -> Void
+  func clearStagedTarget() throws -> Void
   func applyStagedAndReload() throws -> Void
   func sha256Hex(input: String) throws -> String
   func fetchDevIndex() throws -> any Promise<String>

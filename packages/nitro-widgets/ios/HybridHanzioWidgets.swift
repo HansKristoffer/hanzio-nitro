@@ -22,6 +22,7 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
   private var pushToStartCallback: (any Callback<(String), Void>)?
   private var tokenTasks: [String: Task<Void, Never>] = [:]
   private var pushToStartTask: Task<Void, Never>?
+  private var lastUpdate: Task<Bool, Never>?
 
   deinit {
     for task in tokenTasks.values {
@@ -85,7 +86,7 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
   }
 
   func hasInstalledWidget(kind: String) throws -> any Promise<Bool> {
-    Promise.async {
+    return .async {
       #if canImport(WidgetKit)
         return await withCheckedContinuation { continuation in
           WidgetCenter.shared.getCurrentConfigurations { result in
@@ -116,7 +117,7 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
   }
 
   func startLiveActivity(input: StartLiveActivityInput) throws -> any Promise<LiveActivityHandle> {
-    Promise.async {
+    return .async {
       #if canImport(ActivityKit) && os(iOS)
         guard #available(iOS 16.2, *) else {
           throw NSError(
@@ -159,37 +160,71 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
     activityId: String,
     state: LiveActivityStateInput
   ) throws -> any Promise<Bool> {
-    Promise.async {
-      #if canImport(ActivityKit) && os(iOS)
-        guard #available(iOS 16.2, *) else { return false }
-        guard let activity = Activity<HanzioLiveActivityAttributes>.activities.first(
-          where: { $0.id == activityId }
-        ) else {
-          return false
-        }
-        let next = HanzioLiveActivityAttributes.ContentState(
-          subtitle: state.subtitle,
-          status: state.status,
-          startsAtEpochMs: state.startsAtEpochMs > 0 ? state.startsAtEpochMs : nil,
-          endsAtEpochMs: state.endsAtEpochMs > 0 ? state.endsAtEpochMs : nil,
-          progress: state.progress >= 0 ? state.progress : nil,
-          payloadJson: state.payloadJson
-        )
-        let staleDate = state.staleAtEpochMs > 0
-          ? Date(timeIntervalSince1970: state.staleAtEpochMs / 1000.0)
-          : next.endsAtDate
-        await activity.update(ActivityContent(state: next, staleDate: staleDate))
-        return true
-      #else
-        _ = activityId
-        _ = state
-        return false
-      #endif
+    // Every update builds on the one before it, so a caller that doesn't await them loses nothing.
+    let previous = lastUpdate
+    let update = Task { () -> Bool in
+      _ = await previous?.value
+      return await Self.applyUpdate(state, to: activityId)
     }
+    lastUpdate = update
+    return .async { await update.value }
   }
 
+  private static func applyUpdate(
+    _ state: LiveActivityStateInput,
+    to activityId: String
+  ) async -> Bool {
+    #if canImport(ActivityKit) && os(iOS)
+      guard #available(iOS 16.2, *) else { return false }
+      guard let activity = Activity<HanzioLiveActivityAttributes>.activities.first(
+        where: { $0.id == activityId }
+      ) else {
+        return false
+      }
+      var next = activity.content.state
+      var staleDate = activity.content.staleDate
+      if let subtitle = state.subtitle { next.subtitle = subtitle }
+      if let status = state.status { next.status = status }
+      if let startsAt = state.startsAtEpochMs { next.startsAtEpochMs = startsAt > 0 ? startsAt : nil }
+      if let endsAt = state.endsAtEpochMs {
+        next.endsAtEpochMs = endsAt > 0 ? endsAt : nil
+        staleDate = next.endsAtDate
+      }
+      if let progress = state.progress { next.progress = progress >= 0 ? progress : nil }
+      if let payloadJson = state.payloadJson { next.payloadJson = payloadJson }
+      if let staleAt = state.staleAtEpochMs {
+        staleDate = staleAt > 0 ? Date(timeIntervalSince1970: staleAt / 1000.0) : nil
+      }
+      await activity.update(ActivityContent(state: next, staleDate: staleDate))
+      // iOS reports the new content back a moment later, and the next update builds on it.
+      for _ in 0..<50 where !isReported(next, staleDate, by: activity) {
+        try? await Task.sleep(nanoseconds: 20_000_000)
+      }
+      return true
+    #else
+      _ = activityId
+      _ = state
+      return false
+    #endif
+  }
+
+  #if canImport(ActivityKit) && os(iOS)
+  @available(iOS 16.2, *)
+  private static func isReported(
+    _ state: HanzioLiveActivityAttributes.ContentState,
+    _ staleDate: Date?,
+    by activity: Activity<HanzioLiveActivityAttributes>
+  ) -> Bool {
+    let content = activity.content
+    return content.state == state
+      && content.staleDate?.timeIntervalSince1970.rounded() == staleDate?.timeIntervalSince1970.rounded()
+  }
+  #endif
+
   func endLiveActivity(activityId: String, dismissalPolicy: String) throws -> any Promise<Bool> {
-    Promise.async {
+    let update = lastUpdate
+    return .async {
+      _ = await update?.value
       #if canImport(ActivityKit) && os(iOS)
         guard #available(iOS 16.2, *) else { return false }
         guard let activity = Activity<HanzioLiveActivityAttributes>.activities.first(
@@ -211,7 +246,9 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
   }
 
   func endAllLiveActivities() throws -> any Promise<Void> {
-    Promise.async {
+    let update = lastUpdate
+    return .async {
+      _ = await update?.value
       #if canImport(ActivityKit) && os(iOS)
         guard #available(iOS 16.2, *) else { return }
         for activity in Activity<HanzioLiveActivityAttributes>.activities {

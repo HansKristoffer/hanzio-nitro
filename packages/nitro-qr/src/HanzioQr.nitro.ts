@@ -16,6 +16,7 @@ export declare class HanzioQrScannerView extends View {
 @Android({ language: 'kotlin', implementation: { className: 'HybridHanzioQrTools' } })
 export declare class HanzioQrTools extends HybridObject {
   public constructor();
+  isAvailable(): boolean;
   /** `'granted'`, `'denied'`, or `'undetermined'`. */
   getCameraPermissionStatus(): string;
   requestCameraPermission(): Promise<boolean>;

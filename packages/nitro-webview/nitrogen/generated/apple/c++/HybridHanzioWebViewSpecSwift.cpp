@@ -74,11 +74,11 @@ namespace margelo::nitro::hanzio::webview {
     return _swiftPart.setOpensLinksExternally(opensLinksExternally);
   }
 
-  swift::Optional<Callback<void(const swift::String&)>> HybridHanzioWebViewSpecSwift::getOnMessage() {
+  swift::Optional<Callback<void(const swift::String&, const swift::String&)>> HybridHanzioWebViewSpecSwift::getOnMessage() {
     return _swiftPart.getOnMessage();
   }
 
-  void HybridHanzioWebViewSpecSwift::setOnMessage(const swift::Optional<Callback<void(const swift::String&)>>& onMessage) {
+  void HybridHanzioWebViewSpecSwift::setOnMessage(const swift::Optional<Callback<void(const swift::String&, const swift::String&)>>& onMessage) {
     return _swiftPart.setOnMessage(onMessage);
   }
 

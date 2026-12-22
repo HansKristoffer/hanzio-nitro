@@ -13,7 +13,7 @@ interface NativeWebViewHostProps extends SharedViewProps {
   scrollEnabled?: boolean;
   nested?: boolean;
   opensLinksExternally?: boolean;
-  onMessage?: (data: string) => void;
+  onMessage?: (data: string, origin: string) => void;
   onNavigationUrl?: (url: string) => boolean;
   onLoadEnd?: (url: string) => void;
   onLoadError?: (statusCode: number, message: string) => void;
@@ -93,7 +93,13 @@ export interface WebViewProps {
   scrollEnabled?: boolean;
   nested?: boolean;
   opensLinksExternally?: boolean;
-  onMessage?: (data: string) => void;
+  /**
+   * The page called `window.ReactNativeWebView.postMessage(text)`. Frames inside
+   * the page can't. If the page can navigate elsewhere, check `origin` before you
+   * trust the message. It is `'null'` for `html` without a `baseUrl`, and empty
+   * if an outdated Android WebView can't tell who sent it, a frame included.
+   */
+  onMessage?: (data: string, origin: string) => void;
   onShouldStartLoadWithRequest?: (url: string) => boolean;
   onLoadEnd?: (url: string) => void;
   onError?: (statusCode: number, message: string) => void;
