@@ -47,24 +47,38 @@ bun run nitro-ui prepare
 
 ### iOS `AppDelegate` / `SceneDelegate` wiring (optional, for deep links & APNs)
 
-Import `HanzioDevice` in your host app's `AppDelegate.swift` and `SceneDelegate.swift`:
-
 ```swift
+// In AppDelegate.swift:
 import HanzioDevice
 
-// In AppDelegate:
 func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
   HanzioDeviceEvents.setDevicePushToken(deviceToken)
 }
 
-func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
-  HanzioDeviceEvents.handleIncomingUrl(url)
-  return true
+// In SceneDelegate.swift:
+import HanzioDevice
+import UIKit
+
+// A link that starts the app. `getInitialUrl()` returns it.
+override func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+  if let url = options.urlContexts.first?.url ?? options.userActivities.first?.webpageURL {
+    HanzioDeviceEvents.handleIncomingUrl(url)
+  }
+  super.scene(scene, willConnectTo: session, options: options)
 }
 
-// In SceneDelegate:
-func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-  if let url = URLContexts.first?.url {
+// Links to the running app, first the app's own scheme and then universal links. They go to `subscribeIncomingUrl`.
+// Before NitroUI 0.7, leave out `override` and the `super` line in these two.
+override func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
+  super.scene(scene, openURLContexts: contexts)
+  if let url = contexts.first?.url {
+    HanzioDeviceEvents.handleIncomingUrl(url)
+  }
+}
+
+override func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+  super.scene(scene, continue: userActivity)
+  if let url = userActivity.webpageURL {
     HanzioDeviceEvents.handleIncomingUrl(url)
   }
 }
