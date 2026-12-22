@@ -12,8 +12,13 @@ export type FetchInit = NonNullable<Parameters<typeof fetch>[1]>;
  */
 export function abortAfter(signal: AbortSignal | null | undefined, ms: number): TimeoutSignal {
   const controller = new AbortController();
+  const clear = () => {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+  };
   const abort = () => {
-    if (!controller.signal.aborted) controller.abort();
+    clear();
+    controller.abort();
   };
   const timer = setTimeout(abort, ms);
 
@@ -23,13 +28,7 @@ export function abortAfter(signal: AbortSignal | null | undefined, ms: number): 
     signal?.addEventListener('abort', abort, { once: true });
   }
 
-  return {
-    signal: controller.signal,
-    clear: () => {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', abort);
-    },
-  };
+  return { signal: controller.signal, clear };
 }
 
 export interface FetchWithTimeoutInit extends FetchInit {
@@ -38,7 +37,9 @@ export interface FetchWithTimeoutInit extends FetchInit {
 
 /**
  * Drop-in `fetch` wrapper that aborts after `timeoutMs` while respecting any
- * caller-supplied `AbortSignal`.
+ * caller-supplied `AbortSignal`. Both cover the body too, so a server that sends
+ * headers and then stalls cannot hang `response.json()`. For a long stream, use
+ * `abortAfter` and call `clear()` once the headers are in.
  */
 export function fetchWithTimeout(
   input: FetchInput,
@@ -49,5 +50,8 @@ export function fetchWithTimeout(
     return fetch(input, { ...rest, signal });
   }
   const deadline = abortAfter(signal, timeoutMs);
-  return fetch(input, { ...rest, signal: deadline.signal }).finally(deadline.clear);
+  return fetch(input, { ...rest, signal: deadline.signal }).catch((error: unknown) => {
+    deadline.clear();
+    throw error;
+  });
 }
