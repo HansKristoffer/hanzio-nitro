@@ -51,6 +51,8 @@ export interface OtaStampedConfig {
   fingerprint: string;
   /** Unique native build stamp ("<gitSha>:<isoTimestamp>") so build-number re-uploads reset stale OTAs. */
   buildId: string;
+  /** Newest release on this channel whose commit this build already contains, as in `releaseId`. */
+  includedRelease?: string;
   /** True only on staging/internal builds (--allow-dev-menu); hard-refused on productionChannel. */
   allowDevMenu: boolean;
   /** Production/staging trusted public keys. */

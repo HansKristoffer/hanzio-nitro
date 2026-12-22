@@ -560,4 +560,19 @@ class HanzioOtaCoreTest {
       dir.deleteRecursively()
     }
   }
+
+  @Test
+  fun readsTheConfigThatStampWrites() {
+    fun config(extra: String) = HanzioOtaStampedConfig.fromJson(
+      """{"schema":1,"app":"demo","baseUrl":"https://ota.example.com","channel":"production",
+        "platform":"android","major":1,"fingerprint":"fp_1","buildId":"sha1:t1",$extra
+        "allowDevMenu":false,"publicKeys":{"k1":"pub"},"bootWatchdogMs":10000}""",
+    )
+    assertEquals("abc", config(""""includedRelease":"abc",""")?.includedRelease)
+
+    // The first build of a major has nothing to include.
+    val first = config("")
+    assertEquals("fp_1", first?.fingerprint)
+    assertNull(first?.includedRelease)
+  }
 }

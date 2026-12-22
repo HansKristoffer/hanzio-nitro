@@ -42,7 +42,8 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
       stagedTargetSha256: st.stagedTargetSha256 ?? "",
       blacklistedSha256sJson: blacklistJson,
       cachedMinMajor: Double(st.cachedMinMajor),
-      cachedStoreUrl: st.cachedStoreUrl ?? ""
+      cachedStoreUrl: st.cachedStoreUrl ?? "",
+      includedRelease: config?.includedRelease ?? ""
     )
   }
 

@@ -39,6 +39,7 @@ export interface NativeOtaState {
   blacklistedSha256sJson: string;
   cachedMinMajor: number;
   cachedStoreUrl: string;
+  includedRelease: string;
 }
 
 export interface NativeVerifiedFetch {
@@ -216,6 +217,7 @@ export function wrapNativeOta(native: HanzioOtaNative): OtaClient {
         policy,
         cachedMinMajor: Math.floor(rawAfter.cachedMinMajor),
         cachedStoreUrl: rawAfter.cachedStoreUrl.length > 0 ? rawAfter.cachedStoreUrl : null,
+        includedRelease: rawAfter.includedRelease.length > 0 ? rawAfter.includedRelease : null,
         track,
         offline: fetched.offline,
         sha256Hex: (input) => native.sha256Hex(input),

@@ -66,6 +66,14 @@ export function isReleaseEligibleForRollout(
   return computeRolloutBucketFromSha256Hex(digest) < rollout;
 }
 
+/**
+ * Identifies one published release. An older commit or bundle that is published again gets a new
+ * `minor`, and every channel counts its own.
+ */
+export function releaseId(release: Pick<OtaRelease, 'minor' | 'gitSha' | 'sha256'>): string {
+  return `${release.minor}:${release.gitSha}:${release.sha256}`;
+}
+
 export interface SelectionInput {
   disabled: boolean;
   major: number;
@@ -78,7 +86,9 @@ export interface SelectionInput {
   policy: Pick<OtaPolicyPayload, 'minMajor' | 'storeUrl'> | null;
   cachedMinMajor: number;
   cachedStoreUrl: string | null;
-  track: Pick<OtaTrackPayload, 'major' | 'releases' | 'revertMandatory'> | null;
+  /** The release that is already in this store build, as in `releaseId`. */
+  includedRelease: string | null;
+  track: Pick<OtaTrackPayload, 'major' | 'releases' | 'lastMinor' | 'revertMandatory'> | null;
   offline: boolean;
   sha256Hex: (input: string) => string;
 }
@@ -144,25 +154,33 @@ export function selectOtaAction(input: SelectionInput): OtaCheckResult {
     // Pinned release no longer exists on track or was blacklisted -> fall through to normal selection.
   }
 
-  // 3. Normal selection: pick the first eligible, non-blacklisted release on the track. The active
-  // one always counts, so only a rollback takes it away and never a lower rollout.
-  const selected = input.track.releases.find(
+  // 3. Normal selection: pick the first eligible, non-blacklisted release on the track. What this
+  // device already has always counts, so a lower rollout or a new store build never sends it back.
+  // Only a rollback does: the build stops counting once a release after the one in it is gone from
+  // the track, because it can contain that one too.
+  const { releases, lastMinor } = input.track;
+  const included = releases.find(
+    (release, index) =>
+      releaseId(release) === input.includedRelease && index === lastMinor - release.minor,
+  );
+  const selected = releases.find(
     (release) =>
-      !blacklisted.has(release.sha256) &&
-      (release.sha256 === input.activeSha256 ||
-        isReleaseEligibleForRollout(input.installId, release, input.sha256Hex)),
+      release === included ||
+      (!blacklisted.has(release.sha256) &&
+        (release.sha256 === input.activeSha256 ||
+          isReleaseEligibleForRollout(input.installId, release, input.sha256Hex))),
   );
 
-  if (!selected) {
+  if (selected && selected.sha256 === input.activeSha256) {
+    return { status: 'up-to-date' };
+  }
+
+  // Only the embedded bundle is left, or it is the one that has the selected release.
+  if (!selected || selected === included) {
     if (input.activeSha256 === null) {
       return { status: 'up-to-date' };
     }
-    // Track has no eligible release (e.g. rolled back to embedded).
     return { status: 'revert-to-embedded', mandatory: Boolean(input.track.revertMandatory) };
-  }
-
-  if (selected.sha256 === input.activeSha256) {
-    return { status: 'up-to-date' };
   }
 
   return {

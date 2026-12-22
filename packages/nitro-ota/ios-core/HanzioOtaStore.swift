@@ -18,6 +18,8 @@ public struct HanzioOtaStampedConfig: Codable, Equatable, Sendable {
   public let publicKeys: [String: String]
   public let previewPublicKeys: [String: String]?
   public let bootWatchdogMs: Int
+  /// The release that is already in this build.
+  public let includedRelease: String?
 
   public init(
     schema: Int = 1,
@@ -31,7 +33,8 @@ public struct HanzioOtaStampedConfig: Codable, Equatable, Sendable {
     allowDevMenu: Bool,
     publicKeys: [String: String],
     previewPublicKeys: [String: String]? = nil,
-    bootWatchdogMs: Int = 10_000
+    bootWatchdogMs: Int = 10_000,
+    includedRelease: String? = nil
   ) {
     self.schema = schema
     self.app = app
@@ -45,6 +48,7 @@ public struct HanzioOtaStampedConfig: Codable, Equatable, Sendable {
     self.publicKeys = publicKeys
     self.previewPublicKeys = previewPublicKeys
     self.bootWatchdogMs = bootWatchdogMs
+    self.includedRelease = includedRelease
   }
 }
 

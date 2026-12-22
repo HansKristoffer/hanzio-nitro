@@ -22,10 +22,10 @@ namespace margelo::nitro::hanzio::ota {
   struct JNativeOtaState final : public jni::JavaClass<JNativeOtaState> {
     static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/hanzio/ota/NativeOtaState;";
 
-    static jni::local_ref<JNativeOtaState> create(jni::alias_ref<jni::JString> activeSha256, jni::alias_ref<jni::JString> activeVersion, jdouble major, jni::alias_ref<jni::JString> fingerprint, jni::alias_ref<jni::JString> channel, jni::alias_ref<jni::JString> defaultChannel, jboolean allowDevMenu, jni::alias_ref<jni::JString> pinnedSha256, jni::alias_ref<jni::JString> installId, jni::alias_ref<jni::JString> launchStatus, jni::alias_ref<jni::JString> rolledBackSha256, jni::alias_ref<jni::JString> rolledBackVersion, jni::alias_ref<jni::JString> stagedTargetSha256, jni::alias_ref<jni::JString> blacklistedSha256sJson, jdouble cachedMinMajor, jni::alias_ref<jni::JString> cachedStoreUrl) {
+    static jni::local_ref<JNativeOtaState> create(jni::alias_ref<jni::JString> activeSha256, jni::alias_ref<jni::JString> activeVersion, jdouble major, jni::alias_ref<jni::JString> fingerprint, jni::alias_ref<jni::JString> channel, jni::alias_ref<jni::JString> defaultChannel, jboolean allowDevMenu, jni::alias_ref<jni::JString> pinnedSha256, jni::alias_ref<jni::JString> installId, jni::alias_ref<jni::JString> launchStatus, jni::alias_ref<jni::JString> rolledBackSha256, jni::alias_ref<jni::JString> rolledBackVersion, jni::alias_ref<jni::JString> stagedTargetSha256, jni::alias_ref<jni::JString> blacklistedSha256sJson, jdouble cachedMinMajor, jni::alias_ref<jni::JString> cachedStoreUrl, jni::alias_ref<jni::JString> includedRelease) {
       static const auto clazz = javaClassStatic();
-      static const auto create = clazz->getStaticMethod<JNativeOtaState(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jdouble, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jboolean, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jdouble, jni::alias_ref<jni::JString>)>("fromCpp");
-      return create(clazz, activeSha256, activeVersion, major, fingerprint, channel, defaultChannel, allowDevMenu, pinnedSha256, installId, launchStatus, rolledBackSha256, rolledBackVersion, stagedTargetSha256, blacklistedSha256sJson, cachedMinMajor, cachedStoreUrl);
+      static const auto create = clazz->getStaticMethod<JNativeOtaState(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jdouble, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jboolean, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jdouble, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>)>("fromCpp");
+      return create(clazz, activeSha256, activeVersion, major, fingerprint, channel, defaultChannel, allowDevMenu, pinnedSha256, installId, launchStatus, rolledBackSha256, rolledBackVersion, stagedTargetSha256, blacklistedSha256sJson, cachedMinMajor, cachedStoreUrl, includedRelease);
     }
 
     jni::local_ref<jni::JString> getActiveSha256() const {
@@ -105,6 +105,11 @@ namespace margelo::nitro::hanzio::ota {
 
     jni::local_ref<jni::JString> getCachedStoreUrl() const {
       static const auto field = javaClassStatic()->getField<jni::JString>("cachedStoreUrl");
+      return getFieldValue(field);
+    }
+
+    jni::local_ref<jni::JString> getIncludedRelease() const {
+      static const auto field = javaClassStatic()->getField<jni::JString>("includedRelease");
       return getFieldValue(field);
     }
   };

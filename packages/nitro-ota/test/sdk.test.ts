@@ -86,6 +86,7 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
       blacklistedSha256sJson: '[]',
       cachedMinMajor: 2,
       cachedStoreUrl: 'https://apps.apple.com/app/id1',
+      includedRelease: '',
     };
     let nextFetch = { policyJson: '', trackJson: '', offline: true, verificationError: '' };
     const calls: string[] = [];
@@ -208,6 +209,7 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
         blacklistedSha256sJson: '[]',
         cachedMinMajor: 0,
         cachedStoreUrl: '',
+        includedRelease: '',
       }),
       fetchVerifiedManifests: async () => fetched,
       clearStagedTarget: () => {

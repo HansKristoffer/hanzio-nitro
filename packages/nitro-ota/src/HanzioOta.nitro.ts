@@ -35,6 +35,8 @@ export interface NativeOtaState {
   cachedMinMajor: number;
   /** Offline-cached storeUrl paired with cachedMinMajor (empty string when none). */
   cachedStoreUrl: string;
+  /** Release this build already contains, from hanzio-ota.json (empty string when none). */
+  includedRelease: string;
 }
 
 export interface NativeVerifiedFetch {

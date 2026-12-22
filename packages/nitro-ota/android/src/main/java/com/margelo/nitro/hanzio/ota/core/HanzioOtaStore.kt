@@ -24,6 +24,8 @@ data class HanzioOtaStampedConfig(
   val publicKeys: Map<String, String>,
   val previewPublicKeys: Map<String, String>? = null,
   val bootWatchdogMs: Int = 10_000,
+  /** The release that is already in this build. */
+  val includedRelease: String? = null,
 ) {
   companion object {
     fun fromJson(json: String): HanzioOtaStampedConfig? {
@@ -69,6 +71,7 @@ data class HanzioOtaStampedConfig(
           publicKeys = publicKeys,
           previewPublicKeys = previewKeys,
           bootWatchdogMs = obj.optInt("bootWatchdogMs", 10_000),
+          includedRelease = obj.optString("includedRelease", "").ifEmpty { null },
         )
       } catch (_: Exception) {
         null

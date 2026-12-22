@@ -9,30 +9,13 @@ import {
   renderPrReportMarkdown,
   reserveMajorCommand,
 } from '../src/cli/commands';
-import type { OtaStorage } from '../src/cli/r2';
+import { bundleKey } from '../src/cli/config';
 import { generateKeyPair } from '../src/core/crypto';
+import { memoryBucket } from './memory-bucket';
 
 const baseUrl = 'https://ota.example.com';
 const production = generateKeyPair('k1');
 const preview = generateKeyPair('preview-1');
-
-function memoryBucket(): OtaStorage & { objects: Map<string, Uint8Array> } {
-  const objects = new Map<string, Uint8Array>();
-  return {
-    objects,
-    getObject: async (key) => {
-      const body = objects.get(key);
-      return body ? { body, etag: null, contentType: null } : null;
-    },
-    headObject: async (key) => (objects.has(key) ? { etag: null, contentLength: 0 } : null),
-    putObject: async (key, body) => {
-      objects.set(key, typeof body === 'string' ? new TextEncoder().encode(body) : body);
-      return { etag: null };
-    },
-    deleteObject: async (key) => void objects.delete(key),
-    listObjects: async (prefix) => [...objects.keys()].filter((key) => key.startsWith(prefix)),
-  };
-}
 
 describe('a pull request preview', () => {
   const dir = mkdtempSync(join(tmpdir(), 'nitro-ota-preview-'));
@@ -102,12 +85,10 @@ describe('a pull request preview', () => {
     const { release } = await publishCommand({ ...options, preview: true }, trusted);
 
     const bundle = 'HBC:from the pull request';
-    expect(release).toMatchObject({
-      version: '1.pr-7.1',
-      gitSha,
-      sha256: createHash('sha256').update(bundle).digest('hex'),
-    });
-    expect([...bucket.objects.values()].map((body) => Buffer.from(body).toString())).toContain(bundle);
+    const sha256 = createHash('sha256').update(bundle).digest('hex');
+    expect(release).toMatchObject({ version: '1.pr-7.1', gitSha, sha256 });
+    const stored = bucket.objects.get(bundleKey('demo', 'ios', 'pr-7', sha256))!;
+    expect(Buffer.from(stored).toString()).toBe(bundle);
 
     await expect(publishCommand(options, trusted)).rejects.toThrow(/--prebuilt needs --preview/);
     writeFileSync(join(resultDir, 'ios.json'), JSON.stringify({ fingerprint: '../../majors' }));

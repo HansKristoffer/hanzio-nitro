@@ -26,6 +26,14 @@ export function checkGitAncestry(
   return check.ok ? 'ancestor' : 'diverged';
 }
 
+/** Without the whole history of `commit`, git can miss that another commit is in it. */
+export function hasFullHistory(cwd: string, commit: string): boolean {
+  return (
+    runGit(cwd, ['cat-file', '-e', `${commit}^{commit}`]).ok &&
+    runGit(cwd, ['rev-parse', '--is-shallow-repository']).stdout === 'false'
+  );
+}
+
 export function hasImpactChanges(
   cwd: string,
   base: string,

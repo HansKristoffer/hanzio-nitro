@@ -338,6 +338,7 @@ describe('nitro-ota CLI & SigV4 R2 integration lifecycle', () => {
     const prodStamp = await stampCommand({ root: workDir, platform: 'ios', major: 2, channel: 'production' }, rt);
     expect(prodStamp.stamped.allowDevMenu).toBe(false);
     expect(prodStamp.stamped.previewPublicKeys).toBeUndefined();
+    expect(prodStamp.stamped.includedRelease).toBeUndefined();
 
     const stagingStamp = await stampCommand(
       { root: workDir, platform: 'ios', major: 2, channel: 'staging', allowDevMenu: true },
@@ -680,6 +681,7 @@ describe('nitro-ota CLI & SigV4 R2 integration lifecycle', () => {
           policy: null,
           cachedMinMajor: 0,
           cachedStoreUrl: null,
+          includedRelease: null,
           track: rbEmb.track,
           offline: false,
           sha256Hex,

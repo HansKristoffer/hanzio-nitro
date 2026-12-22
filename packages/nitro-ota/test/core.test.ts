@@ -220,6 +220,7 @@ describe('revision, version formatting, rollout bucketing & selection', () => {
       policy: { minMajor: 1, storeUrl: 'https://apps.apple.com/app/id123456' },
       cachedMinMajor: 0,
       cachedStoreUrl: null as string | null,
+      includedRelease: null,
       track,
       offline: false,
       sha256Hex,
@@ -285,7 +286,7 @@ describe('revision, version formatting, rollout bucketing & selection', () => {
       selectOtaAction({
         ...base,
         activeSha256: vectors.expected.bundleSha2,
-        track: { major: 1, releases: [] },
+        track: { major: 1, releases: [], lastMinor: 2 },
       }),
     ).toEqual({ status: 'revert-to-embedded', mandatory: false });
 
@@ -334,25 +335,26 @@ describe('revision, version formatting, rollout bucketing & selection', () => {
     publishedAt: '',
     ...options,
   });
+  const phone: SelectionInput = {
+    disabled: false,
+    major: 1,
+    activeSha256: null,
+    includedRelease: null,
+    stagedTargetSha256: null,
+    pinnedSha256: null,
+    allowDevMenu: false,
+    installId: 'phone-1',
+    blacklistedSha256s: [],
+    policy: null,
+    cachedMinMajor: 0,
+    cachedStoreUrl: null,
+    track: null,
+    offline: false,
+    sha256Hex,
+  };
   /** What a phone is told, as "<status> <version>". */
-  const tell = (phone: Partial<SelectionInput>, releases: OtaRelease[]) => {
-    const result = selectOtaAction({
-      disabled: false,
-      major: 1,
-      activeSha256: null,
-      stagedTargetSha256: null,
-      pinnedSha256: null,
-      allowDevMenu: false,
-      installId: 'phone-1',
-      blacklistedSha256s: [],
-      policy: null,
-      cachedMinMajor: 0,
-      cachedStoreUrl: null,
-      track: { major: 1, releases },
-      offline: false,
-      sha256Hex,
-      ...phone,
-    });
+  const tell = (state: Partial<SelectionInput>, releases: OtaRelease[]) => {
+    const result = selectOtaAction({ ...phone, ...state, track: { major: 1, releases, lastMinor: 5 } });
     return result.status === 'ota-available' ? `${result.status} ${result.release.version}` : result.status;
   };
 

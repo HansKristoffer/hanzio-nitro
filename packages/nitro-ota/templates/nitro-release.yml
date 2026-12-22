@@ -156,7 +156,8 @@ jobs:
           echo "major=$MAJOR" >> "$GITHUB_OUTPUT"
           echo "store_version=$STORE_VERSION" >> "$GITHUB_OUTPUT"
           echo "::notice::Reserved Major ${STORE_VERSION} for ${TARGET_PLATFORM}. Plug your Xcode / Gradle archive + stamp step below."
-          # Consumer native build hook (on macos-15 for iOS / ubuntu-latest for Android):
+          # Consumer native build hook (on macos-15 for iOS / ubuntu-latest for Android). In a job of
+          # its own, check out with fetch-depth: 0 as well: `stamp` looks up which updates the build contains.
           #   bunx --no-install @hanskristoffer/nitro-ota stamp --platform "$TARGET_PLATFORM" --major "$MAJOR" --channel "$OTA_CHANNEL"
           #   xcodebuild ... MARKETING_VERSION="${MAJOR}.0" CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}"
           #   ./gradlew assembleRelease -PversionName="${MAJOR}.0" -PversionCode="${GITHUB_RUN_NUMBER}"

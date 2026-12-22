@@ -601,4 +601,21 @@ final class HanzioOtaCoreTests: XCTestCase {
     XCTAssertTrue(store.triggerRollback(onlyIfUnconfirmed: true))
     XCTAssertEqual(store.selectBundleForLaunch().activeSha256, old)
   }
+
+  func testReadsTheConfigThatStampWrites() throws {
+    func config(_ extra: String) throws -> HanzioOtaStampedConfig {
+      let json = """
+        {"schema":1,"app":"demo","baseUrl":"https://ota.example.com","channel":"production",
+        "platform":"ios","major":1,"fingerprint":"fp_1","buildId":"sha1:t1",\(extra)
+        "allowDevMenu":false,"publicKeys":{"k1":"pub"},"bootWatchdogMs":10000}
+        """
+      return try JSONDecoder().decode(HanzioOtaStampedConfig.self, from: Data(json.utf8))
+    }
+    XCTAssertEqual(try config("\"includedRelease\":\"abc\",").includedRelease, "abc")
+
+    // The first build of a major has nothing to include.
+    let first = try config("")
+    XCTAssertEqual(first.fingerprint, "fp_1")
+    XCTAssertNil(first.includedRelease)
+  }
 }

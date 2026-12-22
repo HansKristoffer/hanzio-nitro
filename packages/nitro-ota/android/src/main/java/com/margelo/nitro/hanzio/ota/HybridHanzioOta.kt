@@ -34,6 +34,7 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
       blacklistedSha256sJson = JSONArray(st.blacklistedSha256s).toString(),
       cachedMinMajor = st.cachedMinMajor.toDouble(),
       cachedStoreUrl = st.cachedStoreUrl ?: "",
+      includedRelease = cfg?.includedRelease ?: "",
     )
   }
 
