@@ -227,13 +227,13 @@ final class HanzioOtaCoreTests: XCTestCase {
     XCTAssertEqual(HanzioOtaStore(baseDirectory: dir, config: cfg1).selectBundleForLaunch().activeSha256, sha11)
 
     // A bundle that is still on disk is staged without a download, unless the file is damaged.
-    XCTAssertTrue(storeAfterCrash.stageExistingBundle(sha256: sha11, version: "1.1"))
+    XCTAssertTrue(try storeAfterCrash.stageExistingBundle(sha256: sha11, version: "1.1"))
     XCTAssertEqual(storeAfterCrash.currentSnapshot().state.stagedTargetSha256, sha11)
     storeAfterCrash.clearStagedTarget()
     let leftover = HanzioOtaCrypto.sha256Hex(withdrawn)
     try Data("damaged".utf8).write(to: storeAfterCrash.bundleFileURL(fingerprint: "fp_1", sha256: leftover))
-    XCTAssertFalse(storeAfterCrash.stageExistingBundle(sha256: leftover, version: "1.9"))
-    XCTAssertFalse(storeAfterCrash.stageExistingBundle(sha256: String(repeating: "0", count: 64), version: "9.9"))
+    XCTAssertFalse(try storeAfterCrash.stageExistingBundle(sha256: leftover, version: "1.9"))
+    XCTAssertFalse(try storeAfterCrash.stageExistingBundle(sha256: String(repeating: "0", count: 64), version: "9.9"))
     XCTAssertNil(storeAfterCrash.currentSnapshot().state.stagedTargetSha256)
 
     // Late markReady ignored when rollbackPending is true
@@ -459,5 +459,107 @@ final class HanzioOtaCoreTests: XCTestCase {
     XCTAssertEqual(store.selectBundleForLaunch(detectsCrashes: false).activeSha256, sha)
     let opened = HanzioOtaStore(baseDirectory: dir, config: cfg)
     XCTAssertEqual(opened.selectBundleForLaunch().activeSha256, sha)
+  }
+
+  func testUpdateWaitsUntilThePhoneCanSaveThatItStarted() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("hanzio-ota-swift-full-\(UUID().uuidString)")
+    let cfg = HanzioOtaStampedConfig(
+      app: "demo",
+      baseUrl: "https://ota.example.com",
+      channel: "production",
+      platform: "ios",
+      major: 1,
+      fingerprint: "fp_1",
+      buildId: "sha1:t1",
+      allowDevMenu: false,
+      publicKeys: ["k1": "pub"]
+    )
+    func newProcess() -> HanzioOtaStore { HanzioOtaStore(baseDirectory: dir, config: cfg) }
+    func bundle(_ version: String) -> Data { Data("bundle-\(version)".utf8) }
+    func sha(_ version: String) -> String { HanzioOtaCrypto.sha256Hex(bundle(version)) }
+    func stage(_ version: String, in store: HanzioOtaStore) throws {
+      let data = bundle(version)
+      try store.stageDownloadedBundle(sha256: sha(version), version: version, expectedSize: data.count, data: data)
+    }
+    // Each launch is a new process that dies while its bundle starts.
+    func launches() -> [String?] { (0..<3).map { _ in newProcess().selectBundleForLaunch().activeSha256 } }
+    // Nothing can be written to a read-only folder, just like on a phone without free space.
+    func phoneIsFull(_ full: Bool) throws {
+      try FileManager.default.setAttributes([.posixPermissions: full ? 0o555 : 0o755], ofItemAtPath: dir.path)
+    }
+    defer {
+      try? phoneIsFull(false)
+      try? FileManager.default.removeItem(at: dir)
+    }
+
+    // A new update never starts, because nobody would remember that it crashed.
+    try stage("1.1", in: newProcess())
+    try phoneIsFull(true)
+    XCTAssertEqual(launches(), [nil, nil, nil])
+
+    // The app's own bundle runs, and that it works says nothing about the update.
+    let full = newProcess()
+    XCTAssertEqual(full.selectBundleForLaunch().launchStatus, "embedded")
+    full.markReady()
+    XCTAssertNil(full.currentSnapshot().state.lastKnownGoodSha256)
+
+    // With free space it starts, and gets rolled back after its first crash as usual.
+    try phoneIsFull(false)
+    XCTAssertEqual(launches(), [sha("1.1"), nil, nil])
+
+    // An update that has worked before keeps running, and the next one waits.
+    let working = newProcess()
+    try stage("1.2", in: working)
+    _ = working.selectBundleForLaunch()
+    working.markReady()
+    try stage("1.3", in: working)
+    try phoneIsFull(true)
+    XCTAssertEqual(launches(), [sha("1.2"), sha("1.2"), sha("1.2")])
+    let stillFull = newProcess()
+    _ = stillFull.selectBundleForLaunch()
+    stillFull.markReady()
+
+    // A download that can't be saved fails, instead of being offered as ready to start.
+    XCTAssertThrowsError(try stage("1.4", in: working))
+    XCTAssertThrowsError(try working.stageExistingBundle(sha256: sha("1.3"), version: "1.3"))
+    XCTAssertNil(working.currentSnapshot().state.stagedTargetSha256)
+    try phoneIsFull(false)
+    XCTAssertEqual(launches().first, sha("1.3"))
+  }
+
+  func testFailedUpdateDoesNotBringBackAWithdrawnOne() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("hanzio-ota-swift-withdrawn-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let cfg = HanzioOtaStampedConfig(
+      app: "demo",
+      baseUrl: "https://ota.example.com",
+      channel: "production",
+      platform: "ios",
+      major: 1,
+      fingerprint: "fp_1",
+      buildId: "sha1:t1",
+      allowDevMenu: false,
+      publicKeys: ["k1": "pub"]
+    )
+    let store = HanzioOtaStore(baseDirectory: dir, config: cfg)
+    func start(_ version: String) throws {
+      let data = Data("bundle-\(version)".utf8)
+      try store.stageDownloadedBundle(
+        sha256: HanzioOtaCrypto.sha256Hex(data),
+        version: version,
+        expectedSize: data.count,
+        data: data
+      )
+      _ = store.selectBundleForLaunch()
+    }
+
+    try start("1.1")
+    store.markReady()
+    store.stageRevertToEmbedded()
+    XCTAssertNil(store.selectBundleForLaunch().bundleURL)
+
+    try start("1.2")
+    XCTAssertTrue(store.triggerRollback(onlyIfUnconfirmed: true))
+    XCTAssertNil(store.selectBundleForLaunch().bundleURL)
   }
 }

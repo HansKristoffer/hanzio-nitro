@@ -156,7 +156,7 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
       guard let record = store.verifiedRelease(forSha256: sha256) else {
         throw RuntimeError("Release \(sha256) was not present in the last natively verified track.")
       }
-      if store.stageExistingBundle(sha256: record.sha256, version: record.version) {
+      if try store.stageExistingBundle(sha256: record.sha256, version: record.version) {
         return true
       }
       guard let url = URL(string: record.url), url.scheme?.lowercased() == "https" else {
