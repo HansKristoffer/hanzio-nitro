@@ -28,7 +28,7 @@ function printHelp(): void {
   console.log(`nitro-ota — Self-hosted OTA CLI for NitroUI
 
 Commands:
-  keygen         [--key-id k1] [--out-dir dir]
+  keygen         --out-dir dir [--key-id k1]
   init-patch     [--root dir]
   fingerprint    --platform ios|android [--root dir] [--json]
   decide         --platform ios|android [--channel ch] [--base sha] [--head sha] [--impact-paths a,b] [--ota-only] [--root dir] [--json]
@@ -53,11 +53,10 @@ async function main(): Promise<void> {
       return;
 
     case 'keygen': {
-      const pair = keygenCommand({
-        keyId: strFlag(flags, 'key-id'),
-        outDir: strFlag(flags, 'out-dir'),
-      });
-      console.log(JSON.stringify(pair, null, 2));
+      const outDir = strFlag(flags, 'out-dir');
+      if (!outDir) throw new Error('keygen: specify --out-dir, where the private key file is written');
+      const res = keygenCommand({ keyId: strFlag(flags, 'key-id'), outDir });
+      console.log(JSON.stringify(res, null, 2));
       return;
     }
 

@@ -5,7 +5,6 @@ import {
   sha256Hex,
   signEnvelope,
   verifyEnvelope,
-  type GeneratedKeyPair,
 } from '../core/crypto';
 import {
   formatReleaseVersion,
@@ -50,17 +49,30 @@ import { withOptimisticRetry } from './r2';
 const RUNTIME_PATCH_FILENAME = 'nitro-ui-runtime@0.4.0.patch';
 const RUNTIME_PATCH_PACKAGE = 'nitro-ui-runtime@0.4.0';
 
-/** Generate an ECDSA P-256 signing keypair and optionally write PEM/public key files. */
-export function keygenCommand(options: { keyId?: string; outDir?: string } = {}): GeneratedKeyPair {
+export interface KeygenResult {
+  keyId: string;
+  publicKeyBase64: string;
+  publicKeyPath: string;
+  privateKeyPath: string;
+}
+
+/**
+ * Write a new ECDSA P-256 signing keypair to two files. The private key is never returned, so it
+ * can't end up in a terminal or CI log, and an existing key is never overwritten: installed apps
+ * only accept updates signed with the key they were built with.
+ */
+export function keygenCommand(options: { keyId?: string; outDir: string }): KeygenResult {
   const pair = generateKeyPair(options.keyId ?? 'k1');
-  if (options.outDir) {
-    mkdirSync(options.outDir, { recursive: true });
-    writeFileSync(join(options.outDir, `${pair.keyId}.private.pem`), pair.privateKeyPem, {
-      mode: 0o600,
-    });
-    writeFileSync(join(options.outDir, `${pair.keyId}.public.txt`), `${pair.publicKeyBase64}\n`);
+  const privateKeyPath = join(options.outDir, `${pair.keyId}.private.pem`);
+  const publicKeyPath = join(options.outDir, `${pair.keyId}.public.txt`);
+  if (existsSync(privateKeyPath) || existsSync(publicKeyPath)) {
+    throw new Error(`keygen: "${pair.keyId}" already exists in ${options.outDir}. Choose another --key-id.`);
   }
-  return pair;
+
+  mkdirSync(options.outDir, { recursive: true });
+  writeFileSync(privateKeyPath, pair.privateKeyPem, { mode: 0o600, flag: 'wx' });
+  writeFileSync(publicKeyPath, `${pair.publicKeyBase64}\n`, { flag: 'wx' });
+  return { keyId: pair.keyId, publicKeyBase64: pair.publicKeyBase64, publicKeyPath, privateKeyPath };
 }
 
 /**
