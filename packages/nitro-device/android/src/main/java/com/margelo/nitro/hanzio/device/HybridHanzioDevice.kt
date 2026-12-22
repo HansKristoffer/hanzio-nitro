@@ -218,6 +218,10 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
       ?: return NetworkPath("unknown", "none")
     val caps = cm.getNetworkCapabilities(cm.activeNetwork)
       ?: return NetworkPath("offline", "none")
+    return networkPath(caps)
+  }
+
+  private fun networkPath(caps: NetworkCapabilities): NetworkPath {
     val online = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     val kind =
       when {
@@ -241,17 +245,19 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     networkCallback = null
     if (callback == null || cm == null) return
 
+    // Asking for the current network in here can still return the old one, so use what Android passes.
     val cb = object : ConnectivityManager.NetworkCallback() {
-      override fun onAvailable(network: Network) {
-        callback.callOnUI(getNetworkPath())
-      }
+      private var last: NetworkPath? = null
 
-      override fun onLost(network: Network) {
-        callback.callOnUI(getNetworkPath())
-      }
+      /** Also called for every new network, and whenever the signal strength changes. */
+      override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = report(networkPath(caps))
 
-      override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-        callback.callOnUI(getNetworkPath())
+      override fun onLost(network: Network) = report(NetworkPath("offline", "none"))
+
+      private fun report(path: NetworkPath) {
+        if (path == last) return
+        last = path
+        callback.callOnUI(path)
       }
     }
     networkCallback = cb
