@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { createDeepLinkListener, parseDeepLink } from './deeplink';
 import { clearMemoryKVStores } from './kv';
 import { abortAfter } from './network';
@@ -72,6 +72,62 @@ describe('@hanskristoffer/nitro-kit/queue', () => {
     const thirdFlush = await q2.flush();
     expect(thirdFlush).toEqual({ processed: 0, dropped: 1, remaining: 0 });
     expect(dropped).toEqual(['second']);
+  });
+
+  test('clear() during a send keeps later writes and never brings the cleared item back', async () => {
+    for (const outcome of ['sent', 'failed'] as const) {
+      const sent: string[] = [];
+      let finish: (() => void) | undefined;
+      const q = createOfflineQueue<string>({
+        id: `clear.${outcome}`,
+        process: async (item) => {
+          if (item.payload === 'user A') {
+            await new Promise<void>((resolve) => {
+              finish = resolve;
+            });
+            if (outcome === 'failed') throw new Error('offline');
+          }
+          sent.push(item.payload);
+        },
+      });
+
+      q.enqueue('user A');
+      const flushing = q.flush();
+      q.clear();
+      q.enqueue('user B');
+      finish?.();
+      await flushing;
+
+      expect(sent).toEqual(outcome === 'sent' ? ['user A', 'user B'] : ['user B']);
+      expect(q.size()).toBe(0);
+    }
+  });
+
+  test('a throwing listener does not resend or lose writes', async () => {
+    const sent: string[] = [];
+    const seen: number[] = [];
+    const consoleError = spyOn(console, 'error').mockImplementation(() => {});
+    const q = createOfflineQueue<string>({
+      id: 'throwing.listener',
+      process: async (item) => {
+        sent.push(item.payload);
+      },
+    });
+    q.subscribe(() => {
+      throw new Error('render failed');
+    });
+    q.subscribe((items) => seen.push(items.length));
+
+    try {
+      q.enqueue('one');
+      q.enqueue('two');
+      expect(await q.flush()).toEqual({ processed: 2, dropped: 0, remaining: 0 });
+    } finally {
+      consoleError.mockRestore();
+    }
+
+    expect(sent).toEqual(['one', 'two']);
+    expect(seen).toEqual([1, 2, 1, 0]);
   });
 
   test('attachAppState auto-flushes when returning to active', async () => {

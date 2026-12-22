@@ -85,7 +85,14 @@ export function createOfflineQueue<TPayload>(
       /* keep in-memory state if disk write fails */
     }
     const snapshot = items.slice();
-    for (const listener of listeners) listener(snapshot);
+    for (const listener of listeners) {
+      try {
+        listener(snapshot);
+      } catch (error) {
+        // The write is already stored, so a broken listener must not make it look failed.
+        console.error('[nitro-kit] offline queue listener threw', error);
+      }
+    }
   };
 
   const enqueue = (payload: TPayload): OfflineQueueItem<TPayload> => {
@@ -106,31 +113,43 @@ export function createOfflineQueue<TPayload>(
 
     while (items.length > 0) {
       const head = items[0]!;
+      let sent = false;
+      let error: unknown;
       try {
         await options.process(head);
-        items = items.slice(1);
-        processed += 1;
-        persistAndNotify();
+        sent = true;
       } catch (err) {
-        const nextAttempts = head.attempts + 1;
-        const updated: OfflineQueueItem<TPayload> = {
-          ...head,
-          attempts: nextAttempts,
-          lastError: err instanceof Error ? err.message : String(err),
-        };
-        options.onError?.(err, updated);
-
-        if (nextAttempts >= maxAttempts) {
-          items = items.slice(1);
-          dropped += 1;
-          options.onDrop?.(err, updated);
-          persistAndNotify();
-        } else {
-          items = [updated, ...items.slice(1)];
-          persistAndNotify();
-          break;
-        }
+        error = err;
       }
+
+      // clear() can empty the queue while an item is being sent. Match on the item, not on its
+      // position, so a cleared item stays gone and writes added since then are kept.
+      const stillQueued = items.includes(head);
+      if (sent) {
+        processed += 1;
+        if (stillQueued) {
+          items = items.filter((item) => item !== head);
+          persistAndNotify();
+        }
+        continue;
+      }
+      if (!stillQueued) continue;
+
+      const updated: OfflineQueueItem<TPayload> = {
+        ...head,
+        attempts: head.attempts + 1,
+        lastError: error instanceof Error ? error.message : String(error),
+      };
+      const drop = updated.attempts >= maxAttempts;
+      items = drop
+        ? items.filter((item) => item !== head)
+        : items.map((item) => (item === head ? updated : item));
+      persistAndNotify();
+
+      options.onError?.(error, updated);
+      if (!drop) break;
+      dropped += 1;
+      options.onDrop?.(error, updated);
     }
 
     return { processed, dropped, remaining: items.length };
