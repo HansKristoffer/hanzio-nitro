@@ -8,12 +8,14 @@ import {
   isReleaseEligibleForRollout,
   nextRevision,
   selectOtaAction,
+  type SelectionInput,
 } from '../src/core/selection';
 import {
   OTA_EMBEDDED_TARGET,
   type OtaDevIndexPayload,
   type OtaMajorsPayload,
   type OtaPolicyPayload,
+  type OtaRelease,
   type OtaTrackPayload,
 } from '../src/core/types';
 
@@ -318,5 +320,50 @@ describe('revision, version formatting, rollout bucketing & selection', () => {
         pinnedSha256: OTA_EMBEDDED_TARGET,
       }),
     ).toEqual({ status: 'revert-to-embedded', mandatory: false });
+  });
+
+  const release = (minor: number, options: Partial<OtaRelease> = {}): OtaRelease => ({
+    version: `1.${minor}`,
+    major: 1,
+    minor,
+    gitSha: `git${minor}`,
+    sha256: `sha1${minor}`,
+    size: 1,
+    url: `https://ota.example.com/1${minor}`,
+    mandatory: false,
+    publishedAt: '',
+    ...options,
+  });
+  /** What a phone is told, as "<status> <version>". */
+  const tell = (phone: Partial<SelectionInput>, releases: OtaRelease[]) => {
+    const result = selectOtaAction({
+      disabled: false,
+      major: 1,
+      activeSha256: null,
+      stagedTargetSha256: null,
+      pinnedSha256: null,
+      allowDevMenu: false,
+      installId: 'phone-1',
+      blacklistedSha256s: [],
+      policy: null,
+      cachedMinMajor: 0,
+      cachedStoreUrl: null,
+      track: { major: 1, releases },
+      offline: false,
+      sha256Hex,
+      ...phone,
+    });
+    return result.status === 'ota-available' ? `${result.status} ${result.release.version}` : result.status;
+  };
+
+  test('lowering a rollout stops new phones, and a phone that has the release keeps it', () => {
+    const paused = release(4, { rollout: 0 });
+    expect(tell({ activeSha256: 'sha14' }, [paused, release(3)])).toBe('up-to-date');
+    expect(tell({ activeSha256: 'sha13' }, [paused, release(3)])).toBe('up-to-date');
+    expect(tell({}, [paused, release(3)])).toBe('ota-available 1.3');
+    // It still gets the next release, and a rollback still takes it back.
+    expect(tell({ activeSha256: 'sha14' }, [release(5), paused, release(3)])).toBe('ota-available 1.5');
+    expect(tell({ activeSha256: 'sha14' }, [release(3)])).toBe('ota-available 1.3');
+    expect(tell({ activeSha256: 'sha14' }, [])).toBe('revert-to-embedded');
   });
 });

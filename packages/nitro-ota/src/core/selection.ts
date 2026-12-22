@@ -144,18 +144,20 @@ export function selectOtaAction(input: SelectionInput): OtaCheckResult {
     // Pinned release no longer exists on track or was blacklisted -> fall through to normal selection.
   }
 
-  // 3. Normal selection: pick the first eligible, non-blacklisted release on the track.
+  // 3. Normal selection: pick the first eligible, non-blacklisted release on the track. The active
+  // one always counts, so only a rollback takes it away and never a lower rollout.
   const selected = input.track.releases.find(
     (release) =>
       !blacklisted.has(release.sha256) &&
-      isReleaseEligibleForRollout(input.installId, release, input.sha256Hex),
+      (release.sha256 === input.activeSha256 ||
+        isReleaseEligibleForRollout(input.installId, release, input.sha256Hex)),
   );
 
   if (!selected) {
     if (input.activeSha256 === null) {
       return { status: 'up-to-date' };
     }
-    // Track has no eligible release (e.g. rolled back to embedded or rollout pulled to 0).
+    // Track has no eligible release (e.g. rolled back to embedded).
     return { status: 'revert-to-embedded', mandatory: Boolean(input.track.revertMandatory) };
   }
 
