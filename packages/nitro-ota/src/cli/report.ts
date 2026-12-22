@@ -185,7 +185,6 @@ export interface PrReportOptions {
   otaOnly?: boolean;
   previewChannel?: string;
   previewScheme?: string;
-  previewVersions?: Partial<Record<OtaPlatform, string>>;
 }
 
 export async function prReportCommand(
@@ -208,7 +207,6 @@ export async function prReportCommand(
     );
     if (report.status === 'minor' && options.previewChannel) {
       report.previewChannel = options.previewChannel;
-      report.previewVersion = options.previewVersions?.[platform];
       if (options.previewScheme) {
         report.previewUrl = `${options.previewScheme}://ota?channel=${encodeURIComponent(options.previewChannel)}`;
       }
@@ -264,7 +262,7 @@ export function renderPrReportMarkdown(
 
 function previewCell(report: OtaPrPlatformReport): string {
   if (!report.previewChannel) return '';
-  const label = `Preview: \`${report.previewVersion ?? report.previewChannel}\``;
+  const label = `Preview: \`${report.previewChannel}\``;
   return report.previewUrl ? ` ${label} ([open](${report.previewUrl}))` : ` ${label}`;
 }
 
