@@ -172,7 +172,7 @@ describe('@hanskristoffer/nitro-kit/auth cookie jar', () => {
     const fetchPlugin = plugin.fetchPlugins[0]!;
     await fetchPlugin.hooks.onSuccess({
       request: {
-        url: new URL('https://api.example.com/api/auth/sign-in/email'),
+        url: new URL('https://api.example.com/api/auth/get-session'),
         baseURL: 'https://api.example.com/api/auth',
       },
       response: {
@@ -185,6 +185,7 @@ describe('@hanskristoffer/nitro-kit/auth cookie jar', () => {
 
     const actions = plugin.getActions(null, null);
     expect(await actions.getCookie()).toBe('__Secure-platform.session_token=tok_abc');
+    expect([...store.keys()]).toEqual(['demo_cookie']);
 
     const prepared = await fetchPlugin.init('/get-session', {
       baseURL: 'https://api.example.com/api/auth',

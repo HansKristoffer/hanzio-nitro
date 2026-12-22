@@ -175,7 +175,7 @@ function hasSessionCookieChanged(prevRaw: string | undefined, nextRaw: string): 
 export interface NitroCookiePluginOptions {
   /** Secure storage adapter (e.g. `{ getItem: device.getSecureItem, ... }`). */
   storage: SecureCookieStorage;
-  /** Storage key namespace prefix (stores `<storagePrefix>_cookie` & `<storagePrefix>_session_data`). */
+  /** Storage key namespace prefix (stores `<storagePrefix>_cookie`). */
   storagePrefix: string;
   /**
    * The backend's cookie prefix (e.g. `'myapp'`). A response's cookies are stored
@@ -210,7 +210,6 @@ export interface NitroFetchSuccessContext {
   request: { url: string | URL; baseURL?: string };
   /** `url` is where the response came from, which differs from the request's after a redirect. */
   response: { url?: string; headers: { get(name: string): string | null } };
-  data?: unknown;
 }
 
 function normalizeHeadersRecord(headers: unknown): Record<string, string> {
@@ -254,13 +253,14 @@ export interface NitroCookiePluginActions {
  */
 export function createNitroCookiePlugin(options: NitroCookiePluginOptions) {
   const cookieKey = `${options.storagePrefix}_cookie`;
-  const sessionDataKey = `${options.storagePrefix}_session_data`;
+  /** Versions up to 0.2.0 left a copy of the session here. Nothing reads it, so it is only cleaned up. */
+  const legacySessionKey = `${options.storagePrefix}_session_data`;
   const originHeader = options.originHeader ?? 'expo-origin';
   let storeRef: BetterAuthStoreLike | null = null;
 
   const clearSession = (): void => {
     options.storage.deleteItem(cookieKey);
-    options.storage.deleteItem(sessionDataKey);
+    options.storage.deleteItem(legacySessionKey);
     const sessionAtom = storeRef?.atoms?.session;
     if (sessionAtom) {
       sessionAtom.set({
@@ -301,7 +301,7 @@ export function createNitroCookiePlugin(options: NitroCookiePluginOptions) {
         id: 'nitro-cookie-jar',
         name: 'Nitro Cookie Jar',
         hooks: {
-          async onSuccess({ request, response, data }: NitroFetchSuccessContext) {
+          async onSuccess({ request, response }: NitroFetchSuccessContext) {
             const url = new URL(String(request.url));
             const answeredBy = response.url ? new URL(response.url) : url;
             if (!isAuthServer(url, request.baseURL) || !isAuthServer(answeredBy, request.baseURL)) return;
@@ -310,9 +310,6 @@ export function createNitroCookiePlugin(options: NitroCookiePluginOptions) {
               response.headers.get('set-auth-cookie') ?? response.headers.get('set-cookie');
             if (setCookie) applySetCookie(setCookie);
 
-            if (url.pathname.endsWith('/get-session')) {
-              options.storage.setItem(sessionDataKey, JSON.stringify(data ?? null));
-            }
             if (url.pathname.endsWith('/sign-out')) {
               clearSession();
             }
