@@ -191,6 +191,9 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
             durationMs = elapsedMs(startedNs),
           )
         }
+        // Never reached, but Kotlin types a while loop as Unit, not as the lambda's result.
+        @Suppress("UNREACHABLE_CODE")
+        error("unreachable")
       } catch (e: Exception) {
         if (active.cancelled.get()) {
           return@parallel cancelledResult(request, elapsedMs(startedNs))

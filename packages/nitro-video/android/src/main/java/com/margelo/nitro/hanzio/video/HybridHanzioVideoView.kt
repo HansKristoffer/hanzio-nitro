@@ -10,6 +10,8 @@ import android.widget.VideoView
 import com.margelo.nitro.core.ArrayBuffer
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
+import com.margelo.nitro.core.callAndForget
+import com.margelo.nitro.core.callOnUI
 import com.margelo.nitro.renderer.AndroidHost
 import com.margelo.nitro.renderer.NativeView
 import com.margelo.nitro.renderer.ViewOperations
@@ -83,7 +85,8 @@ class HybridHanzioVideoView private constructor(
       mp.isLooping = loop
       val vol = if (muted) 0f else 1f
       mp.setVolume(vol, vol)
-      onReady?.callOnUI(
+      // callOnUI takes at most two arguments.
+      onReady?.callAndForget(
         mp.videoWidth.toDouble(),
         mp.videoHeight.toDouble(),
         mp.duration / 1000.0,

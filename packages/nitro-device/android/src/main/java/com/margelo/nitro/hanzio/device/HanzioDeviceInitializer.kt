@@ -4,8 +4,8 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import android.os.SystemClock
-import com.margelo.nitro.renderer.NitroActivity
-import com.margelo.nitro.renderer.NitroActivityInitializer
+import com.margelo.nitroui.runtime.NitroActivity
+import com.margelo.nitroui.runtime.NitroActivityInitializer
 import java.util.concurrent.atomic.AtomicBoolean
 
 object HanzioDeviceInitializer : NitroActivityInitializer {

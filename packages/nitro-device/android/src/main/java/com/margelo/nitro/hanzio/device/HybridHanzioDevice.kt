@@ -22,6 +22,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.margelo.nitro.core.ArrayBuffer
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
+import com.margelo.nitro.core.callOnUI
 import java.io.File
 import java.lang.ref.WeakReference
 import java.security.MessageDigest
@@ -253,7 +254,8 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     }
     networkCallback = cb
     try {
-      cm.registerDefaultNetworkCallback(cb)
+      // On the main thread, because callOnUI calls straight into JS.
+      cm.registerDefaultNetworkCallback(cb, mainHandler)
     } catch (_: Throwable) {}
   }
 

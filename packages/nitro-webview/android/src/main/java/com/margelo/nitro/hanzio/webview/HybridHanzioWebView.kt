@@ -12,6 +12,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.margelo.nitro.core.Callback
+import com.margelo.nitro.core.callOnUI
+import com.margelo.nitro.core.callSync
 import com.margelo.nitro.renderer.AndroidHost
 import com.margelo.nitro.renderer.NativeView
 import com.margelo.nitro.renderer.ViewOperations
@@ -87,7 +89,8 @@ class HybridHanzioWebView private constructor(
       object {
         @JavascriptInterface
         fun postMessage(data: String) {
-          onMessage?.callOnUI(data)
+          // Android calls this on a background thread, and callOnUI calls straight into JS.
+          webView.post { onMessage?.callOnUI(data) }
         }
       },
       "ReactNativeWebView",
