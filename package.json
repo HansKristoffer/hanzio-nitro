@@ -10,7 +10,9 @@
     "codegen": "bun scripts/codegen.ts",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun test --isolate",
-    "check": "bun run codegen && bun run typecheck && bun run test"
+    "check": "bun run codegen && bun run typecheck && bun run test",
+    "check:android": "bun scripts/native-check.ts android",
+    "check:ios": "bun scripts/native-check.ts ios"
   },
   "devDependencies": {
     "@nucss/core": "0.1.0",

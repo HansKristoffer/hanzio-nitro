@@ -1,0 +1,12 @@
+{
+  "name": "hanzio-native-check",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway NitroUI app that links every package in ../packages, so Gradle and Xcode compile them the way a real app does.",
+  "dependencies": {
+    "nitro-ui-cli": "0.7.0",
+    "nitro-ui-renderer": "0.7.0",
+    "nitro-ui-runtime": "0.7.0",
+    "react": "19.3.0"
+  }
+}

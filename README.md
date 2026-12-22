@@ -70,7 +70,11 @@ bun run codegen     # runs nitrogen in every native package
 bun run typecheck   # checks every workspace package
 bun run test        # runs unit tests across all packages
 bun run check       # codegen + typecheck + test
+bun run check:android  # compiles every package's Kotlin in a real NitroUI app (JDK 17 + Android SDK)
+bun run check:ios      # the same for Swift (Mac with Xcode 27)
 ```
+
+`check` never compiles Swift or Kotlin, so run the native checks after changing either. CI runs all of them.
 
 ## License
 

@@ -1,0 +1,4 @@
+{
+  "name": "HanzioNativeCheck",
+  "modules": ["../packages/*"]
+}
