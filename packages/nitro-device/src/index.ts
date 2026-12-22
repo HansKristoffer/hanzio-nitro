@@ -86,24 +86,22 @@ function normalizePushStatus(value: string): PushPermissionStatus {
 }
 
 function fallbackRandomBytes(length: number): ArrayBuffer {
-  const bytes = new Uint8Array(Math.max(0, Math.floor(length)));
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes);
-  }
-  return bytes.buffer;
+  // Not a plain `crypto`, because NitroUI's bundler warns every app about those. Apps never get here.
+  const { crypto: webCrypto } = globalThis;
+  return webCrypto.getRandomValues(new Uint8Array(Math.max(0, Math.floor(length)))).buffer;
 }
 
 function fallbackDigest(algorithm: DigestAlgorithm, data: ArrayBuffer): ArrayBuffer {
-  if (typeof Bun !== 'undefined' && typeof Bun.CryptoHasher === 'function') {
-    const algo = algorithm === 'SHA-256' ? 'sha256' : algorithm === 'SHA-384' ? 'sha384' : 'sha512';
-    const hasher = new Bun.CryptoHasher(algo);
-    hasher.update(new Uint8Array(data));
-    const digest = hasher.digest();
-    const copy = new Uint8Array(digest.byteLength);
-    copy.set(digest);
-    return copy.buffer;
+  if (typeof Bun === 'undefined') {
+    throw new Error('[nitro-device] Outside an app, digest() only works in Bun.');
   }
-  return new ArrayBuffer(0);
+  const algo = algorithm === 'SHA-256' ? 'sha256' : algorithm === 'SHA-384' ? 'sha384' : 'sha512';
+  const hasher = new Bun.CryptoHasher(algo);
+  hasher.update(new Uint8Array(data));
+  const digest = hasher.digest();
+  const copy = new Uint8Array(digest.byteLength);
+  copy.set(digest);
+  return copy.buffer;
 }
 
 function createMemoryFallback(): DeviceAdapter {
@@ -229,15 +227,19 @@ let cachedDefaultAdapter: DeviceAdapter | null = null;
 function resolveDefaultAdapter(): DeviceAdapter {
   if (cachedDefaultAdapter) return cachedDefaultAdapter;
   if (isNitroRuntimeAvailable()) {
+    // Never fall back to memory in a real app: logins would be lost and nobody would know why.
     try {
       const mod = require('#nitro/HanzioDevice') as { HanzioDevice: new () => HanzioDevice };
       cachedDefaultAdapter = wrapNativeDevice(new mod.HanzioDevice());
-      return cachedDefaultAdapter;
-    } catch {
-      /* fall back to in-memory implementation when native module is unavailable */
+    } catch (cause) {
+      throw new Error(
+        '[nitro-device] The native module is missing from this build. Run `nitro-ui prepare` and rebuild the app.',
+        { cause },
+      );
     }
+  } else {
+    cachedDefaultAdapter = createMemoryFallback();
   }
-  cachedDefaultAdapter = createMemoryFallback();
   return cachedDefaultAdapter;
 }
 

@@ -38,6 +38,17 @@ describe('@hanskristoffer/nitro-device', () => {
     expect(hex).toBe('2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824');
   });
 
+  test('refuses to run on the test fallback inside an app that misses the native module', () => {
+    const runtime = globalThis as { NitroModulesProxy?: unknown };
+    runtime.NitroModulesProxy = {};
+    try {
+      expect(() => device.setSecureItem('token', 'abc123')).toThrow(/native module is missing/);
+      expect(() => device.randomBytes(32)).toThrow(/native module is missing/);
+    } finally {
+      delete runtime.NitroModulesProxy;
+    }
+  });
+
   test('fan-outs app state, URL, network path, notification, and shortcut subscriptions', () => {
     let activeAppStateCb: ((state: 'active' | 'background') => void) | undefined;
     let activeUrlCb: ((url: string) => void) | undefined;

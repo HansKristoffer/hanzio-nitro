@@ -248,18 +248,22 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
     return String(data: data, encoding: .utf8)
   }
 
+  /// Throws when the value could not be stored, and then keeps the old one.
   func setSecureItem(key: String, value: String) throws {
-    let data = Data(value.utf8)
     let query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: keychainService,
       kSecAttrAccount as String: key,
     ]
-    SecItemDelete(query as CFDictionary)
-    var addQuery = query
-    addQuery[kSecValueData as String] = data
-    addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-    SecItemAdd(addQuery as CFDictionary, nil)
+    let attributes: [String: Any] = [
+      kSecValueData as String: Data(value.utf8),
+      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+    ]
+    var status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+    if status == errSecItemNotFound {
+      status = SecItemAdd(query.merging(attributes) { $1 } as CFDictionary, nil)
+    }
+    guard status == errSecSuccess else { throw Self.keychainError("write to", status) }
   }
 
   func deleteSecureItem(key: String) throws {
@@ -268,7 +272,19 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
       kSecAttrService as String: keychainService,
       kSecAttrAccount as String: key,
     ]
-    SecItemDelete(query as CFDictionary)
+    let status = SecItemDelete(query as CFDictionary)
+    guard status == errSecSuccess || status == errSecItemNotFound else {
+      throw Self.keychainError("remove from", status)
+    }
+  }
+
+  private static func keychainError(_ action: String, _ status: OSStatus) -> NSError {
+    let reason = SecCopyErrorMessageString(status, nil) as String? ?? "status \(status)"
+    return NSError(
+      domain: "HanzioDevice",
+      code: Int(status),
+      userInfo: [NSLocalizedDescriptionKey: "Could not \(action) the Keychain: \(reason)"]
+    )
   }
 
   // MARK: - Crypto Primitives
