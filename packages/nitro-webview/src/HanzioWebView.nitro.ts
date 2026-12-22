@@ -16,7 +16,7 @@ export declare class HanzioWebView extends View {
   opensLinksExternally: boolean;
   postToPage(json: string): void;
   runScript(source: string): void;
-  onMessage?: (data: string) => void;
+  onMessage?: (data: string, origin: string) => void;
   onNavigationUrl?: (url: string) => boolean;
   onLoadEnd?: (url: string) => void;
   onLoadError?: (statusCode: number, message: string) => void;

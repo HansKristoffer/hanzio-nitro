@@ -75,7 +75,7 @@ abstract class HybridHanzioWebViewSpec: com.margelo.nitro.renderer.HybridViewSpe
   @get:Keep
   @set:DoNotStrip
   @set:Keep
-  abstract var onMessage: Callback<(data: String) -> Unit>?
+  abstract var onMessage: Callback<(data: String, origin: String) -> Unit>?
 
   @get:DoNotStrip
   @get:Keep

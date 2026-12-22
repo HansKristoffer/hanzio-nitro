@@ -11,6 +11,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebMessageCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.callOnUI
 import com.margelo.nitro.core.callSync
@@ -46,7 +49,7 @@ class HybridHanzioWebView private constructor(
     }
   override var opensLinksExternally: Boolean = false
 
-  override var onMessage: Callback<(data: String) -> Unit>? = null
+  override var onMessage: Callback<(data: String, origin: String) -> Unit>? = null
   override var onNavigationUrl: Callback<(url: String) -> Boolean>? = null
   override var onLoadEnd: Callback<(url: String) -> Unit>? = null
   override var onLoadError: Callback<(statusCode: Double, message: String) -> Unit>? = null
@@ -85,16 +88,7 @@ class HybridHanzioWebView private constructor(
     webView.setBackgroundColor(Color.TRANSPARENT)
     webView.settings.javaScriptEnabled = true
     webView.settings.domStorageEnabled = true
-    webView.addJavascriptInterface(
-      object {
-        @JavascriptInterface
-        fun postMessage(data: String) {
-          // Android calls this on a background thread, and callOnUI calls straight into JS.
-          webView.post { onMessage?.callOnUI(data) }
-        }
-      },
-      "ReactNativeWebView",
-    )
+    addMessageBridge()
     webView.webViewClient = object : WebViewClient() {
       override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
         val url = request?.url?.toString() ?: return false
@@ -143,7 +137,32 @@ class HybridHanzioWebView private constructor(
     }
   }
 
+  private fun addMessageBridge() {
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+      WebViewCompat.addWebMessageListener(webView, BRIDGE_NAME, setOf("*")) { _, message, origin, isMainFrame, _ ->
+        // The object exists in every frame, so an ad or embed could send messages too.
+        if (isMainFrame && message.type == WebMessageCompat.TYPE_STRING) {
+          onMessage?.callOnUI(message.data ?: "", origin.toString())
+        }
+      }
+      return
+    }
+    // Older WebViews can't tell which page or frame is calling, so the origin stays empty.
+    webView.addJavascriptInterface(
+      object {
+        @JavascriptInterface
+        fun postMessage(data: String) {
+          // Android calls this on a background thread, and callOnUI calls straight into JS.
+          webView.post { onMessage?.callOnUI(data, "") }
+        }
+      },
+      BRIDGE_NAME,
+    )
+  }
+
   companion object : HybridHanzioWebViewSpec.Companion {
+    private const val BRIDGE_NAME = "ReactNativeWebView"
+
     override fun constructor(): HybridHanzioWebView {
       val webView = WebView(AndroidHost.context)
       return HybridHanzioWebView(webView, ViewState(webView))

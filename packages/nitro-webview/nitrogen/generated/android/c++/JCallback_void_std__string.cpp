@@ -17,25 +17,25 @@ namespace margelo::nitro::hanzio::webview {
     return newInstance(callback);
   }
 
-  JNIRetainedValue<void>::Type JCallback_void_std__string::JFunction_cxx::invoke(JNIRetainedValue<jni::local_ref<jni::JString>>::Type data) const {
+  JNIRetainedValue<void>::Type JCallback_void_std__string::JFunction_cxx::invoke(JNIRetainedValue<jni::local_ref<jni::JString>>::Type url) const {
     static const auto __method = javaClassStatic()->getMethod<void(jni::alias_ref<jni::JString>)>("call");
-    __method(self(), JNIRetainedValue<jni::local_ref<jni::JString>>::borrow(data));
+    __method(self(), JNIRetainedValue<jni::local_ref<jni::JString>>::borrow(url));
   }
 
   jni::local_ref<JCallback_void_std__string::JavaPart> JCallback_void_std__string::create(CallbackType callback) {
     return newObjectCxxArgs(std::move(callback));
   }
 
-  void JCallback_void_std__string::callSync_cxx(jni::alias_ref<jni::JString> data) {
-    return callSync(data);
+  void JCallback_void_std__string::callSync_cxx(jni::alias_ref<jni::JString> url) {
+    return callSync(url);
   }
 
-  jni::local_ref<JTypedPromise<void>> JCallback_void_std__string::callAsync_cxx(jni::alias_ref<jni::JString> data) {
-    return callAsync<JTypedPromise<void>>(data);
+  jni::local_ref<JTypedPromise<void>> JCallback_void_std__string::callAsync_cxx(jni::alias_ref<jni::JString> url) {
+    return callAsync<JTypedPromise<void>>(url);
   }
 
-  void JCallback_void_std__string::callAndForget_cxx(jni::alias_ref<jni::JString> data) {
-    callAndForget(data);
+  void JCallback_void_std__string::callAndForget_cxx(jni::alias_ref<jni::JString> url) {
+    callAndForget(url);
   }
 
   JCallback_void_std__string::CallbackType JCallback_void_std__string::fromKotlin(jni::alias_ref<JCallback<JavaPart>> callback) {

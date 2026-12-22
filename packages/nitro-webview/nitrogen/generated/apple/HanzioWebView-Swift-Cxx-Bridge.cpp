@@ -51,27 +51,29 @@ namespace margelo::nitro::hanzio::webview::swift_bridge {
     return value;
   }
 
-  Result<void, margelo::nitro::hanzio::webview::swift_bridge::ResultTag> callSync_Callback_void_swift__String(const Callback_void_swift__String& callback, const void* NON_NULL param0) noexcept {
+  Result<void, margelo::nitro::hanzio::webview::swift_bridge::ResultTag> callSync_Callback_void_swift__String_swift__String(const Callback_void_swift__String_swift__String& callback, const void* NON_NULL param0, const void* NON_NULL param1) noexcept {
     try {
-      callback.callSync(NitroModules::copySwiftValue<swift::String>(param0));
+      callback.callSync(NitroModules::copySwiftValue<swift::String>(param0), NitroModules::copySwiftValue<swift::String>(param1));
       return Result<void, margelo::nitro::hanzio::webview::swift_bridge::ResultTag>::withValue();
     } catch (...) {
       return Result<void, margelo::nitro::hanzio::webview::swift_bridge::ResultTag>::withError(std::current_exception());
     }
   }
 
-  Promise<void> callAsync_Callback_void_swift__String(const Callback_void_swift__String& callback, const void* NON_NULL param0) {
-    return callback.callAsync(NitroModules::copySwiftValue<swift::String>(param0));
+  Promise<void> callAsync_Callback_void_swift__String_swift__String(const Callback_void_swift__String_swift__String& callback, const void* NON_NULL param0, const void* NON_NULL param1) {
+    return callback.callAsync(NitroModules::copySwiftValue<swift::String>(param0), NitroModules::copySwiftValue<swift::String>(param1));
   }
 
-  void callAndForget_Callback_void_swift__String(const Callback_void_swift__String& callback, const void* NON_NULL param0) {
-    callback.callAndForget(NitroModules::copySwiftValue<swift::String>(param0));
+  void callAndForget_Callback_void_swift__String_swift__String(const Callback_void_swift__String_swift__String& callback, const void* NON_NULL param0, const void* NON_NULL param1) {
+    callback.callAndForget(NitroModules::copySwiftValue<swift::String>(param0), NitroModules::copySwiftValue<swift::String>(param1));
   }
 
-  Callback_void_swift__String create_Callback_void_swift__String(std::function<Result<void, margelo::nitro::hanzio::webview::swift_bridge::ResultTag>(const void* NON_NULL param0)> closure) {
-    return Callback_void_swift__String::make([closure = std::move(closure)](const swift::String& param0) -> void {
+  Callback_void_swift__String_swift__String create_Callback_void_swift__String_swift__String(std::function<Result<void, margelo::nitro::hanzio::webview::swift_bridge::ResultTag>(const void* NON_NULL param0, const void* NON_NULL param1)> closure) {
+    return Callback_void_swift__String_swift__String::make([closure = std::move(closure)](const swift::String& param0, const swift::String& param1) -> void {
       auto __result = borrowSwiftValue(param0, [&](const void* param0) {
-        return closure(param0);
+        return borrowSwiftValue(param1, [&](const void* param1) {
+          return closure(param0, param1);
+        });
       });
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
@@ -104,6 +106,34 @@ namespace margelo::nitro::hanzio::webview::swift_bridge {
         std::rethrow_exception(__result.error());
       }
       return std::move(__result.value());
+    });
+  }
+
+  Result<void, margelo::nitro::hanzio::webview::swift_bridge::ResultTag> callSync_Callback_void_swift__String(const Callback_void_swift__String& callback, const void* NON_NULL param0) noexcept {
+    try {
+      callback.callSync(NitroModules::copySwiftValue<swift::String>(param0));
+      return Result<void, margelo::nitro::hanzio::webview::swift_bridge::ResultTag>::withValue();
+    } catch (...) {
+      return Result<void, margelo::nitro::hanzio::webview::swift_bridge::ResultTag>::withError(std::current_exception());
+    }
+  }
+
+  Promise<void> callAsync_Callback_void_swift__String(const Callback_void_swift__String& callback, const void* NON_NULL param0) {
+    return callback.callAsync(NitroModules::copySwiftValue<swift::String>(param0));
+  }
+
+  void callAndForget_Callback_void_swift__String(const Callback_void_swift__String& callback, const void* NON_NULL param0) {
+    callback.callAndForget(NitroModules::copySwiftValue<swift::String>(param0));
+  }
+
+  Callback_void_swift__String create_Callback_void_swift__String(std::function<Result<void, margelo::nitro::hanzio::webview::swift_bridge::ResultTag>(const void* NON_NULL param0)> closure) {
+    return Callback_void_swift__String::make([closure = std::move(closure)](const swift::String& param0) -> void {
+      auto __result = borrowSwiftValue(param0, [&](const void* param0) {
+        return closure(param0);
+      });
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
     });
   }
 

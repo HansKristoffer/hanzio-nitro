@@ -197,12 +197,12 @@ public final class HybridHanzioWebViewSpec_cxx: HybridViewSpec_cxx {
     __implementation.opensLinksExternally = opensLinksExternally
   }
 
-  public final func getOnMessage() -> (margelo.nitro.hanzio.webview.swift_bridge.Callback_void_swift__String)? {
+  public final func getOnMessage() -> (margelo.nitro.hanzio.webview.swift_bridge.Callback_void_swift__String_swift__String)? {
     let value = __implementation.onMessage
     return value.map { $0.toCpp() }
   }
 
-  public final func setOnMessage(onMessage: (margelo.nitro.hanzio.webview.swift_bridge.Callback_void_swift__String)?) -> Void {
+  public final func setOnMessage(onMessage: (margelo.nitro.hanzio.webview.swift_bridge.Callback_void_swift__String_swift__String)?) -> Void {
     __implementation.onMessage = onMessage.map { $0 }
   }
 

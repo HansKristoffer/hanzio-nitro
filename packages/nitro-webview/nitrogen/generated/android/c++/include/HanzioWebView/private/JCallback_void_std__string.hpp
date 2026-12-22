@@ -33,7 +33,7 @@ namespace margelo::nitro::hanzio::webview {
     struct JFunction_cxx : jni::JavaClass<JFunction_cxx> {
       static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/hanzio/webview/Callback_void_std__string$Function_cxx;";
       static jni::local_ref<JFunction_cxx> create(jni::alias_ref<JCallback<JavaPart>> callback);
-      JNIRetainedValue<void>::Type invoke(JNIRetainedValue<jni::local_ref<jni::JString>>::Type data) const;
+      JNIRetainedValue<void>::Type invoke(JNIRetainedValue<jni::local_ref<jni::JString>>::Type url) const;
     };
 
   public:
@@ -43,9 +43,9 @@ namespace margelo::nitro::hanzio::webview {
     static void registerNatives();
 
   private:
-    void callSync_cxx(jni::alias_ref<jni::JString> data);
-    jni::local_ref<JTypedPromise<void>> callAsync_cxx(jni::alias_ref<jni::JString> data);
-    void callAndForget_cxx(jni::alias_ref<jni::JString> data);
+    void callSync_cxx(jni::alias_ref<jni::JString> url);
+    jni::local_ref<JTypedPromise<void>> callAsync_cxx(jni::alias_ref<jni::JString> url);
+    void callAndForget_cxx(jni::alias_ref<jni::JString> url);
 
   private:
     friend HybridBase;

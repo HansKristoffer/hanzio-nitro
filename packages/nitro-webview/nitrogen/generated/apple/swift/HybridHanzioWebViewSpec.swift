@@ -21,7 +21,7 @@ public protocol HybridHanzioWebViewSpec_protocol: HybridHanzioWebViewSpec_base, 
   var scrollEnabled: Bool { get set }
   var nested: Bool { get set }
   var opensLinksExternally: Bool { get set }
-  var onMessage: (any Callback<(/* data */ String), Void>)? { get set }
+  var onMessage: (any Callback<(/* data */ String, /* origin */ String), Void>)? { get set }
   var onNavigationUrl: (any Callback<(/* url */ String), Bool>)? { get set }
   var onLoadEnd: (any Callback<(/* url */ String), Void>)? { get set }
   var onLoadError: (any Callback<(/* statusCode */ Double, /* message */ String), Void>)? { get set }

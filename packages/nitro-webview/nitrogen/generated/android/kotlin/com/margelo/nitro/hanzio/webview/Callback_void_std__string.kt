@@ -16,9 +16,9 @@ import com.margelo.nitro.core.CxxCallback
 import com.margelo.nitro.core.callSync
 
 /**
- * The JNI representation of `Callback<(data: String) -> Unit>`, for the JavaScript callback `(data: string) => void`.
+ * The JNI representation of `Callback<(url: String) -> Unit>`, for the JavaScript callback `(url: string) => void`.
  * It holds a C++ `Callback<...>`, which calls either a JS function or a native function.
- * Use `Callback<(data: String) -> Unit>` instead of this class in your code.
+ * Use `Callback<(url: String) -> Unit>` instead of this class in your code.
  */
 @DoNotStrip
 @Keep
@@ -29,16 +29,16 @@ import com.margelo.nitro.core.callSync
   "PARAMETER_NAME_CHANGED_ON_OVERRIDE",
 )
 class Callback_void_std__string @DoNotStrip @Keep private constructor(hybridData: HybridData): CxxCallback(hybridData), Callback.Arity1<String, Unit> {
-  override fun callSync(data: String): Unit {
-    callSync_cxx(data)
+  override fun callSync(url: String): Unit {
+    callSync_cxx(url)
   }
 
-  override fun callAsync(data: String): Promise<Unit> {
-    return callAsync_cxx(data)
+  override fun callAsync(url: String): Promise<Unit> {
+    return callAsync_cxx(url)
   }
 
-  override fun callAndForget(data: String): Unit {
-    callAndForget_cxx(data)
+  override fun callAndForget(url: String): Unit {
+    callAndForget_cxx(url)
   }
 
   /**
@@ -47,23 +47,23 @@ class Callback_void_std__string @DoNotStrip @Keep private constructor(hybridData
    */
   @DoNotStrip
   @Keep
-  private class Function_cxx(private val callback: Callback<(data: String) -> Unit>) {
+  private class Function_cxx(private val callback: Callback<(url: String) -> Unit>) {
     @DoNotStrip
     @Keep
-    fun call(data: String): Unit {
-      this.callback.callSync(data)
+    fun call(url: String): Unit {
+      this.callback.callSync(url)
     }
   }
 
   @DoNotStrip
   @Keep
-  private external fun callSync_cxx(data: String): Unit
+  private external fun callSync_cxx(url: String): Unit
 
   @DoNotStrip
   @Keep
-  private external fun callAsync_cxx(data: String): Promise<Unit>
+  private external fun callAsync_cxx(url: String): Promise<Unit>
 
   @DoNotStrip
   @Keep
-  private external fun callAndForget_cxx(data: String): Unit
+  private external fun callAndForget_cxx(url: String): Unit
 }

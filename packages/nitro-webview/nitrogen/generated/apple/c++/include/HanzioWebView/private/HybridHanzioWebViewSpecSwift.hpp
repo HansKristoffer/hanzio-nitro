@@ -70,8 +70,8 @@ namespace margelo::nitro::hanzio::webview {
     void setNested(bool nested);
     bool getOpensLinksExternally();
     void setOpensLinksExternally(bool opensLinksExternally);
-    swift::Optional<Callback<void(const swift::String&)>> getOnMessage();
-    void setOnMessage(const swift::Optional<Callback<void(const swift::String&)>>& onMessage);
+    swift::Optional<Callback<void(const swift::String&, const swift::String&)>> getOnMessage();
+    void setOnMessage(const swift::Optional<Callback<void(const swift::String&, const swift::String&)>>& onMessage);
     swift::Optional<Callback<bool(const swift::String&)>> getOnNavigationUrl();
     void setOnNavigationUrl(const swift::Optional<Callback<bool(const swift::String&)>>& onNavigationUrl);
     swift::Optional<Callback<void(const swift::String&)>> getOnLoadEnd();
