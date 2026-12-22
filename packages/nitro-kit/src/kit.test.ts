@@ -103,6 +103,55 @@ describe('@hanskristoffer/nitro-kit/auth cookie jar', () => {
     expect(formatCookieHeader(jar3, now + 10_000)).toBe('');
   });
 
+  test('ignores an expiry it cannot read instead of failing to save the cookie', () => {
+    const now = Date.UTC(2026, 5, 1);
+    for (const expiry of ['Expires=soon', 'Max-Age=abc', 'Max-Age=']) {
+      const jar = mergeSetCookie(`myapp.session_token=abc; ${expiry}`, undefined, now);
+      expect(formatCookieHeader(jar, now + 1e12)).toBe('myapp.session_token=abc');
+    }
+
+    const farAway = mergeSetCookie('myapp.session_token=abc; Max-Age=99999999999999', undefined, now);
+    expect(formatCookieHeader(farAway, now)).toBe('myapp.session_token=abc');
+
+    const fallsBack = 'myapp.session_token=abc; Max-Age=abc; Expires=Mon, 01 Jun 2026 00:01:00 GMT';
+    const jar = mergeSetCookie(fallsBack, undefined, now);
+    expect(formatCookieHeader(jar, now + 30_000)).toBe('myapp.session_token=abc');
+    expect(formatCookieHeader(jar, now + 90_000)).toBe('');
+  });
+
+  test('plugin shares the session with the auth server only', async () => {
+    const store = new Map<string, string>();
+    const plugin = createNitroCookiePlugin({
+      storage: {
+        getItem: (k) => store.get(k),
+        setItem: (k, v) => void store.set(k, v),
+        deleteItem: (k) => void store.delete(k),
+      },
+      storagePrefix: 'demo',
+      cookiePrefix: 'myapp',
+      origin: 'myapp://',
+    });
+    const actions = plugin.getActions(null, null);
+    const { init, hooks } = plugin.fetchPlugins[0]!;
+    const baseURL = 'https://api.example.com/api/auth';
+    await actions.setCookie('myapp.session_token=mine');
+
+    const own = await init('https://api.example.com/other', { baseURL });
+    expect(own.options.headers.cookie).toBe('myapp.session_token=mine');
+
+    for (const url of ['https://evil.example/sign-out', 'http://api.example.com/sign-out']) {
+      const other = await init(url, { baseURL, headers: { 'x-custom': '1' } });
+      expect(other.options.headers).toEqual({ 'x-custom': '1' });
+      expect(other.options.credentials).toBe('omit');
+
+      const headers = new Headers({ 'set-cookie': 'myapp.session_token=theirs' });
+      await hooks.onSuccess({ request: { url, baseURL }, response: { headers } });
+      // The auth server redirected to this url.
+      await hooks.onSuccess({ request: { url: baseURL, baseURL }, response: { url, headers } });
+      expect(await actions.getCookie()).toBe('myapp.session_token=mine');
+    }
+  });
+
   test('plugin captures set-auth-cookie with URL request objects and preserves Headers instances', async () => {
     const store = new Map<string, string>();
     const plugin = createNitroCookiePlugin({
@@ -122,8 +171,12 @@ describe('@hanskristoffer/nitro-kit/auth cookie jar', () => {
 
     const fetchPlugin = plugin.fetchPlugins[0]!;
     await fetchPlugin.hooks.onSuccess({
-      request: { url: new URL('https://api.example.com/api/auth/sign-in/email') },
+      request: {
+        url: new URL('https://api.example.com/api/auth/sign-in/email'),
+        baseURL: 'https://api.example.com/api/auth',
+      },
       response: {
+        url: 'https://api.example.com/api/auth/get-session',
         headers: new Headers({
           'set-auth-cookie': '__Secure-platform.session_token=tok_abc; Path=/; Max-Age=3600',
         }),

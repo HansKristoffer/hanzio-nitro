@@ -95,32 +95,37 @@ function parseCookieJar(raw: string | undefined): StoredCookieJar {
   return {};
 }
 
+/** The latest moment a `Date` can hold. */
+const MAX_TIME_MS = 8.64e15;
+
+/**
+ * When the cookie expires in Unix ms, or `null` for a session cookie. `Max-Age`
+ * wins over `Expires`, and a value that can't be read counts as not sent, as in
+ * RFC 6265.
+ */
+function cookieExpiry(attrs: ParsedCookieAttributes, now: number): number | null {
+  const maxAge = attrs['max-age'];
+  if (maxAge !== undefined && /^-?\d+$/.test(maxAge)) {
+    return Math.min(now + Number(maxAge) * 1000, MAX_TIME_MS);
+  }
+  const expires = Date.parse(attrs.expires ?? '');
+  return Number.isNaN(expires) ? null : expires;
+}
+
 export function mergeSetCookie(header: string, prevRaw: string | undefined, now = Date.now()): string {
   const parsed = parseSetCookie(header);
   const jar = parseCookieJar(prevRaw);
 
   parsed.forEach((attrs, name) => {
-    const maxAge = attrs['max-age'];
-    if (attrs.value === '' || (maxAge !== undefined && Number(maxAge) <= 0)) {
-      delete jar[name];
-      return;
-    }
-
-    const expires =
-      maxAge !== undefined
-        ? new Date(now + Number(maxAge) * 1000)
-        : attrs.expires
-          ? new Date(attrs.expires)
-          : null;
-
-    if (expires && expires.getTime() <= now) {
+    const expires = cookieExpiry(attrs, now);
+    if (attrs.value === '' || (expires !== null && expires <= now)) {
       delete jar[name];
       return;
     }
 
     jar[name] = {
       value: attrs.value,
-      expires: expires ? expires.toISOString() : null,
+      expires: expires === null ? null : new Date(expires).toISOString(),
     };
   });
 
@@ -172,7 +177,10 @@ export interface NitroCookiePluginOptions {
   storage: SecureCookieStorage;
   /** Storage key namespace prefix (stores `<storagePrefix>_cookie` & `<storagePrefix>_session_data`). */
   storagePrefix: string;
-  /** Only persist cookies whose stripped name starts with this prefix (e.g. `'myapp'`). */
+  /**
+   * The backend's cookie prefix (e.g. `'myapp'`). A response's cookies are stored
+   * only if one of them has it, not counting `__Secure-` or `__Host-`.
+   */
   cookiePrefix: string;
   /** Custom app origin sent in the origin header (e.g. `'myapp://'`). */
   origin: string;
@@ -199,8 +207,9 @@ export interface NitroFetchInitOptions {
 }
 
 export interface NitroFetchSuccessContext {
-  request: { url: string | URL };
-  response: { headers: { get(name: string): string | null } };
+  request: { url: string | URL; baseURL?: string };
+  /** `url` is where the response came from, which differs from the request's after a redirect. */
+  response: { url?: string; headers: { get(name: string): string | null } };
   data?: unknown;
 }
 
@@ -223,6 +232,11 @@ function normalizeHeadersRecord(headers: unknown): Record<string, string> {
     return out;
   }
   return { ...(headers as Record<string, string>) };
+}
+
+/** The session belongs to the auth server, so no other host may receive or replace it. */
+function isAuthServer(url: URL, baseURL: string | undefined): boolean {
+  return baseURL !== undefined && url.origin === new URL(baseURL).origin;
 }
 
 export interface NitroCookiePluginActions {
@@ -287,17 +301,19 @@ export function createNitroCookiePlugin(options: NitroCookiePluginOptions) {
         id: 'nitro-cookie-jar',
         name: 'Nitro Cookie Jar',
         hooks: {
-          async onSuccess(context: NitroFetchSuccessContext) {
-            const { pathname } = new URL(String(context.request.url));
+          async onSuccess({ request, response, data }: NitroFetchSuccessContext) {
+            const url = new URL(String(request.url));
+            const answeredBy = response.url ? new URL(response.url) : url;
+            if (!isAuthServer(url, request.baseURL) || !isAuthServer(answeredBy, request.baseURL)) return;
+
             const setCookie =
-              context.response.headers.get('set-auth-cookie') ??
-              context.response.headers.get('set-cookie');
+              response.headers.get('set-auth-cookie') ?? response.headers.get('set-cookie');
             if (setCookie) applySetCookie(setCookie);
 
-            if (pathname.endsWith('/get-session')) {
-              options.storage.setItem(sessionDataKey, JSON.stringify(context.data ?? null));
+            if (url.pathname.endsWith('/get-session')) {
+              options.storage.setItem(sessionDataKey, JSON.stringify(data ?? null));
             }
-            if (pathname.endsWith('/sign-out')) {
+            if (url.pathname.endsWith('/sign-out')) {
               clearSession();
             }
           },
@@ -307,9 +323,13 @@ export function createNitroCookiePlugin(options: NitroCookiePluginOptions) {
             credentials: 'omit';
             headers: Record<string, string>;
           };
-          const { pathname } = new URL(url, nextOptions.baseURL);
           nextOptions.credentials = 'omit';
+          nextOptions.headers = normalizeHeadersRecord(nextOptions.headers);
 
+          const target = new URL(url, nextOptions.baseURL);
+          if (!isAuthServer(target, nextOptions.baseURL)) return { url, options: nextOptions };
+
+          const { pathname } = target;
           const body = nextOptions.body as { idToken?: unknown } | undefined;
           const isIdTokenAuth = body && typeof body === 'object' && body.idToken !== undefined;
           const isLinkSocial = pathname.endsWith('/link-social');
@@ -319,7 +339,7 @@ export function createNitroCookiePlugin(options: NitroCookiePluginOptions) {
               : '';
 
           nextOptions.headers = {
-            ...normalizeHeadersRecord(nextOptions.headers),
+            ...nextOptions.headers,
             ...(cookie ? { cookie } : {}),
             ...(!isIdTokenAuth || isLinkSocial ? { [originHeader]: options.origin } : {}),
             'x-skip-oauth-proxy': 'true',
