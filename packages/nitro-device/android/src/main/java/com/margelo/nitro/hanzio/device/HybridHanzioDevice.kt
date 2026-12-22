@@ -33,11 +33,6 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
   private val secureRandom = SecureRandom()
   private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
-  private val prefs by lazy {
-    val pkg = appContext?.packageName ?: "com.hanzio.nitro"
-    appContext?.getSharedPreferences("$pkg.secure", Context.MODE_PRIVATE)
-  }
-
   private fun vibrate(durationMs: Long, amplitude: Int) {
     val ctx = currentActivity ?: appContext ?: return
     val vibrator =
@@ -56,15 +51,11 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     }
   }
 
-  override fun getSecureItem(key: String): String? = prefs?.getString(key, null)
+  override fun getSecureItem(key: String): String? = secureStore.get(key)
 
-  override fun setSecureItem(key: String, value: String) {
-    prefs?.edit()?.putString(key, value)?.apply()
-  }
+  override fun setSecureItem(key: String, value: String) = secureStore.set(key, value)
 
-  override fun deleteSecureItem(key: String) {
-    prefs?.edit()?.remove(key)?.apply()
-  }
+  override fun deleteSecureItem(key: String) = secureStore.remove(key)
 
   override fun randomBytes(length: Double): ArrayBuffer {
     val count = length.toInt().coerceAtLeast(0)
@@ -342,6 +333,11 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     @Volatile var incomingUrlCallback: Callback<(url: String) -> Unit>? = null
     @Volatile var notificationCallback: Callback<(bodyJson: String) -> Unit>? = null
     @Volatile var shortcutCallback: Callback<(href: String) -> Unit>? = null
+
+    /** One for the whole process, because it caches what it has decrypted. */
+    private val secureStore by lazy {
+      SecureStore(checkNotNull(appContext) { "HanzioDevice was used before an Activity started" })
+    }
 
     val currentActivity: Activity?
       get() = activityRef?.get()
