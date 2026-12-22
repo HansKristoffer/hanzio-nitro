@@ -60,9 +60,9 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        working-directory: ${{ env.APP_DIR }}
         run: |
           args=(
-            --root "$APP_DIR"
             --platforms ios,android
             --base "$PR_BASE_SHA"
             --head HEAD
@@ -78,7 +78,7 @@ jobs:
             fi
           fi
           set +e
-          JSON=$(bunx @hanskristoffer/nitro-ota pr-report "${args[@]}")
+          JSON=$(bunx --no-install @hanskristoffer/nitro-ota pr-report "${args[@]}")
           EXIT_CODE=$?
           set -e
           printf '%s\n' "$JSON" > /tmp/nitro-ota-pr-report.json
@@ -90,13 +90,13 @@ jobs:
         if: ${{ env.ENABLE_PR_PREVIEW == 'true' && steps.report.outputs.outcome == 'pass' && env.HAS_PREVIEW_KEY == 'true' }}
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
+        working-directory: ${{ env.APP_DIR }}
         run: |
           PR_CH="pr-${PR_NUMBER}"
           for platform in ios android; do
             STATUS=$(jq -r --arg p "$platform" '.platforms[] | select(.platform == $p) | .status' /tmp/nitro-ota-pr-report.json)
             if [[ "$STATUS" == "minor" ]]; then
-              bunx @hanskristoffer/nitro-ota publish \
-                --root "$APP_DIR" \
+              bunx --no-install @hanskristoffer/nitro-ota publish \
                 --platform "$platform" \
                 --channel "$PR_CH" \
                 --preview \
@@ -176,11 +176,11 @@ jobs:
         if: ${{ env.ENABLE_PR_PREVIEW == 'true' }}
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
+        working-directory: ${{ env.APP_DIR }}
         run: |
           PR_CH="pr-${PR_NUMBER}"
           for platform in ios android; do
-            bunx @hanskristoffer/nitro-ota prune \
-              --root "$APP_DIR" \
+            bunx --no-install @hanskristoffer/nitro-ota prune \
               --platform "$platform" \
               --channel "$PR_CH" \
               --delete-channel \

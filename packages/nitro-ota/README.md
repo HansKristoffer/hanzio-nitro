@@ -13,12 +13,15 @@ Self-hosted, ECDSA P-256 (`ES256`) signed Over-The-Air (OTA) updates for NitroUI
 
 ## 1. One-time storage & keygen setup
 
-Create an R2 (or S3-compatible) bucket behind a public HTTPS custom domain (e.g. `https://ota.example.com`). Generate a production signing keypair (and optionally a separate preview keypair for `pull_request` previews):
+Create an R2 (or S3-compatible) bucket behind a public HTTPS custom domain (e.g. `https://ota.example.com`). From your app's folder, install the package and generate a production signing keypair (and optionally a separate preview keypair for `pull_request` previews):
 
 ```bash
-bunx @hanskristoffer/nitro-ota keygen --key-id k1 --out-dir ./ota-keys
-bunx @hanskristoffer/nitro-ota keygen --key-id preview-1 --out-dir ./ota-keys
+bun add @hanskristoffer/nitro-ota
+bunx --no-install @hanskristoffer/nitro-ota keygen --key-id k1 --out-dir ./ota-keys
+bunx --no-install @hanskristoffer/nitro-ota keygen --key-id preview-1 --out-dir ./ota-keys
 ```
+
+Always pass `--no-install` and run the CLI from the app's folder. It handles your signing key, and plain `bunx` downloads and runs the newest version from npm when it can't find a local one.
 
 Put `k1.private.pem` into a **branch-protected GitHub Environment** (`main` / `release/*`) as `OTA_SIGNING_PRIVATE_KEY` (and `preview-1.private.pem` as `OTA_PREVIEW_SIGNING_PRIVATE_KEY` for `pull_request` previews). Delete `./ota-keys` locally.
 
@@ -51,8 +54,7 @@ Commit `ota.json` beside your app's `app.json`:
 ## 2. Install & patch `nitro-ui-runtime@0.4.0`
 
 ```bash
-bun add @hanskristoffer/nitro-ota
-bunx @hanskristoffer/nitro-ota init-patch --root .
+bunx --no-install @hanskristoffer/nitro-ota init-patch
 bun install
 bun run nitro-ui prepare
 ```

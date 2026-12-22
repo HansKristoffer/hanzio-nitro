@@ -7,8 +7,11 @@
 # - Push to `release/*`: runs in --ota-only mode (fast-forward hotfix to older Major; blocks native edits).
 # - workflow_dispatch: deploy, rollback, or prune.
 #
-# Security: keep OTA_SIGNING_PRIVATE_KEY inside a GitHub Environment restricted to
-# `main` and `release/*` (never expose it to `pull_request` workflows).
+# Security:
+# - Keep OTA_SIGNING_PRIVATE_KEY inside a GitHub Environment restricted to `main` and
+#   `release/*` (never expose it to `pull_request` workflows).
+# - The CLI holds that key, so it always runs from APP_DIR with `bunx --no-install`: only the
+#   version in your lockfile. Plain `bunx` would download and run whatever npm has today.
 # =============================================================================
 
 name: Nitro Release
@@ -102,13 +105,14 @@ jobs:
         if: ${{ (inputs.operation || 'deploy') == 'deploy' }}
         env:
           TARGET_PLATFORM: ${{ matrix.platform }}
+        working-directory: ${{ env.APP_DIR }}
         run: |
-          args=(--root "$APP_DIR" --platform "$TARGET_PLATFORM" --channel "$OTA_CHANNEL")
+          args=(--platform "$TARGET_PLATFORM" --channel "$OTA_CHANNEL")
           if [[ "${GITHUB_REF}" == refs/heads/release/* ]]; then
             args+=(--ota-only)
           fi
           set +e
-          JSON=$(bunx @hanskristoffer/nitro-ota decide "${args[@]}")
+          JSON=$(bunx --no-install @hanskristoffer/nitro-ota decide "${args[@]}")
           EXIT_CODE=$?
           set -e
           echo "$JSON"
@@ -125,25 +129,26 @@ jobs:
           TARGET_PLATFORM: ${{ matrix.platform }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message || github.sha }}
           IS_MANDATORY: ${{ inputs.mandatory }}
+        working-directory: ${{ env.APP_DIR }}
         run: |
           SUBJECT="${COMMIT_MESSAGE%%$'\n'*}"
-          args=(--root "$APP_DIR" --platform "$TARGET_PLATFORM" --channel "$OTA_CHANNEL" --message "$SUBJECT")
+          args=(--platform "$TARGET_PLATFORM" --channel "$OTA_CHANNEL" "--message=$SUBJECT")
           if [[ "${GITHUB_REF}" == refs/heads/release/* ]]; then
             args+=(--ota-only)
           fi
           if [[ "$IS_MANDATORY" == "true" ]]; then
             args+=(--mandatory)
           fi
-          bunx @hanskristoffer/nitro-ota publish "${args[@]}"
+          bunx --no-install @hanskristoffer/nitro-ota publish "${args[@]}"
 
       - name: Reserve Major (native build required)
         id: reserve
         if: ${{ (inputs.operation || 'deploy') == 'deploy' && steps.decide.outputs.status == 'major' }}
         env:
           TARGET_PLATFORM: ${{ matrix.platform }}
+        working-directory: ${{ env.APP_DIR }}
         run: |
-          JSON=$(bunx @hanskristoffer/nitro-ota reserve-major \
-            --root "$APP_DIR" \
+          JSON=$(bunx --no-install @hanskristoffer/nitro-ota reserve-major \
             --platform "$TARGET_PLATFORM")
           echo "$JSON"
           MAJOR=$(echo "$JSON" | jq -r '.major')
@@ -152,7 +157,7 @@ jobs:
           echo "store_version=$STORE_VERSION" >> "$GITHUB_OUTPUT"
           echo "::notice::Reserved Major ${STORE_VERSION} for ${TARGET_PLATFORM}. Plug your Xcode / Gradle archive + stamp step below."
           # Consumer native build hook (on macos-15 for iOS / ubuntu-latest for Android):
-          #   bunx @hanskristoffer/nitro-ota stamp --root "$APP_DIR" --platform "$TARGET_PLATFORM" --major "$MAJOR" --channel "$OTA_CHANNEL"
+          #   bunx --no-install @hanskristoffer/nitro-ota stamp --platform "$TARGET_PLATFORM" --major "$MAJOR" --channel "$OTA_CHANNEL"
           #   xcodebuild ... MARKETING_VERSION="${MAJOR}.0" CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}"
           #   ./gradlew assembleRelease -PversionName="${MAJOR}.0" -PversionCode="${GITHUB_RUN_NUMBER}"
 
@@ -160,9 +165,9 @@ jobs:
         if: ${{ github.ref == 'refs/heads/main' && (inputs.operation || 'deploy') == 'deploy' }}
         env:
           TARGET_PLATFORM: ${{ matrix.platform }}
+        working-directory: ${{ env.APP_DIR }}
         run: |
-          bunx @hanskristoffer/nitro-ota sync-policy \
-            --root "$APP_DIR" \
+          bunx --no-install @hanskristoffer/nitro-ota sync-policy \
             --platform "$TARGET_PLATFORM" \
             --channel "$OTA_CHANNEL"
 
@@ -172,22 +177,23 @@ jobs:
           TARGET_PLATFORM: ${{ matrix.platform }}
           ROLLBACK_TO: ${{ inputs.rollback_to }}
           IS_MANDATORY: ${{ inputs.mandatory }}
+        working-directory: ${{ env.APP_DIR }}
         run: |
-          args=(--root "$APP_DIR" --platform "$TARGET_PLATFORM" --channel "$OTA_CHANNEL")
+          args=(--platform "$TARGET_PLATFORM" --channel "$OTA_CHANNEL")
           if [[ -n "$ROLLBACK_TO" ]]; then
             args+=(--to "$ROLLBACK_TO")
           fi
           if [[ "$IS_MANDATORY" == "true" ]]; then
             args+=(--mandatory)
           fi
-          bunx @hanskristoffer/nitro-ota rollback "${args[@]}"
+          bunx --no-install @hanskristoffer/nitro-ota rollback "${args[@]}"
 
       - name: Prune retired tracks & unreferenced bundles
         if: ${{ inputs.operation == 'prune' }}
         env:
           TARGET_PLATFORM: ${{ matrix.platform }}
+        working-directory: ${{ env.APP_DIR }}
         run: |
-          bunx @hanskristoffer/nitro-ota prune \
-            --root "$APP_DIR" \
+          bunx --no-install @hanskristoffer/nitro-ota prune \
             --platform "$TARGET_PLATFORM" \
             --channel "$OTA_CHANNEL"
