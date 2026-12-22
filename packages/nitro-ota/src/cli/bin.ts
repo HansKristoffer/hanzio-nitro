@@ -1,6 +1,14 @@
 #!/usr/bin/env bun
 import { resolve } from 'node:path';
-import type { OtaPlatform } from '../core/types';
+import {
+  boolFlag,
+  intFlag,
+  listFlag,
+  parseCommandLine,
+  requirePlatform,
+  requirePlatforms,
+  strFlag,
+} from './args';
 import {
   decideCommand,
   fingerprintCommand,
@@ -15,62 +23,6 @@ import {
   stampCommand,
   syncPolicyCommand,
 } from './commands';
-
-interface ParsedArgs {
-  command: string;
-  flags: Record<string, string | boolean>;
-}
-
-function parseArgs(argv: string[]): ParsedArgs {
-  const [command = 'help', ...rest] = argv;
-  const flags: Record<string, string | boolean> = {};
-
-  for (let i = 0; i < rest.length; i++) {
-    const token = rest[i]!;
-    if (!token.startsWith('--')) continue;
-    const eqIdx = token.indexOf('=');
-    if (eqIdx !== -1) {
-      flags[token.slice(2, eqIdx)] = token.slice(eqIdx + 1);
-      continue;
-    }
-    const key = token.slice(2);
-    const next = rest[i + 1];
-    if (next !== undefined && !next.startsWith('--')) {
-      flags[key] = next;
-      i += 1;
-    } else {
-      flags[key] = true;
-    }
-  }
-
-  return { command, flags };
-}
-
-function strFlag(flags: Record<string, string | boolean>, key: string): string | undefined {
-  const val = flags[key];
-  return typeof val === 'string' ? val : undefined;
-}
-
-function boolFlag(flags: Record<string, string | boolean>, key: string): boolean {
-  return flags[key] === true || flags[key] === 'true';
-}
-
-function intFlag(flags: Record<string, string | boolean>, key: string): number | undefined {
-  const raw = strFlag(flags, key);
-  if (raw === undefined) return undefined;
-  if (!/^-?\d+$/.test(raw)) {
-    throw new Error(`--${key} must be an integer (got "${raw}")`);
-  }
-  return Number.parseInt(raw, 10);
-}
-
-function requirePlatform(flags: Record<string, string | boolean>): OtaPlatform {
-  const value = strFlag(flags, 'platform');
-  if (value !== 'ios' && value !== 'android') {
-    throw new Error('Specify --platform ios or --platform android');
-  }
-  return value;
-}
 
 function printHelp(): void {
   console.log(`nitro-ota — Self-hosted OTA CLI for NitroUI
@@ -92,13 +44,11 @@ Commands:
 }
 
 async function main(): Promise<void> {
-  const { command, flags } = parseArgs(process.argv.slice(2));
+  const { command, flags } = parseCommandLine(process.argv.slice(2));
   const root = resolve(strFlag(flags, 'root') ?? process.cwd());
 
   switch (command) {
     case 'help':
-    case '--help':
-    case '-h':
       printHelp();
       return;
 
@@ -158,14 +108,13 @@ async function main(): Promise<void> {
 
     case 'decide': {
       const platform = requirePlatform(flags);
-      const impactRaw = strFlag(flags, 'impact-paths');
       const res = await decideCommand({
         root,
         platform,
         channel: strFlag(flags, 'channel'),
         base: strFlag(flags, 'base'),
         head: strFlag(flags, 'head'),
-        impactPaths: impactRaw ? impactRaw.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+        impactPaths: listFlag(flags, 'impact-paths'),
         otaOnly: boolFlag(flags, 'ota-only'),
       });
       console.log(JSON.stringify(res, null, 2));
@@ -176,22 +125,13 @@ async function main(): Promise<void> {
     }
 
     case 'pr-report': {
-      const platformsRaw = strFlag(flags, 'platforms') ?? 'ios,android';
-      const platforms = platformsRaw
-        .split(',')
-        .map((p) => p.trim())
-        .filter((p): p is OtaPlatform => p === 'ios' || p === 'android');
-      if (platforms.length === 0) {
-        throw new Error('Specify --platforms ios,android (at least one valid platform)');
-      }
-      const impactRaw = strFlag(flags, 'impact-paths');
       const report = await prReportCommand({
         root,
-        platforms,
+        platforms: requirePlatforms(flags),
         channel: strFlag(flags, 'channel'),
         base: strFlag(flags, 'base'),
         head: strFlag(flags, 'head'),
-        impactPaths: impactRaw ? impactRaw.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+        impactPaths: listFlag(flags, 'impact-paths'),
         otaOnly: boolFlag(flags, 'ota-only'),
         previewChannel: strFlag(flags, 'preview-channel'),
         previewScheme: strFlag(flags, 'preview-scheme'),
@@ -278,9 +218,6 @@ async function main(): Promise<void> {
       console.log(JSON.stringify(res, null, 2));
       return;
     }
-
-    default:
-      throw new Error(`Unknown nitro-ota command "${command}". Run "nitro-ota help".`);
   }
 }
 
