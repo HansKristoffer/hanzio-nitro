@@ -68,7 +68,9 @@ android/app/src/main/assets/hanzio-ota.json
 
 On iOS, ensure `ios/NitroUI/Info.plist` uses `$(MARKETING_VERSION)` for `CFBundleShortVersionString` so CLI Major injection (`MARKETING_VERSION=2.0`) takes effect.
 
-**Upgrading from 0.2:** that version patched NitroUI 0.4.0. Delete `patches/nitro-ui-runtime@0.4.0.patch` and its `patchedDependencies` entry, remove every `HanzioOtaBoot` line from `AppDelegate.swift` and `MainActivity.kt`, update NitroUI, and ship a new native build.
+### Upgrading from 0.2
+
+That version patched NitroUI 0.4.0. Delete `patches/nitro-ui-runtime@0.4.0.patch` and its `patchedDependencies` entry, remove every `HanzioOtaBoot` line from `AppDelegate.swift` and `MainActivity.kt`, update NitroUI, run `nitro-ui prepare` again, and ship a new native build.
 
 ## 3. App boot, PostHog telemetry & update check
 
@@ -157,8 +159,6 @@ Copy the templates into `.github/workflows/`:
 - `templates/nitro-pr-preview.yml` (optional) — posts that result as one sticky PR comment (`<!-- nitro-ota-status -->`), publishes `pr-<number>` previews signed with the preview key, and deletes them when the PR closes. It has the secrets, so it never runs the PR's code.
 
 Give the `ota-preview` environment the `OTA_R2_*` secrets and `OTA_PREVIEW_SIGNING_PRIVATE_KEY`. An R2 key can write to its whole bucket, and previews have to share the production bucket because the app finds both behind `baseUrl`. Keeping the PR's code away from that key is what protects production.
-
-If you copied an older `nitro-pr-check.yml`, replace it: it gave the PR's code the bucket key and the preview signing key.
 
 ## Runbooks
 

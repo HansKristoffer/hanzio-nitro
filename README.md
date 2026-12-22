@@ -88,6 +88,16 @@ override func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
 
 Every package guards native Nitro module loading behind `'NitroModulesProxy' in globalThis` (`isNitroRuntimeAvailable()`), so unit tests run directly with `bun test` without mocking `nitro-core`. `@hanskristoffer/nitro-device` also exports `setDeviceAdapter` / `resetDeviceAdapter` for deterministic test overrides.
 
+## Upgrading from 0.2 to 0.3
+
+- **`nitro-ota`** needs NitroUI 0.7.0 or newer, and `@nucss/core` 0.3.2 only goes up to 0.6.1. So leave `nitro-ota` out for now if you use nucss or our components that need it: `<WebView>`, `<Pressable>`, `<RemoteImage>` and `<Sheet>`. Otherwise, follow [the steps in its README](packages/nitro-ota#upgrading-from-02) and copy [the workflow files](packages/nitro-ota#4-github-actions-workflows) over your old ones. The other packages build with NitroUI 0.4.0 to 0.7.0.
+- **Session cookie:** the Better Auth plugin now sends it to the auth server only. If your API has another origin, send it along yourself: `headers: { cookie: await authClient.getCookie() }`.
+- **Secure storage** throws when it can't save or delete a value, instead of losing it quietly. Android now encrypts it. Old values are converted on first use, and going back to 0.2 after that signs people out.
+- **Links on iOS:** copy the `SceneDelegate` code [above](#ios-appdelegate--scenedelegate-wiring-optional-for-deep-links--apns). With the old code, a link that starts the app gets lost.
+- **WebView:** `onMessage` no longer gets messages from frames inside the page. A second argument says which origin a message came from. It's empty on Android phones whose WebView is too old to tell, and there frames still get through.
+- **Photos and QR on Android:** the calls reject, because there is no picker or scanner there yet. They used to look like "cancelled" and "camera refused".
+- **Live Activities:** `updateLiveActivity` keeps the fields you leave out. Pass `null` to clear one.
+
 ## Development
 
 ```bash
