@@ -31,7 +31,7 @@ import {
   resolveSigningKeys,
   trackKey,
 } from './config';
-import { computeFingerprint, type FingerprintResult } from './fingerprint';
+import { computeFingerprint, readPrebuilt, type FingerprintResult } from './fingerprint';
 import { checkGitAncestry, getHeadGitSha } from './git';
 import {
   getNow,
@@ -292,6 +292,8 @@ export interface PublishOptions {
   force?: boolean;
   dryRun?: boolean;
   gitSha?: string;
+  /** Folder written by `pr-report --out-dir`. Publishes that bundle instead of building one. */
+  prebuilt?: string;
 }
 
 export interface PublishResult {
@@ -395,17 +397,23 @@ export async function publishCommand(
     );
   }
 
+  if (options.prebuilt && (!isPreview || !options.gitSha)) {
+    throw new Error('publish: --prebuilt needs --preview, and --git-sha of the commit it was built from');
+  }
+
   const storage = getStorage(runtime);
   const signingKeys = resolveSigningKeys(config, isPreview, runtime?.env);
   const gitSha = options.gitSha ?? getHeadGitSha(root);
 
-  const fp = await computeFingerprint({
-    root,
-    platform: options.platform,
-    config,
-    keepBundle: true,
-    bundleRunner: runtime?.bundleRunner,
-  });
+  const fp = options.prebuilt
+    ? readPrebuilt(options.prebuilt, options.platform)
+    : await computeFingerprint({
+        root,
+        platform: options.platform,
+        config,
+        keepBundle: true,
+        bundleRunner: runtime?.bundleRunner,
+      });
 
   if (!fp.bundleBytes || fp.bundleBytes.byteLength === 0) {
     throw new Error('publish: compiled bundle is empty');

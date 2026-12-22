@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import type { OtaPlatform } from '../core/types';
 
@@ -28,6 +29,7 @@ const COMMAND_FLAGS = {
     'ota-only': toggle,
     'preview-channel': text,
     'preview-scheme': text,
+    'out-dir': text,
     markdown: toggle,
     root: text,
     json: toggle,
@@ -53,6 +55,7 @@ const COMMAND_FLAGS = {
     force: toggle,
     'dry-run': toggle,
     'git-sha': text,
+    prebuilt: text,
     root: text,
   },
   rollback: { platform: text, channel: text, fingerprint: text, to: text, mandatory: toggle, root: text },
@@ -99,6 +102,11 @@ export function parseCommandLine(argv: string[]): { command: CommandName | 'help
 export function strFlag(flags: Flags, key: string): string | undefined {
   const value = flags[key];
   return typeof value === 'string' ? value : undefined;
+}
+
+export function pathFlag(flags: Flags, key: string): string | undefined {
+  const value = strFlag(flags, key);
+  return value === undefined ? undefined : resolve(value);
 }
 
 export function boolFlag(flags: Flags, key: string): boolean {

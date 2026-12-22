@@ -1,5 +1,15 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
@@ -487,6 +497,30 @@ export async function computeFingerprint(options: FingerprintOptions): Promise<F
     assetsHash,
     ...(bundleBytes ? { bundleBytes } : {}),
   };
+}
+
+/**
+ * Save a compiled bundle and its fingerprint for `publish --prebuilt`. Building runs the code of a
+ * pull request, so it happens in a job without secrets, and the job that signs only reads files.
+ */
+export function writePrebuilt(dir: string, platform: OtaPlatform, built: FingerprintResult): void {
+  if (!built.bundleBytes) throw new Error('writePrebuilt: compute the fingerprint with keepBundle');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${platform}.hbc`), built.bundleBytes);
+  writeFileSync(join(dir, `${platform}.json`), `${JSON.stringify({ fingerprint: built.fingerprint })}\n`);
+}
+
+export function readPrebuilt(
+  dir: string,
+  platform: OtaPlatform,
+): { fingerprint: string; bundleBytes: Uint8Array } {
+  const file = join(dir, `${platform}.json`);
+  const { fingerprint } = JSON.parse(readFileSync(file, 'utf8')) as { fingerprint?: unknown };
+  // It becomes part of a storage key, and pull request code wrote this file.
+  if (typeof fingerprint !== 'string' || !/^[0-9a-f]{64}$/.test(fingerprint)) {
+    throw new Error(`Invalid fingerprint in ${file}`);
+  }
+  return { fingerprint, bundleBytes: new Uint8Array(readFileSync(join(dir, `${platform}.hbc`))) };
 }
 
 /** Return sorted list of source IDs whose hashes differ between `baseSources` and `headSources`. */

@@ -6,8 +6,10 @@ const root = resolve(import.meta.dir, '..');
 const templates = readdirSync(join(root, 'templates')).map((name) => join(root, 'templates', name));
 
 interface Workflow {
-  jobs: Record<string, { steps: Array<{ name?: string; run?: string; 'working-directory'?: string }> }>;
+  jobs: Record<string, { steps: Array<{ run?: string; uses?: string; with?: { ref?: string } }> }>;
 }
+
+const readTemplate = (name: string) => readFileSync(join(root, 'templates', name), 'utf8');
 
 describe('workflow templates', () => {
   test('never let bunx download the CLI that holds the signing keys', () => {
@@ -32,5 +34,20 @@ describe('workflow templates', () => {
       }
     }
     expect(checked).toBeGreaterThan(5);
+  });
+
+  test('keep pull request code away from every secret', () => {
+    // This one builds the pull request.
+    const check = readTemplate('nitro-pr-check.yml');
+    expect(check).not.toContain('secrets.');
+    expect(Bun.YAML.parse(check)).toMatchObject({ permissions: { contents: 'read' } });
+
+    // This one has the secrets, so it may only check out merged code, which is the default.
+    const preview = Bun.YAML.parse(readTemplate('nitro-pr-preview.yml')) as Workflow;
+    const checkouts = Object.values(preview.jobs)
+      .flatMap((job) => job.steps)
+      .filter((step) => step.uses?.startsWith('actions/checkout'));
+    expect(checkouts).toHaveLength(2);
+    for (const step of checkouts) expect(step.with?.ref).toBeUndefined();
   });
 });

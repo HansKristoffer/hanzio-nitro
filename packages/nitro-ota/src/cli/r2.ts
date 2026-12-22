@@ -258,6 +258,45 @@ export class SigV4S3Client implements OtaStorage {
   }
 }
 
+/**
+ * Reads the signed files the way the app does, over `baseUrl` and without credentials, so a job
+ * that runs pull request code needs no secret.
+ */
+export class PublicReadStorage implements OtaStorage {
+  constructor(private readonly baseUrl: string) {}
+
+  async getObject(key: string): Promise<S3GetResult | null> {
+    const res = await fetch(`${this.baseUrl}/${encodeS3Key(key)}`);
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`GET ${res.url} failed (${res.status})`);
+    return {
+      body: new Uint8Array(await res.arrayBuffer()),
+      etag: res.headers.get('etag'),
+      contentType: res.headers.get('content-type'),
+    };
+  }
+
+  headObject(): never {
+    return this.refuse();
+  }
+
+  putObject(): never {
+    return this.refuse();
+  }
+
+  deleteObject(): never {
+    return this.refuse();
+  }
+
+  listObjects(): never {
+    return this.refuse();
+  }
+
+  private refuse(): never {
+    throw new Error('Reading over baseUrl is read-only. Set the OTA_R2_* credentials to change anything.');
+  }
+}
+
 function decodeXmlEntities(value: string): string {
   return value
     .replace(/&amp;/g, '&')
@@ -284,6 +323,11 @@ export async function withOptimisticRetry<T>(
       throw err;
     }
   }
+}
+
+/** Whether the environment holds an `OTA_R2_*` / `OTA_S3_*` access key. */
+export function hasStorageCredentials(env: Record<string, string | undefined> = process.env): boolean {
+  return Boolean(env.OTA_R2_ACCESS_KEY_ID || env.OTA_S3_ACCESS_KEY_ID);
 }
 
 /** Resolve S3/R2 storage configuration from standard `OTA_R2_*` / `OTA_S3_*` environment variables. */

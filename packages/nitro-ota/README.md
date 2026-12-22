@@ -23,7 +23,7 @@ bunx --no-install @hanskristoffer/nitro-ota keygen --key-id preview-1 --out-dir 
 
 Always pass `--no-install` and run the CLI from the app's folder. It handles your signing key, and plain `bunx` downloads and runs the newest version from npm when it can't find a local one.
 
-Put `k1.private.pem` into a **branch-protected GitHub Environment** (`main` / `release/*`) as `OTA_SIGNING_PRIVATE_KEY` (and `preview-1.private.pem` as `OTA_PREVIEW_SIGNING_PRIVATE_KEY` for `pull_request` previews). Delete `./ota-keys` locally.
+Put `k1.private.pem` into a **GitHub Environment restricted to `main` and `release/*`** as `OTA_SIGNING_PRIVATE_KEY`, and `preview-1.private.pem` into a second one named `ota-preview`, restricted to `main`, as `OTA_PREVIEW_SIGNING_PRIVATE_KEY`. Delete `./ota-keys` locally.
 
 Commit `ota.json` beside your app's `app.json`:
 
@@ -196,10 +196,15 @@ if (ota.getState().allowDevMenu) {
 
 ## 5. GitHub Actions workflows
 
-Copy both templates into `.github/workflows/`:
+Copy the templates into `.github/workflows/`:
 
 - `templates/nitro-release.yml` — push-to-`main` deploys (auto Minor vs Major + `sync-policy`), `release/*` `--ota-only` hotfixes, and `workflow_dispatch` (`deploy`, `rollback`, `prune`).
-- `templates/nitro-pr-check.yml` — checks out `refs/pull/<n>/merge`, posts one sticky PR comment (`<!-- nitro-ota-status -->`) with exact changed native inputs or rebase fix instructions, optionally publishes isolated `pr-<number>` previews signed with `OTA_PREVIEW_SIGNING_PRIVATE_KEY`, and cleans up on PR close. (For strict bucket isolation between PR code and production objects, use a dedicated preview R2 bucket with `OTA_PREVIEW_R2_*` credentials.)
+- `templates/nitro-pr-check.yml` — builds `refs/pull/<n>/merge` and shows the exact changed native inputs, or how to fix a blocked PR, in the run summary. It runs the PR's code, so it has no secrets and reads the signed files over `baseUrl`.
+- `templates/nitro-pr-preview.yml` (optional) — posts that result as one sticky PR comment (`<!-- nitro-ota-status -->`), publishes `pr-<number>` previews signed with the preview key, and deletes them when the PR closes. It has the secrets, so it never runs the PR's code.
+
+Give the `ota-preview` environment the `OTA_R2_*` secrets and `OTA_PREVIEW_SIGNING_PRIVATE_KEY`. An R2 key can write to its whole bucket, and previews have to share the production bucket because the app finds both behind `baseUrl`. Keeping the PR's code away from that key is what protects production.
+
+If you copied an older `nitro-pr-check.yml`, replace it: it gave the PR's code the bucket key and the preview signing key.
 
 ## Runbooks
 

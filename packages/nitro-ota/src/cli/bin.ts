@@ -5,6 +5,7 @@ import {
   intFlag,
   listFlag,
   parseCommandLine,
+  pathFlag,
   requirePlatform,
   requirePlatforms,
   strFlag,
@@ -32,10 +33,10 @@ Commands:
   init-patch     [--root dir]
   fingerprint    --platform ios|android [--root dir] [--json]
   decide         --platform ios|android [--channel ch] [--base sha] [--head sha] [--impact-paths a,b] [--ota-only] [--root dir] [--json]
-  pr-report      --platforms ios,android [--channel ch] [--base sha] [--head sha] [--impact-paths a,b] [--ota-only] [--preview-channel ch] [--preview-scheme s] [--markdown] [--json] [--root dir]
+  pr-report      --platforms ios,android [--channel ch] [--base sha] [--head sha] [--impact-paths a,b] [--ota-only] [--preview-channel ch] [--preview-scheme s] [--out-dir dir] [--markdown] [--json] [--root dir]
   reserve-major  --platform ios|android [--git-sha sha] [--root dir] [--json]
   stamp          --platform ios|android --major n [--channel ch] [--allow-dev-menu] [--git-sha sha] [--root dir]
-  publish        --platform ios|android [--channel ch] [--preview] [--rollout 0-100] [--mandatory] [--message msg] [--ota-only] [--allow-diverged] [--force] [--dry-run] [--root dir]
+  publish        --platform ios|android [--channel ch] [--preview] [--rollout 0-100] [--mandatory] [--message msg] [--ota-only] [--allow-diverged] [--force] [--dry-run] [--git-sha sha] [--prebuilt dir] [--root dir]
   rollback       --platform ios|android [--channel ch] [--fingerprint fp] [--to sha256|version|embedded] [--mandatory] [--root dir]
   sync-policy    --platform ios|android [--channel ch] [--root dir]
   prune          --platform ios|android [--channel ch] [--delete-channel] [--keep-tracks n] [--preview] [--dry-run] [--root dir]
@@ -134,6 +135,7 @@ async function main(): Promise<void> {
         otaOnly: boolFlag(flags, 'ota-only'),
         previewChannel: strFlag(flags, 'preview-channel'),
         previewScheme: strFlag(flags, 'preview-scheme'),
+        outDir: pathFlag(flags, 'out-dir'),
       });
       if (boolFlag(flags, 'markdown')) {
         console.log(report.markdown);
@@ -161,6 +163,7 @@ async function main(): Promise<void> {
         force: boolFlag(flags, 'force'),
         dryRun: boolFlag(flags, 'dry-run'),
         gitSha: strFlag(flags, 'git-sha'),
+        prebuilt: pathFlag(flags, 'prebuilt'),
       });
       console.log(JSON.stringify(res, null, 2));
       return;
