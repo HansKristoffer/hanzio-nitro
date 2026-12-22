@@ -34,6 +34,7 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
       blacklistedSha256sJson = JSONArray(st.blacklistedSha256s).toString(),
       cachedMinMajor = st.cachedMinMajor.toDouble(),
       cachedStoreUrl = st.cachedStoreUrl ?: "",
+      includedRelease = cfg?.includedRelease ?: "",
     )
   }
 
@@ -42,11 +43,7 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
     HanzioOtaBoot.requireStore().markReady()
   }
 
-  override fun reportBootError(reason: String) {
-    if (HanzioOtaBoot.requireStore().triggerRollback(onlyIfUnconfirmed = true)) {
-      HanzioOtaBoot.requestReload()
-    }
-  }
+  override fun reportBootError(reason: String) = HanzioOtaBoot.rollBackUnlessReady()
 
   override fun fetchVerifiedManifests(): Promise<NativeVerifiedFetch> =
     Promise.async {

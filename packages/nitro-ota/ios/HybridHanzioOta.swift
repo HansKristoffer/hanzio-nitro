@@ -42,7 +42,8 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
       stagedTargetSha256: st.stagedTargetSha256 ?? "",
       blacklistedSha256sJson: blacklistJson,
       cachedMinMajor: Double(st.cachedMinMajor),
-      cachedStoreUrl: st.cachedStoreUrl ?? ""
+      cachedStoreUrl: st.cachedStoreUrl ?? "",
+      includedRelease: config?.includedRelease ?? ""
     )
   }
 
@@ -52,10 +53,7 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
   }
 
   func reportBootError(reason: String) throws {
-    _ = reason
-    if HanzioOtaBoot.store.triggerRollback(onlyIfUnconfirmed: true) {
-      HanzioOtaBoot.requestReload()
-    }
+    HanzioOtaBoot.rollBackUnlessReady()
   }
 
   func fetchVerifiedManifests() throws -> any Promise<NativeVerifiedFetch> {
@@ -156,7 +154,7 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
       guard let record = store.verifiedRelease(forSha256: sha256) else {
         throw RuntimeError("Release \(sha256) was not present in the last natively verified track.")
       }
-      if store.stageExistingBundle(sha256: record.sha256, version: record.version) {
+      if try store.stageExistingBundle(sha256: record.sha256, version: record.version) {
         return true
       }
       guard let url = URL(string: record.url), url.scheme?.lowercased() == "https" else {

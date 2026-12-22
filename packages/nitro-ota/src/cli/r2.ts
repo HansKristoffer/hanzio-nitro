@@ -18,6 +18,7 @@ export interface S3GetResult {
 
 export interface S3PutOptions {
   contentType?: string;
+  contentEncoding?: string;
   cacheControl?: string;
   ifMatch?: string;
   ifNoneMatch?: string;
@@ -204,6 +205,7 @@ export class SigV4S3Client implements OtaStorage {
     const bytes = typeof body === 'string' ? new TextEncoder().encode(body) : body;
     const extra: Record<string, string> = {};
     if (options.contentType) extra['content-type'] = options.contentType;
+    if (options.contentEncoding) extra['content-encoding'] = options.contentEncoding;
     if (options.cacheControl) extra['cache-control'] = options.cacheControl;
     if (options.ifMatch) extra['if-match'] = options.ifMatch;
     if (options.ifNoneMatch) extra['if-none-match'] = options.ifNoneMatch;

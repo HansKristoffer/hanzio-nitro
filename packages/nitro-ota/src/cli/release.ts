@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import {
   generateKeyPair,
   sha256Hex,
@@ -11,6 +12,7 @@ import {
   nextRevision,
   OTA_DEFAULT_WATCHDOG_MS,
   OTA_MAX_TRACK_RELEASES,
+  releaseId,
 } from '../core/selection';
 import type {
   OtaMajorRecord,
@@ -31,9 +33,10 @@ import {
   trackKey,
 } from './config';
 import { computeFingerprint, readPrebuilt, type FingerprintResult } from './fingerprint';
-import { checkGitAncestry, getHeadGitSha } from './git';
+import { checkGitAncestry, getHeadGitSha, hasFullHistory } from './git';
 import {
   getNow,
+  getReadStorage,
   getStorage,
   parseEnvelopeJson,
   readVerifiedMajors,
@@ -97,6 +100,26 @@ function resolveStampPath(root: string, platform: OtaPlatform): string {
   return join(root, 'ios/hanzio-ota.json');
 }
 
+/**
+ * The newest release this commit already contains. Without it, a phone that gets the new store build
+ * would go back to that release, or to an older one.
+ */
+function findIncludedRelease(
+  root: string,
+  gitSha: string,
+  releases: readonly OtaRelease[],
+): OtaRelease | undefined {
+  return releases.find((release) => {
+    const isIncluded = checkGitAncestry(root, release.gitSha, gitSha) === 'ancestor';
+    if (!isIncluded && !hasFullHistory(root, gitSha)) {
+      throw new Error(
+        `Cannot tell if this build already contains OTA ${release.version}: the full git history of ${gitSha.slice(0, 7)} is not here (use fetch-depth: 0).`,
+      );
+    }
+    return isIncluded;
+  });
+}
+
 export async function stampCommand(
   options: {
     root: string;
@@ -130,6 +153,9 @@ export async function stampCommand(
   });
 
   const gitSha = options.gitSha ?? getHeadGitSha(root);
+  const storage = getReadStorage(config, runtime);
+  const track = await readVerifiedTrack(storage, config, options.platform, channel, fp.fingerprint, false);
+  const included = findIncludedRelease(root, gitSha, track?.payload.releases ?? []);
   const now = getNow(runtime);
   const stamped: OtaStampedConfig = {
     schema: 1,
@@ -140,6 +166,7 @@ export async function stampCommand(
     major: options.major,
     fingerprint: fp.fingerprint,
     buildId: `${gitSha}:${now.toISOString()}`,
+    ...(included ? { includedRelease: releaseId(included) } : {}),
     allowDevMenu,
     publicKeys: config.publicKeys,
     ...(allowDevMenu && config.previewPublicKeys
@@ -453,11 +480,13 @@ export async function publishCommand(
     };
   }
 
-  // Upload immutable content-addressed `.hbc` bundle if not already present.
+  // Upload immutable content-addressed `.hbc` bundle if not already present. iOS and Android unpack
+  // gzip while they download, and it halves the size.
   const existingBundle = await storage.headObject(bundleObjKey);
   if (!existingBundle) {
-    await storage.putObject(bundleObjKey, bundleBytes, {
+    await storage.putObject(bundleObjKey, gzipSync(bundleBytes, { level: 9 }), {
       contentType: 'application/octet-stream',
+      contentEncoding: 'gzip',
       cacheControl: 'public, max-age=31536000, immutable',
     });
   }

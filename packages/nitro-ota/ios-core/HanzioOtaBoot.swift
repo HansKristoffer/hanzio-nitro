@@ -50,6 +50,11 @@ public enum HanzioOtaBoot {
     DispatchQueue.main.async(execute: handler)
   }
 
+  /// Goes back to the version before this one, unless the app already called `markReady`.
+  public static func rollBackUnlessReady() {
+    if store.triggerRollback(onlyIfUnconfirmed: true) { requestReload() }
+  }
+
   public static func startWatchdog(milliseconds: Int) {
     let clamped = max(1_000, milliseconds)
     lock.lock()
@@ -91,9 +96,7 @@ public enum HanzioOtaBoot {
       watchdogStartedAt = nil
       lock.unlock()
 
-      if store.triggerRollback(onlyIfUnconfirmed: true) {
-        requestReload()
-      }
+      rollBackUnlessReady()
     }
     watchdogTimer = timer
     timer.resume()

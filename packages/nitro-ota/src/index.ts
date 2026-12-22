@@ -20,6 +20,7 @@ import {
 } from './core/selection';
 
 declare function require(id: string): unknown;
+declare function setTimeout(callback: () => void, ms: number): unknown;
 
 export interface NativeOtaState {
   activeSha256: string;
@@ -38,6 +39,7 @@ export interface NativeOtaState {
   blacklistedSha256sJson: string;
   cachedMinMajor: number;
   cachedStoreUrl: string;
+  includedRelease: string;
 }
 
 export interface NativeVerifiedFetch {
@@ -155,6 +157,15 @@ function parseBlacklisted(json: string): string[] {
   }
 }
 
+/**
+ * Half a second later. The first screen can still fail right after the app calls `markReady()`, in
+ * another effect or once it shows saved data, and that error has to come first. These are several
+ * short waits because each one lets everything in the queue go ahead, so a busy phone waits longer.
+ */
+function whenSettled(callback: () => void, waits = 5): void {
+  setTimeout(() => (waits > 1 ? whenSettled(callback, waits - 1) : callback()), 100);
+}
+
 /** Wrap a `HanzioOtaNative` binding into an `OtaClient` (exported for tests). */
 export function wrapNativeOta(native: HanzioOtaNative): OtaClient {
   return {
@@ -163,7 +174,7 @@ export function wrapNativeOta(native: HanzioOtaNative): OtaClient {
     },
 
     markReady() {
-      native.markReady();
+      whenSettled(() => native.markReady());
     },
 
     reportBootError(reason: string) {
@@ -206,6 +217,7 @@ export function wrapNativeOta(native: HanzioOtaNative): OtaClient {
         policy,
         cachedMinMajor: Math.floor(rawAfter.cachedMinMajor),
         cachedStoreUrl: rawAfter.cachedStoreUrl.length > 0 ? rawAfter.cachedStoreUrl : null,
+        includedRelease: rawAfter.includedRelease.length > 0 ? rawAfter.includedRelease : null,
         track,
         offline: fetched.offline,
         sha256Hex: (input) => native.sha256Hex(input),

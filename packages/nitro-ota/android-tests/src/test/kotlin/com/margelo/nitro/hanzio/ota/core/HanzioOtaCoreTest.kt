@@ -236,7 +236,7 @@ class HanzioOtaCoreTest {
       assertFalse(storeAfterCrash.stageExistingBundle("0".repeat(64), "9.9"))
       assertNull(storeAfterCrash.currentSnapshot().state.stagedTargetSha256)
 
-      // Late markReady ignored when rollbackPending is true.
+      // Late markReady ignored when reloadPending is true.
       val bytes14 = "bundle-1.4".toByteArray()
       val sha14 = HanzioOtaCrypto.sha256Hex(bytes14)
       storeAfterCrash.stageDownloadedBundle(sha14, "1.4", bytes14.size, bytes14)
@@ -419,5 +419,160 @@ class HanzioOtaCoreTest {
         dir.deleteRecursively()
       }
     }
+  }
+
+  @Test
+  fun updateWaitsUntilThePhoneCanSaveThatItStarted() {
+    val dir = Files.createTempDirectory("hanzio-ota-kt-full-").toFile()
+    val cfg = HanzioOtaStampedConfig(
+      app = "demo",
+      baseUrl = "https://ota.example.com",
+      channel = "production",
+      platform = "android",
+      major = 1,
+      fingerprint = "fp_1",
+      buildId = "sha1:t1",
+      allowDevMenu = false,
+      publicKeys = mapOf("k1" to "pub"),
+    )
+    fun bundle(version: String) = "bundle-$version".toByteArray()
+    fun sha(version: String) = HanzioOtaCrypto.sha256Hex(bundle(version))
+    fun HanzioOtaStore.stage(version: String) =
+      stageDownloadedBundle(sha(version), version, bundle(version).size, bundle(version))
+    /** Each launch is a new process that dies while its bundle starts. */
+    fun launches() = List(3) { HanzioOtaStore(dir, cfg).selectBundleForLaunch().activeSha256 }
+    // Nothing can be written to a read-only folder, just like on a phone without free space.
+    fun phoneIsFull(full: Boolean) = assertTrue(dir.setWritable(!full))
+
+    try {
+      // A new update never starts, because nobody would remember that it crashed.
+      HanzioOtaStore(dir, cfg).stage("1.1")
+      phoneIsFull(true)
+      assertEquals(listOf<String?>(null, null, null), launches())
+
+      // The app's own bundle runs, and that it works says nothing about the update.
+      val full = HanzioOtaStore(dir, cfg)
+      assertEquals("embedded", full.selectBundleForLaunch().launchStatus)
+      full.markReady()
+      assertNull(full.currentSnapshot().state.lastKnownGoodSha256)
+
+      // With free space it starts, and gets rolled back after its first crash as usual.
+      phoneIsFull(false)
+      assertEquals(listOf(sha("1.1"), null, null), launches())
+
+      // An update that has worked before keeps running, and the next one waits.
+      val working = HanzioOtaStore(dir, cfg)
+      working.stage("1.2")
+      working.selectBundleForLaunch()
+      working.markReady()
+      working.stage("1.3")
+      phoneIsFull(true)
+      assertEquals(List(3) { sha("1.2") }, launches())
+      HanzioOtaStore(dir, cfg).run {
+        selectBundleForLaunch()
+        markReady()
+      }
+
+      // A download that can't be saved fails, instead of being offered as ready to start.
+      assertFailsWith<IllegalStateException> { working.stage("1.4") }
+      assertFailsWith<IllegalStateException> { working.stageExistingBundle(sha("1.3"), "1.3") }
+      assertNull(working.currentSnapshot().state.stagedTargetSha256)
+      phoneIsFull(false)
+      assertEquals(sha("1.3"), launches().first())
+    } finally {
+      phoneIsFull(false)
+      dir.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun failedUpdateDoesNotBringBackAWithdrawnOne() {
+    val dir = Files.createTempDirectory("hanzio-ota-kt-withdrawn-").toFile()
+    try {
+      val cfg = HanzioOtaStampedConfig(
+        app = "demo",
+        baseUrl = "https://ota.example.com",
+        channel = "production",
+        platform = "android",
+        major = 1,
+        fingerprint = "fp_1",
+        buildId = "sha1:t1",
+        allowDevMenu = false,
+        publicKeys = mapOf("k1" to "pub"),
+      )
+      val store = HanzioOtaStore(dir, cfg)
+      fun start(version: String) {
+        val bytes = "bundle-$version".toByteArray()
+        store.stageDownloadedBundle(HanzioOtaCrypto.sha256Hex(bytes), version, bytes.size, bytes)
+        store.selectBundleForLaunch()
+      }
+
+      start("1.1")
+      store.markReady()
+      store.stageRevertToEmbedded()
+      assertNull(store.selectBundleForLaunch().bundleFile)
+
+      start("1.2")
+      assertTrue(store.triggerRollback(onlyIfUnconfirmed = true))
+      assertNull(store.selectBundleForLaunch().bundleFile)
+    } finally {
+      dir.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun oldVersionSaysNothingAboutTheOneThatWaitsForAReload() {
+    val dir = Files.createTempDirectory("hanzio-ota-kt-reload-wait-").toFile()
+    try {
+      val cfg = HanzioOtaStampedConfig(
+        app = "demo",
+        baseUrl = "https://ota.example.com",
+        channel = "production",
+        platform = "android",
+        major = 1,
+        fingerprint = "fp_1",
+        buildId = "sha1:t1",
+        allowDevMenu = false,
+        publicKeys = mapOf("k1" to "pub"),
+      )
+      val store = HanzioOtaStore(dir, cfg)
+      fun stage(version: String): String {
+        val bytes = "bundle-$version".toByteArray()
+        return HanzioOtaCrypto.sha256Hex(bytes).also { store.stageDownloadedBundle(it, version, bytes.size, bytes) }
+      }
+      val old = stage("1.1")
+      store.selectBundleForLaunch()
+      store.markReady()
+
+      // 1.1 asks for the reload, and then fails and gets ready before that happens.
+      val next = stage("1.2")
+      assertTrue(store.promoteStagedForReload())
+      assertFalse(store.triggerRollback(onlyIfUnconfirmed = true))
+      assertFalse(store.recordForegroundMount())
+      store.markReady()
+
+      // 1.2 still has to prove itself, and 1.1 is still there to go back to.
+      assertEquals(next, store.selectBundleForLaunch().activeSha256)
+      assertTrue(store.recordForegroundMount())
+      assertTrue(store.triggerRollback(onlyIfUnconfirmed = true))
+      assertEquals(old, store.selectBundleForLaunch().activeSha256)
+    } finally {
+      dir.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun readsTheConfigThatStampWrites() {
+    fun config(extra: String) = HanzioOtaStampedConfig.fromJson(
+      """{"schema":1,"app":"demo","baseUrl":"https://ota.example.com","channel":"production",
+        "platform":"android","major":1,"fingerprint":"fp_1","buildId":"sha1:t1",$extra
+        "allowDevMenu":false,"publicKeys":{"k1":"pub"},"bootWatchdogMs":10000}""",
+    )
+    assertEquals("abc", config(""""includedRelease":"abc",""")?.includedRelease)
+
+    // The first build of a major has nothing to include.
+    val first = config("")
+    assertEquals("fp_1", first?.fingerprint)
+    assertNull(first?.includedRelease)
   }
 }

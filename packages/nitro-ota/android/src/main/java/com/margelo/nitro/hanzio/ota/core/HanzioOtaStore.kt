@@ -24,6 +24,8 @@ data class HanzioOtaStampedConfig(
   val publicKeys: Map<String, String>,
   val previewPublicKeys: Map<String, String>? = null,
   val bootWatchdogMs: Int = 10_000,
+  /** The release that is already in this build. */
+  val includedRelease: String? = null,
 ) {
   companion object {
     fun fromJson(json: String): HanzioOtaStampedConfig? {
@@ -69,6 +71,7 @@ data class HanzioOtaStampedConfig(
           publicKeys = publicKeys,
           previewPublicKeys = previewKeys,
           bootWatchdogMs = obj.optInt("bootWatchdogMs", 10_000),
+          includedRelease = obj.optString("includedRelease", "").ifEmpty { null },
         )
       } catch (_: Exception) {
         null
@@ -213,7 +216,8 @@ class HanzioOtaStore(
   private var stateLoadUnreadable = false
   private var launchStatus: String = "disabled"
   private var countedCurrentRuntimeLaunch = false
-  private var rollbackPending = false
+  /** The active bundle waits for a reload. Until then, reports come from the one before it. */
+  private var reloadPending = false
   private var pendingRollbackLaunch = false
   private val verifiedReleasesBySha = mutableMapOf<String, HanzioOtaVerifiedReleaseRecord>()
 
@@ -311,7 +315,7 @@ class HanzioOtaStore(
     }
 
     countedCurrentRuntimeLaunch = false
-    rollbackPending = false
+    reloadPending = false
     var rolledBackThisLaunch = pendingRollbackLaunch
     pendingRollbackLaunch = false
 
@@ -345,13 +349,18 @@ class HanzioOtaStore(
       }
     }
 
-    // 3. Return active file (marking evaluatingInProgress = true) or null for embedded APK asset.
+    // 3. Save that this bundle is starting. When that fails, for example on a phone without free space,
+    // a crash would be forgotten and a broken update would start again every time.
+    if (state.activeSha256 != null) {
+      state.evaluatingInProgress = true
+      if (!persistLocked() && !state.confirmed) activateLastKnownGoodLocked(cfg)
+    }
+
+    // 4. Return active file or null for embedded APK asset.
     val nextActive = state.activeSha256
     if (nextActive != null) {
       val file = bundleFile(cfg.fingerprint, nextActive)
       if (file.isFile) {
-        state.evaluatingInProgress = true
-        persistLocked()
         launchStatus = if (rolledBackThisLaunch) "rolled_back" else "ok"
         return HanzioOtaLaunchSelection(file, launchStatus, nextActive)
       }
@@ -375,7 +384,7 @@ class HanzioOtaStore(
 
   /** Counts a launch the user can see. Returns `true` when the watchdog has to guard a new bundle. */
   fun recordForegroundMount(): Boolean = synchronized(lock) {
-    if (config == null || stateLoadUnreadable) return false
+    if (config == null || stateLoadUnreadable || reloadPending) return false
     if (state.activeSha256 == null) return false
     if (!countedCurrentRuntimeLaunch) {
       countedCurrentRuntimeLaunch = true
@@ -386,7 +395,7 @@ class HanzioOtaStore(
   }
 
   /** The user left a running app, so this launch did not crash even if `markReady` never came. */
-  fun markLeftForeground() = synchronized(lock) {
+  fun markLeftForeground(): Unit = synchronized(lock) {
     if (config == null || stateLoadUnreadable || state.failedLaunches == 0) return
     state.failedLaunches = 0
     persistLocked()
@@ -396,8 +405,8 @@ class HanzioOtaStore(
     val cfg = config ?: return false
     if (stateLoadUnreadable) return false
     val active = state.activeSha256 ?: return false
-    if (onlyIfUnconfirmed && state.confirmed) return false
-    rollbackPending = true
+    if (onlyIfUnconfirmed && (state.confirmed || reloadPending)) return false
+    reloadPending = true
     pendingRollbackLaunch = true
     applyRollbackLocked(active, cfg)
     return true
@@ -405,7 +414,7 @@ class HanzioOtaStore(
 
   fun markReady() = synchronized(lock) {
     val cfg = config ?: return
-    if (stateLoadUnreadable || rollbackPending) return
+    if (stateLoadUnreadable || reloadPending) return
     val active = state.activeSha256 ?: return
     state.confirmed = true
     state.lastKnownGoodSha256 = active
@@ -416,11 +425,11 @@ class HanzioOtaStore(
     if (launchStatus != "rolled_back") {
       launchStatus = "ok"
     }
-    persistLocked()
-    pruneBundlesLocked(cfg.fingerprint)
+    // Until this is saved, the state on disk can still need a bundle that this one no longer knows.
+    if (persistLocked()) pruneBundlesLocked(cfg.fingerprint)
   }
 
-  fun recordVerifiedPolicy(revision: Int, minMajor: Int?, storeUrl: String?) = synchronized(lock) {
+  fun recordVerifiedPolicy(revision: Int, minMajor: Int?, storeUrl: String?): Unit = synchronized(lock) {
     if (config == null || stateLoadUnreadable) return
     if (revision > state.lastVerifiedPolicyRevision) {
       state.lastVerifiedPolicyRevision = revision
@@ -430,7 +439,7 @@ class HanzioOtaStore(
     persistLocked()
   }
 
-  fun recordVerifiedTrack(revision: Int, releases: List<HanzioOtaVerifiedReleaseRecord>) = synchronized(lock) {
+  fun recordVerifiedTrack(revision: Int, releases: List<HanzioOtaVerifiedReleaseRecord>): Unit = synchronized(lock) {
     if (config == null || stateLoadUnreadable) return
     if (revision > state.lastVerifiedTrackRevision) {
       state.lastVerifiedTrackRevision = revision
@@ -462,18 +471,17 @@ class HanzioOtaStore(
       dir.mkdirs()
       val tmp = File(dir, ".tmp-${UUID.randomUUID()}.hbc")
       val dst = bundleFile(cfg.fingerprint, sha256)
-      FileOutputStream(tmp).use { fos ->
-        fos.write(data)
-        fos.fd.sync()
+      try {
+        FileOutputStream(tmp).use { fos ->
+          fos.write(data)
+          fos.fd.sync()
+        }
+        if (dst.exists()) dst.delete()
+        check(tmp.renameTo(dst)) { "Failed to move downloaded OTA bundle into place" }
+      } finally {
+        tmp.delete() // half a file would keep a full phone full
       }
-      if (dst.exists()) dst.delete()
-      if (!tmp.renameTo(dst)) {
-        tmp.delete()
-        throw IllegalStateException("Failed to move downloaded OTA bundle into place")
-      }
-      state.stagedTargetSha256 = sha256
-      state.stagedVersion = version
-      persistLocked()
+      stageLocked(sha256, version)
     }
   }
 
@@ -483,20 +491,18 @@ class HanzioOtaStore(
     if (stateLoadUnreadable) return false
     val file = bundleFile(cfg.fingerprint, sha256)
     if (!file.isFile || HanzioOtaCrypto.sha256Hex(file.readBytes()) != sha256) return false
-    state.stagedTargetSha256 = sha256
-    state.stagedVersion = version
-    persistLocked()
+    stageLocked(sha256, version)
     return true
   }
 
-  fun stageRevertToEmbedded() = synchronized(lock) {
+  fun stageRevertToEmbedded(): Unit = synchronized(lock) {
     if (config == null || stateLoadUnreadable) return
     state.stagedTargetSha256 = HANZIO_OTA_EMBEDDED_TARGET
     state.stagedVersion = null
     persistLocked()
   }
 
-  fun clearStagedTarget() = synchronized(lock) {
+  fun clearStagedTarget(): Unit = synchronized(lock) {
     if (config == null || stateLoadUnreadable || state.stagedTargetSha256 == null) return
     clearStagedLocked()
     persistLocked()
@@ -505,6 +511,7 @@ class HanzioOtaStore(
   fun promoteStagedForReload(): Boolean = synchronized(lock) {
     if (config == null || stateLoadUnreadable) return false
     val staged = state.stagedTargetSha256 ?: return false
+    reloadPending = true
     pendingRollbackLaunch = false
     state.rolledBackSha256 = null
     state.rolledBackVersion = null
@@ -514,7 +521,7 @@ class HanzioOtaStore(
     return true
   }
 
-  fun applyDevChannelSwitch(channel: String, pinnedSha256: String?) = synchronized(lock) {
+  fun applyDevChannelSwitch(channel: String, pinnedSha256: String?): Unit = synchronized(lock) {
     val cfg = config
     if (cfg == null || !cfg.allowDevMenu) {
       throw IllegalStateException("Dev menu is disabled on this build")
@@ -595,9 +602,21 @@ class HanzioOtaStore(
     state.failedLaunches = 0
   }
 
+  private fun stageLocked(sha256: String, version: String) {
+    state.stagedTargetSha256 = sha256
+    state.stagedVersion = version
+    if (!persistLocked()) {
+      clearStagedLocked()
+      throw IllegalStateException("Could not save the OTA update on this device")
+    }
+  }
+
   private fun promoteStagedLocked(staged: String) {
     if (staged == HANZIO_OTA_EMBEDDED_TARGET) {
       activateLocked(null, null, confirmed = true)
+      // The updates before this were withdrawn, so a rollback must not bring one back.
+      state.lastKnownGoodSha256 = null
+      state.lastKnownGoodVersion = null
     } else {
       activateLocked(staged, state.stagedVersion, confirmed = false)
     }
@@ -619,14 +638,19 @@ class HanzioOtaStore(
     state.rolledBackSha256 = failedSha256
     state.rolledBackVersion = state.activeVersion
 
+    activateLastKnownGoodLocked(cfg)
+    launchStatus = "rolled_back"
+    persistLocked()
+  }
+
+  /** The update that worked before, or the bundle inside the app. */
+  private fun activateLastKnownGoodLocked(cfg: HanzioOtaStampedConfig) {
     val lkg = state.lastKnownGoodSha256
-    if (lkg != null && lkg != failedSha256 && !state.blacklistedSha256s.contains(lkg) && bundleFile(cfg.fingerprint, lkg).isFile) {
+    if (lkg != null && !state.blacklistedSha256s.contains(lkg) && bundleFile(cfg.fingerprint, lkg).isFile) {
       activateLocked(lkg, state.lastKnownGoodVersion, confirmed = true)
     } else {
       activateLocked(null, null, confirmed = true)
     }
-    launchStatus = "rolled_back"
-    persistLocked()
   }
 
   private fun pruneBundlesLocked(fingerprint: String) {
@@ -640,8 +664,9 @@ class HanzioOtaStore(
     }
   }
 
-  private fun persistLocked() {
-    if (stateLoadUnreadable) return
+  /** Returns `false` when the state on disk is still the old one. */
+  private fun persistLocked(): Boolean {
+    if (stateLoadUnreadable) return false
     baseDirectory.mkdirs()
     val tmp = File(baseDirectory, ".state-${UUID.randomUUID()}.tmp")
     val bytes = state.toJsonString().toByteArray(Charsets.UTF_8)
@@ -650,12 +675,9 @@ class HanzioOtaStore(
         fos.write(bytes)
         fos.fd.sync()
       }
-      if (!tmp.renameTo(stateFile)) {
-        stateFile.delete()
-        tmp.renameTo(stateFile)
-      }
-    } catch (_: Exception) {
-      tmp.delete()
-    }
+      if (tmp.renameTo(stateFile)) return true
+    } catch (_: Exception) {}
+    tmp.delete()
+    return false
   }
 }

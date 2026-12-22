@@ -81,6 +81,13 @@ private final class HanzioOtaBundleProvider: OTABundleProvider {
     }
   }
 
+  /// An error nobody caught, for example in the first render. React shows nothing after that.
+  func reportUncaughtError(source: String, message: String) {
+    // Nitro's words for a callback from JavaScript that is gone, so from the version before a reload.
+    // A window that was still closing is enough for that.
+    if !message.contains("has already been destroyed") { HanzioOtaBoot.rollBackUnlessReady() }
+  }
+
   /// `nil` starts the bundle inside the app.
   private func descriptor(for selection: HanzioOtaLaunchSelection) -> OTABundleDescriptor? {
     guard let fileURL = selection.bundleURL else { return nil }

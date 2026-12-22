@@ -51,6 +51,8 @@ export interface OtaStampedConfig {
   fingerprint: string;
   /** Unique native build stamp ("<gitSha>:<isoTimestamp>") so build-number re-uploads reset stale OTAs. */
   buildId: string;
+  /** Newest release on this channel whose commit this build already contains, as in `releaseId`. */
+  includedRelease?: string;
   /** True only on staging/internal builds (--allow-dev-menu); hard-refused on productionChannel. */
   allowDevMenu: boolean;
   /** Production/staging trusted public keys. */
@@ -115,7 +117,7 @@ export interface OtaRelease {
   gitSha: string;
   /** Lowercase hex SHA-256 of the .hbc file bytes — canonical unique bundle identifier across all channels. */
   sha256: string;
-  /** Exact byte length of the .hbc file. */
+  /** Exact byte length of the .hbc file. The download is smaller, because it is stored with gzip. */
   size: number;
   /** Absolute HTTPS URL to the immutable .hbc blob. */
   url: string;

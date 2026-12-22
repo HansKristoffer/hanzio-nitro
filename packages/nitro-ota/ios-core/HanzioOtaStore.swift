@@ -18,6 +18,8 @@ public struct HanzioOtaStampedConfig: Codable, Equatable, Sendable {
   public let publicKeys: [String: String]
   public let previewPublicKeys: [String: String]?
   public let bootWatchdogMs: Int
+  /// The release that is already in this build.
+  public let includedRelease: String?
 
   public init(
     schema: Int = 1,
@@ -31,7 +33,8 @@ public struct HanzioOtaStampedConfig: Codable, Equatable, Sendable {
     allowDevMenu: Bool,
     publicKeys: [String: String],
     previewPublicKeys: [String: String]? = nil,
-    bootWatchdogMs: Int = 10_000
+    bootWatchdogMs: Int = 10_000,
+    includedRelease: String? = nil
   ) {
     self.schema = schema
     self.app = app
@@ -45,6 +48,7 @@ public struct HanzioOtaStampedConfig: Codable, Equatable, Sendable {
     self.publicKeys = publicKeys
     self.previewPublicKeys = previewPublicKeys
     self.bootWatchdogMs = bootWatchdogMs
+    self.includedRelease = includedRelease
   }
 }
 
@@ -203,7 +207,8 @@ public final class HanzioOtaStore {
   private var stateLoadUnreadable = false
   private var launchStatus: String = "disabled"
   private var countedCurrentRuntimeLaunch = false
-  private var rollbackPending = false
+  /// The active bundle waits for a reload. Until then, reports come from the one before it.
+  private var reloadPending = false
   private var pendingRollbackLaunch = false
   private var verifiedReleasesBySha: [String: HanzioOtaVerifiedReleaseRecord] = [:]
 
@@ -331,7 +336,7 @@ public final class HanzioOtaStore {
     }
 
     countedCurrentRuntimeLaunch = false
-    rollbackPending = false
+    reloadPending = false
     var rolledBackThisLaunch = pendingRollbackLaunch
     pendingRollbackLaunch = false
 
@@ -366,12 +371,17 @@ public final class HanzioOtaStore {
       }
     }
 
-    // 3. Return active bundle URL (setting evaluatingInProgress = true first) or embedded nil.
+    // 3. Save that this bundle is starting. When that fails, for example on a phone without free space,
+    // a crash would be forgotten and a broken update would start again every time.
+    if state.activeSha256 != nil {
+      state.evaluatingInProgress = detectsCrashes
+      if !persistLocked() && !state.confirmed { activateLastKnownGoodLocked(config: config) }
+    }
+
+    // 4. Return active bundle URL or embedded nil.
     if let active = state.activeSha256 {
       let fileURL = bundleFileURL(fingerprint: config.fingerprint, sha256: active)
       if fileManager.fileExists(atPath: fileURL.path) {
-        state.evaluatingInProgress = detectsCrashes
-        persistLocked()
         launchStatus = rolledBackThisLaunch ? "rolled_back" : "ok"
         return HanzioOtaLaunchSelection(bundleURL: fileURL, launchStatus: launchStatus, activeSha256: active)
       }
@@ -401,7 +411,7 @@ public final class HanzioOtaStore {
   public func recordForegroundMount() -> Bool {
     lock.lock()
     defer { lock.unlock() }
-    guard config != nil, !stateLoadUnreadable, state.activeSha256 != nil else { return false }
+    guard config != nil, !stateLoadUnreadable, !reloadPending, state.activeSha256 != nil else { return false }
     if !countedCurrentRuntimeLaunch {
       countedCurrentRuntimeLaunch = true
       if state.confirmed {
@@ -423,7 +433,8 @@ public final class HanzioOtaStore {
     persistLocked()
   }
 
-  /// Called on synchronous eval/mount throw, foreground watchdog expiry, or unconfirmed `reportBootError`.
+  /// Called on synchronous eval/mount throw, and for an unconfirmed bundle also on foreground watchdog expiry,
+  /// an uncaught error or `reportBootError`.
   /// Returns `true` if a rollback occurred and the runtime should retry/reload into fallback.
   @discardableResult
   public func triggerRollback(onlyIfUnconfirmed: Bool) -> Bool {
@@ -431,10 +442,10 @@ public final class HanzioOtaStore {
     defer { lock.unlock() }
     guard let config, !stateLoadUnreadable else { return false }
     guard let active = state.activeSha256 else { return false }
-    if onlyIfUnconfirmed && state.confirmed {
+    if onlyIfUnconfirmed && (state.confirmed || reloadPending) {
       return false
     }
-    rollbackPending = true
+    reloadPending = true
     pendingRollbackLaunch = true
     applyRollbackLocked(failedSha256: active, config: config)
     return true
@@ -444,7 +455,7 @@ public final class HanzioOtaStore {
     lock.lock()
     defer { lock.unlock() }
     guard let config, !stateLoadUnreadable else { return }
-    if rollbackPending {
+    if reloadPending {
       return
     }
     guard let active = state.activeSha256 else {
@@ -459,8 +470,8 @@ public final class HanzioOtaStore {
     if launchStatus != "rolled_back" {
       launchStatus = "ok"
     }
-    persistLocked()
-    pruneBundlesLocked(fingerprint: config.fingerprint)
+    // Until this is saved, the state on disk can still need a bundle that this one no longer knows.
+    if persistLocked() { pruneBundlesLocked(fingerprint: config.fingerprint) }
   }
 
   public func recordVerifiedPolicy(revision: Int, minMajor: Int?, storeUrl: String?) {
@@ -513,19 +524,17 @@ public final class HanzioOtaStore {
     try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
     let tempURL = dir.appendingPathComponent(".tmp-\(UUID().uuidString).hbc")
     let finalURL = bundleFileURL(fingerprint: config.fingerprint, sha256: sha256)
+    defer { try? fileManager.removeItem(at: tempURL) } // half a file would keep a full phone full
     try data.write(to: tempURL, options: [.atomic])
     if fileManager.fileExists(atPath: finalURL.path) {
       try fileManager.removeItem(at: finalURL)
     }
     try fileManager.moveItem(at: tempURL, to: finalURL)
-
-    state.stagedTargetSha256 = sha256
-    state.stagedVersion = version
-    persistLocked()
+    try stageLocked(sha256: sha256, version: version)
   }
 
   /// Stages a bundle that is already on disk. Returns `false` when it has to be downloaded.
-  public func stageExistingBundle(sha256: String, version: String) -> Bool {
+  public func stageExistingBundle(sha256: String, version: String) throws -> Bool {
     lock.lock()
     defer { lock.unlock() }
     guard let config, !stateLoadUnreadable else { return false }
@@ -533,9 +542,7 @@ public final class HanzioOtaStore {
     guard let data = try? Data(contentsOf: file), HanzioOtaCrypto.sha256Hex(data) == sha256 else {
       return false
     }
-    state.stagedTargetSha256 = sha256
-    state.stagedVersion = version
-    persistLocked()
+    try stageLocked(sha256: sha256, version: version)
     return true
   }
 
@@ -564,6 +571,7 @@ public final class HanzioOtaStore {
     guard config != nil, !stateLoadUnreadable else { return false }
     guard let staged = state.stagedTargetSha256 else { return false }
 
+    reloadPending = true
     pendingRollbackLaunch = false
     state.rolledBackSha256 = nil
     state.rolledBackVersion = nil
@@ -663,9 +671,21 @@ public final class HanzioOtaStore {
     state.failedLaunches = 0
   }
 
+  private func stageLocked(sha256: String, version: String) throws {
+    state.stagedTargetSha256 = sha256
+    state.stagedVersion = version
+    if !persistLocked() {
+      clearStagedLocked()
+      throw NSError(domain: "HanzioOta", code: 5, userInfo: [NSLocalizedDescriptionKey: "Could not save the OTA update on this device"])
+    }
+  }
+
   private func promoteStagedLocked(_ staged: String) {
     if staged == hanzioOtaEmbeddedTarget {
       activateLocked(nil, version: nil, confirmed: true)
+      // The updates before this were withdrawn, so a rollback must not bring one back.
+      state.lastKnownGoodSha256 = nil
+      state.lastKnownGoodVersion = nil
     } else {
       activateLocked(staged, version: state.stagedVersion, confirmed: false)
     }
@@ -687,17 +707,20 @@ public final class HanzioOtaStore {
     state.rolledBackSha256 = failedSha256
     state.rolledBackVersion = state.activeVersion
 
+    activateLastKnownGoodLocked(config: config)
+    launchStatus = "rolled_back"
+    persistLocked()
+  }
+
+  /// The update that worked before, or the bundle inside the app.
+  private func activateLastKnownGoodLocked(config: HanzioOtaStampedConfig) {
     if let lkg = state.lastKnownGoodSha256,
-       lkg != failedSha256,
        !state.blacklistedSha256s.contains(lkg),
        fileManager.fileExists(atPath: bundleFileURL(fingerprint: config.fingerprint, sha256: lkg).path) {
       activateLocked(lkg, version: state.lastKnownGoodVersion, confirmed: true)
     } else {
       activateLocked(nil, version: nil, confirmed: true)
     }
-
-    launchStatus = "rolled_back"
-    persistLocked()
   }
 
   private func pruneBundlesLocked(fingerprint: String) {
@@ -722,11 +745,16 @@ public final class HanzioOtaStore {
     try? mutableURL.setResourceValues(values)
   }
 
-  private func persistLocked() {
-    guard !stateLoadUnreadable else { return }
+  /// Returns `false` when the state on disk is still the old one.
+  @discardableResult
+  private func persistLocked() -> Bool {
+    guard !stateLoadUnreadable else { return false }
     ensureNoBackupDirectory()
-    if let data = try? JSONEncoder().encode(state) {
-      try? data.write(to: stateFileURL, options: [.atomic])
+    do {
+      try JSONEncoder().encode(state).write(to: stateFileURL, options: [.atomic])
+      return true
+    } catch {
+      return false
     }
   }
 }

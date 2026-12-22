@@ -8,8 +8,9 @@ Self-hosted, ECDSA P-256 (`ES256`) signed Over-The-Air (OTA) updates for NitroUI
   - **1 native fingerprint = 1 Major (`1.0`, `2.0`, `3.0`...)** tracked globally per platform in `<app>/<platform>/majors.json` (reserved via `nitro-ota reserve-major` before `stamp` and native build).
   - **JS-only changes = next Minor (`1.1`, `1.2`, `2.1`...)** compiled as standalone Hermes `.hbc` bundles and published automatically to `<channel>/tracks/<fp>.json`.
   - **PR previews** publish to isolated `pr-<number>` channels signed with a separate preview key and display as **`1.pr-102.1`**, **`1.pr-102.2`**.
+- **New store builds keep their own code:** `stamp` saves the newest update that the build already contains, so only a newer update or a `rollback` replaces the build's own code. `stamp` needs the full git history (`fetch-depth: 0`) and the bucket, with credentials or over `baseUrl`. Otherwise it fails.
 - **Forced store upgrades (`minMajor`):** raise `policy.{ios,android}.minMajor` in `ota.json` on `main` (e.g. `minMajor: 2`) to block all `1.x` binaries and send them to the App Store / Google Play (persisted offline in `state.json`).
-- **Crash & render-error safety:** pre-evaluation rollback (`evaluatingInProgress` marker + foreground-only boot threshold `2`), rollback of a release that used to work after five failed launches in a row, foreground watchdog (`bootWatchdogMs`, paused when backgrounded), `Ota.reportBootError()` for root `ErrorBoundary`, single-retry mount recovery on both iOS and Android, and content-addressed (`sha256`) storage in a no-backup directory.
+- **Crash & render-error safety:** pre-evaluation rollback (`evaluatingInProgress` marker + foreground-only boot threshold `2`), rollback of a release that used to work after five failed launches in a row, rollback on an uncaught error at startup, foreground watchdog (`bootWatchdogMs`, paused when backgrounded), single-retry mount recovery on both iOS and Android, and content-addressed (`sha256`) storage in a no-backup directory.
 
 ## 1. One-time storage & keygen setup
 
@@ -84,9 +85,6 @@ const state = ota.getState();
 posthog.register({ ota_version: state.version, ota_major: state.major, ota_channel: state.channel });
 posthog.capture('ota_boot', state);
 
-// In your root ErrorBoundary (e.g. OtaErrorBoundary) componentDidCatch:
-ota.reportBootError(error.message);
-
 // Background check on launch / foreground:
 const result = await ota.check();
 switch (result.status) {
@@ -107,28 +105,15 @@ switch (result.status) {
 }
 ```
 
-### Root React ErrorBoundary
+### Errors at startup
 
-Wrap your root tree so uncaught React render errors trigger an automatic rollback while the OTA boot is still unconfirmed (calling `ota.reportBootError()` is a no-op once `markReady()` has confirmed the boot):
+The first time an update runs, any uncaught error up to half a second after `markReady()` rolls it back right away. It doesn't matter if it comes from a screen, an effect or a timer. A rejected promise doesn't count, so a failed request is fine. The phone won't try that update again, so fix the error and publish a new one.
+
+Errors that an error boundary catches only count if you pass them on from there:
 
 ```tsx
-import { Component, type ReactNode } from 'react';
-import { getOta } from '@hanskristoffer/nitro-ota';
-
-export class OtaErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
-  state = { hasError: false };
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  componentDidCatch(error: Error) {
-    getOta().reportBootError(error.message);
-  }
-
-  render() {
-    return this.state.hasError ? null : this.props.children;
-  }
+componentDidCatch(error: Error) {
+  getOta().reportBootError(error.message); // same time limit
 }
 ```
 
@@ -164,5 +149,7 @@ Give the `ota-preview` environment the `OTA_R2_*` secrets and `OTA_PREVIEW_SIGNI
 
 - **Hotfixing `1.x` after `2.0` ships (`1.0 -> 1.1 -> 2.0 -> 2.1 -> 1.2`):** Branch `release/1.x` from the live `1.1` commit, apply your JS fix, and push. `nitro-release.yml` runs `--ota-only`, resolves `fp_1` → Major `1`, verifies `1.1` is an ancestor of `HEAD`, and publishes `1.2` without touching `2.0` (`fp_2`) or `policy.json`.
 - **Sunsetting `1.x`:** Set `policy.ios.minMajor = 2` (and Android) in `ota.json` on `main`. `sync-policy` updates `policy.json` in seconds; all `1.x` devices show the blocking store-update screen (persisted across airplane mode).
+- **Rolling out slowly:** `publish --rollout 10` gives the update to 10% of phones. To reach more, run the same command on the same commit with a higher number (keep `--mandatory` if you used it). A lower number, even `0`, only affects phones that don't have the update yet. `rollback` removes it from every phone.
+- **Rolling back:** Run `rollback`, or start `nitro-release.yml` by hand with that operation. Then revert the broken commit on `main`, or your next update or store build brings it back. Phones go back one update, even from a newer store build, because that can contain the broken code. With no earlier update they run their store build, even a broken one.
 - **Forcing a new Major with no native file changes:** Bump `nativeEpoch` in `ota.json` (`1 -> 2`).
 - **Zero-downtime key rotation:** Generate `k2`, add `k2` to `publicKeys` and set `signingKeyIds: ["k1", "k2"]`, bind per-key env vars `OTA_SIGNING_PRIVATE_KEY_K1` and `OTA_SIGNING_PRIVATE_KEY_K2` in `nitro-release.yml` (under `jobs.release.env`), ship a new Major, wait until `minMajor` passes older binaries, then drop `k1` and revert to single-key `OTA_SIGNING_PRIVATE_KEY`.

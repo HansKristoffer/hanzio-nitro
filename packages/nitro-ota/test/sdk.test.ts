@@ -86,6 +86,7 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
       blacklistedSha256sJson: '[]',
       cachedMinMajor: 2,
       cachedStoreUrl: 'https://apps.apple.com/app/id1',
+      includedRelease: '',
     };
     let nextFetch = { policyJson: '', trackJson: '', offline: true, verificationError: '' };
     const calls: string[] = [];
@@ -208,6 +209,7 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
         blacklistedSha256sJson: '[]',
         cachedMinMajor: 0,
         cachedStoreUrl: '',
+        includedRelease: '',
       }),
       fetchVerifiedManifests: async () => fetched,
       clearStagedTarget: () => {
@@ -234,6 +236,16 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
     // Already on the way back to the store bundle, or no answer from the server.
     expect(await checkWith(OTA_EMBEDDED_TARGET, [])).toEqual(['revert-to-embedded', 0]);
     expect(await checkWith('sha12', null)).toEqual(['up-to-date', 0]);
+  });
+
+  test('markReady() leaves the first screen some time to fail', async () => {
+    const calls: string[] = [];
+    const markReady = () => void calls.push('ready');
+    const client = wrapNativeOta({ markReady } as Partial<HanzioOtaNative> as HanzioOtaNative);
+    client.markReady();
+    setTimeout(() => calls.push('the screen shows saved data and fails'), 200);
+    await Bun.sleep(800);
+    expect(calls).toEqual(['the screen shows saved data and fails', 'ready']);
   });
 
   test('runtime entrypoint typechecks cleanly under a DOM-less Hermes tsconfig', () => {
