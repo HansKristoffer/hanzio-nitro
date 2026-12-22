@@ -345,10 +345,26 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     fun attachActivity(activity: Activity) {
       appContext = activity.applicationContext
       activityRef = WeakReference(activity)
-      activity.intent?.dataString?.let { url ->
-        pendingInitialUrl = url
-        incomingUrlCallback?.callOnUI(url)
-      }
+    }
+
+    /**
+     * Android keeps the launch intent and hands it out again when it recreates the Activity, after a
+     * rotation or from the recent apps list. Only a real launch may open its link.
+     */
+    fun receiveLaunchLink(activity: Activity, isRestored: Boolean) {
+      val intent = activity.intent ?: return
+      val isFromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+      if (isRestored || isFromRecents || activity.lastNonConfigurationInstance != null) return
+      // JS starts after this. A listener left over from an earlier run would swallow the link.
+      incomingUrlCallback = null
+      pendingInitialUrl = intent.dataString
+    }
+
+    /** A link opened while the app runs. It goes to the listener or waits for `getInitialUrl`, never both. */
+    fun receiveLink(intent: Intent) {
+      val url = intent.dataString ?: return
+      val callback = incomingUrlCallback
+      if (callback != null) callback.callOnUI(url) else pendingInitialUrl = url
     }
 
     fun emitAppState(state: String) {

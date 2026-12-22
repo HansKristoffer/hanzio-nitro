@@ -13,7 +13,6 @@ internal import UserNotifications
 /// incoming URLs, universal links, APNs device tokens, notification taps, and Quick Actions.
 public enum HanzioDeviceEvents {
   private static let lock = NSLock()
-  private static let initialUrlDefaultsKey = "hanzio.nitro.initial.url"
   private static let apnsTokenDefaultsKey = "hanzio.nitro.apns.token"
   private static var initialUrl: String?
   private static var apnsToken: String?
@@ -23,15 +22,15 @@ public enum HanzioDeviceEvents {
   private static var notificationListeners: [ObjectIdentifier: (String) -> Void] = [:]
   private static var shortcutListeners: [ObjectIdentifier: (String) -> Void] = [:]
 
+  /// The link goes to the listeners, or waits for `getInitialUrl` if JS is still starting, never both.
   public static func handleIncomingUrl(_ url: URL) {
     let value = url.absoluteString
     lock.lock()
-    if initialUrl == nil {
+    let callbacks = Array(urlListeners.values)
+    if callbacks.isEmpty {
       initialUrl = value
     }
-    let callbacks = Array(urlListeners.values)
     lock.unlock()
-    UserDefaults.standard.set(value, forKey: initialUrlDefaultsKey)
     for callback in callbacks {
       callback(value)
     }
@@ -40,9 +39,10 @@ public enum HanzioDeviceEvents {
   public static func consumeInitialUrl() -> String? {
     lock.lock()
     defer { lock.unlock() }
-    let value = initialUrl ?? UserDefaults.standard.string(forKey: initialUrlDefaultsKey)
+    // Versions up to 0.2.0 also saved the link on disk, which opened it again on the next launch.
+    UserDefaults.standard.removeObject(forKey: "hanzio.nitro.initial.url")
+    let value = initialUrl
     initialUrl = nil
-    UserDefaults.standard.removeObject(forKey: initialUrlDefaultsKey)
     return value
   }
 
