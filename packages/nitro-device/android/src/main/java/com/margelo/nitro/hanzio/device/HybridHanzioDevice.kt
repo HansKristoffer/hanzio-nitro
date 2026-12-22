@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -19,6 +20,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.view.WindowCompat
 import com.margelo.nitro.core.ArrayBuffer
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
@@ -314,7 +316,19 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     return value
   }
 
-  override fun setStatusBarStyle(style: String) {}
+  override fun setStatusBarStyle(style: String) {
+    mainHandler.post {
+      val window = currentActivity?.window ?: return@post
+      val nightMode = window.context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+      val darkIcons =
+        when (style) {
+          "dark" -> true
+          "light" -> false
+          else -> nightMode != Configuration.UI_MODE_NIGHT_YES
+        }
+      WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = darkIcons
+    }
+  }
 
   override fun setAppStateListener(callback: Callback<(state: String) -> Unit>?) {
     appStateCallback = callback

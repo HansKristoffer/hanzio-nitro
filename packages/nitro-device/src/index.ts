@@ -11,6 +11,7 @@ export type AppState = 'active' | 'background';
 export type HapticImpactStyle = 'light' | 'medium' | 'heavy';
 export type HapticNotificationKind = 'success' | 'warning' | 'error';
 export type PushPermissionStatus = 'granted' | 'denied' | 'undetermined';
+/** The color of the icons: `'light'` for a dark screen, `'dark'` for a light one, `'auto'` for the system theme. */
 export type StatusBarStyle = 'light' | 'dark' | 'auto';
 export type DigestAlgorithm = 'SHA-256' | 'SHA-384' | 'SHA-512';
 
@@ -70,6 +71,7 @@ export interface DeviceAdapter {
   getMemoryUsageBytes(): number;
   getProcessUptimeMs(): number;
   getInitialUrl(): string | undefined;
+  /** Android only. On iOS the icons follow the light or dark appearance of the screen. */
   setStatusBarStyle(style: StatusBarStyle): void;
   setAppStateListener(callback?: (state: AppState) => void): void;
   setIncomingUrlListener(callback?: (url: string) => void): void;
