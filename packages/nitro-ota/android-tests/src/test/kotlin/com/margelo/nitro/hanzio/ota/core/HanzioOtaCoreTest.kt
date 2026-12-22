@@ -236,7 +236,7 @@ class HanzioOtaCoreTest {
       assertFalse(storeAfterCrash.stageExistingBundle("0".repeat(64), "9.9"))
       assertNull(storeAfterCrash.currentSnapshot().state.stagedTargetSha256)
 
-      // Late markReady ignored when rollbackPending is true.
+      // Late markReady ignored when reloadPending is true.
       val bytes14 = "bundle-1.4".toByteArray()
       val sha14 = HanzioOtaCrypto.sha256Hex(bytes14)
       storeAfterCrash.stageDownloadedBundle(sha14, "1.4", bytes14.size, bytes14)
@@ -515,6 +515,47 @@ class HanzioOtaCoreTest {
       start("1.2")
       assertTrue(store.triggerRollback(onlyIfUnconfirmed = true))
       assertNull(store.selectBundleForLaunch().bundleFile)
+    } finally {
+      dir.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun oldVersionSaysNothingAboutTheOneThatWaitsForAReload() {
+    val dir = Files.createTempDirectory("hanzio-ota-kt-reload-wait-").toFile()
+    try {
+      val cfg = HanzioOtaStampedConfig(
+        app = "demo",
+        baseUrl = "https://ota.example.com",
+        channel = "production",
+        platform = "android",
+        major = 1,
+        fingerprint = "fp_1",
+        buildId = "sha1:t1",
+        allowDevMenu = false,
+        publicKeys = mapOf("k1" to "pub"),
+      )
+      val store = HanzioOtaStore(dir, cfg)
+      fun stage(version: String): String {
+        val bytes = "bundle-$version".toByteArray()
+        return HanzioOtaCrypto.sha256Hex(bytes).also { store.stageDownloadedBundle(it, version, bytes.size, bytes) }
+      }
+      val old = stage("1.1")
+      store.selectBundleForLaunch()
+      store.markReady()
+
+      // 1.1 asks for the reload, and then fails and gets ready before that happens.
+      val next = stage("1.2")
+      assertTrue(store.promoteStagedForReload())
+      assertFalse(store.triggerRollback(onlyIfUnconfirmed = true))
+      assertFalse(store.recordForegroundMount())
+      store.markReady()
+
+      // 1.2 still has to prove itself, and 1.1 is still there to go back to.
+      assertEquals(next, store.selectBundleForLaunch().activeSha256)
+      assertTrue(store.recordForegroundMount())
+      assertTrue(store.triggerRollback(onlyIfUnconfirmed = true))
+      assertEquals(old, store.selectBundleForLaunch().activeSha256)
     } finally {
       dir.deleteRecursively()
     }

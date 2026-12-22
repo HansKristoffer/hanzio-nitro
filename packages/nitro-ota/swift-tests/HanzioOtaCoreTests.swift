@@ -236,7 +236,7 @@ final class HanzioOtaCoreTests: XCTestCase {
     XCTAssertFalse(try storeAfterCrash.stageExistingBundle(sha256: String(repeating: "0", count: 64), version: "9.9"))
     XCTAssertNil(storeAfterCrash.currentSnapshot().state.stagedTargetSha256)
 
-    // Late markReady ignored when rollbackPending is true
+    // Late markReady ignored when reloadPending is true
     let bytes14 = Data("bundle-1.4".utf8)
     let sha14 = HanzioOtaCrypto.sha256Hex(bytes14)
     try storeAfterCrash.stageDownloadedBundle(sha256: sha14, version: "1.4", expectedSize: bytes14.count, data: bytes14)
@@ -561,5 +561,44 @@ final class HanzioOtaCoreTests: XCTestCase {
     try start("1.2")
     XCTAssertTrue(store.triggerRollback(onlyIfUnconfirmed: true))
     XCTAssertNil(store.selectBundleForLaunch().bundleURL)
+  }
+
+  func testOldVersionSaysNothingAboutTheOneThatWaitsForAReload() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("hanzio-ota-swift-reload-wait-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let cfg = HanzioOtaStampedConfig(
+      app: "demo",
+      baseUrl: "https://ota.example.com",
+      channel: "production",
+      platform: "ios",
+      major: 1,
+      fingerprint: "fp_1",
+      buildId: "sha1:t1",
+      allowDevMenu: false,
+      publicKeys: ["k1": "pub"]
+    )
+    let store = HanzioOtaStore(baseDirectory: dir, config: cfg)
+    func stage(_ version: String) throws -> String {
+      let data = Data("bundle-\(version)".utf8)
+      let sha = HanzioOtaCrypto.sha256Hex(data)
+      try store.stageDownloadedBundle(sha256: sha, version: version, expectedSize: data.count, data: data)
+      return sha
+    }
+    let old = try stage("1.1")
+    _ = store.selectBundleForLaunch()
+    store.markReady()
+
+    // 1.1 asks for the reload, and then fails and gets ready before that happens.
+    let next = try stage("1.2")
+    XCTAssertTrue(store.promoteStagedForReload())
+    XCTAssertFalse(store.triggerRollback(onlyIfUnconfirmed: true))
+    XCTAssertFalse(store.recordForegroundMount())
+    store.markReady()
+
+    // 1.2 still has to prove itself, and 1.1 is still there to go back to.
+    XCTAssertEqual(store.selectBundleForLaunch().activeSha256, next)
+    XCTAssertTrue(store.recordForegroundMount())
+    XCTAssertTrue(store.triggerRollback(onlyIfUnconfirmed: true))
+    XCTAssertEqual(store.selectBundleForLaunch().activeSha256, old)
   }
 }

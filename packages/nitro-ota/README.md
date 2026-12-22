@@ -9,7 +9,7 @@ Self-hosted, ECDSA P-256 (`ES256`) signed Over-The-Air (OTA) updates for NitroUI
   - **JS-only changes = next Minor (`1.1`, `1.2`, `2.1`...)** compiled as standalone Hermes `.hbc` bundles and published automatically to `<channel>/tracks/<fp>.json`.
   - **PR previews** publish to isolated `pr-<number>` channels signed with a separate preview key and display as **`1.pr-102.1`**, **`1.pr-102.2`**.
 - **Forced store upgrades (`minMajor`):** raise `policy.{ios,android}.minMajor` in `ota.json` on `main` (e.g. `minMajor: 2`) to block all `1.x` binaries and send them to the App Store / Google Play (persisted offline in `state.json`).
-- **Crash & render-error safety:** pre-evaluation rollback (`evaluatingInProgress` marker + foreground-only boot threshold `2`), rollback of a release that used to work after five failed launches in a row, foreground watchdog (`bootWatchdogMs`, paused when backgrounded), `Ota.reportBootError()` for root `ErrorBoundary`, single-retry mount recovery on both iOS and Android, and content-addressed (`sha256`) storage in a no-backup directory.
+- **Crash & render-error safety:** pre-evaluation rollback (`evaluatingInProgress` marker + foreground-only boot threshold `2`), rollback of a release that used to work after five failed launches in a row, rollback on an uncaught error at startup, foreground watchdog (`bootWatchdogMs`, paused when backgrounded), single-retry mount recovery on both iOS and Android, and content-addressed (`sha256`) storage in a no-backup directory.
 
 ## 1. One-time storage & keygen setup
 
@@ -84,9 +84,6 @@ const state = ota.getState();
 posthog.register({ ota_version: state.version, ota_major: state.major, ota_channel: state.channel });
 posthog.capture('ota_boot', state);
 
-// In your root ErrorBoundary (e.g. OtaErrorBoundary) componentDidCatch:
-ota.reportBootError(error.message);
-
 // Background check on launch / foreground:
 const result = await ota.check();
 switch (result.status) {
@@ -107,28 +104,15 @@ switch (result.status) {
 }
 ```
 
-### Root React ErrorBoundary
+### Errors at startup
 
-Wrap your root tree so uncaught React render errors trigger an automatic rollback while the OTA boot is still unconfirmed (calling `ota.reportBootError()` is a no-op once `markReady()` has confirmed the boot):
+The first time an update runs, any uncaught error up to half a second after `markReady()` rolls it back right away. It doesn't matter if it comes from a screen, an effect or a timer. A rejected promise doesn't count, so a failed request is fine. The phone won't try that update again, so fix the error and publish a new one.
+
+Errors that an error boundary catches only count if you pass them on from there:
 
 ```tsx
-import { Component, type ReactNode } from 'react';
-import { getOta } from '@hanskristoffer/nitro-ota';
-
-export class OtaErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
-  state = { hasError: false };
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  componentDidCatch(error: Error) {
-    getOta().reportBootError(error.message);
-  }
-
-  render() {
-    return this.state.hasError ? null : this.props.children;
-  }
+componentDidCatch(error: Error) {
+  getOta().reportBootError(error.message); // same time limit
 }
 ```
 

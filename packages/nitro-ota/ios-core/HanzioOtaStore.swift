@@ -203,7 +203,8 @@ public final class HanzioOtaStore {
   private var stateLoadUnreadable = false
   private var launchStatus: String = "disabled"
   private var countedCurrentRuntimeLaunch = false
-  private var rollbackPending = false
+  /// The active bundle waits for a reload. Until then, reports come from the one before it.
+  private var reloadPending = false
   private var pendingRollbackLaunch = false
   private var verifiedReleasesBySha: [String: HanzioOtaVerifiedReleaseRecord] = [:]
 
@@ -331,7 +332,7 @@ public final class HanzioOtaStore {
     }
 
     countedCurrentRuntimeLaunch = false
-    rollbackPending = false
+    reloadPending = false
     var rolledBackThisLaunch = pendingRollbackLaunch
     pendingRollbackLaunch = false
 
@@ -406,7 +407,7 @@ public final class HanzioOtaStore {
   public func recordForegroundMount() -> Bool {
     lock.lock()
     defer { lock.unlock() }
-    guard config != nil, !stateLoadUnreadable, state.activeSha256 != nil else { return false }
+    guard config != nil, !stateLoadUnreadable, !reloadPending, state.activeSha256 != nil else { return false }
     if !countedCurrentRuntimeLaunch {
       countedCurrentRuntimeLaunch = true
       if state.confirmed {
@@ -428,7 +429,8 @@ public final class HanzioOtaStore {
     persistLocked()
   }
 
-  /// Called on synchronous eval/mount throw, foreground watchdog expiry, or unconfirmed `reportBootError`.
+  /// Called on synchronous eval/mount throw, and for an unconfirmed bundle also on foreground watchdog expiry,
+  /// an uncaught error or `reportBootError`.
   /// Returns `true` if a rollback occurred and the runtime should retry/reload into fallback.
   @discardableResult
   public func triggerRollback(onlyIfUnconfirmed: Bool) -> Bool {
@@ -436,10 +438,10 @@ public final class HanzioOtaStore {
     defer { lock.unlock() }
     guard let config, !stateLoadUnreadable else { return false }
     guard let active = state.activeSha256 else { return false }
-    if onlyIfUnconfirmed && state.confirmed {
+    if onlyIfUnconfirmed && (state.confirmed || reloadPending) {
       return false
     }
-    rollbackPending = true
+    reloadPending = true
     pendingRollbackLaunch = true
     applyRollbackLocked(failedSha256: active, config: config)
     return true
@@ -449,7 +451,7 @@ public final class HanzioOtaStore {
     lock.lock()
     defer { lock.unlock() }
     guard let config, !stateLoadUnreadable else { return }
-    if rollbackPending {
+    if reloadPending {
       return
     }
     guard let active = state.activeSha256 else {
@@ -565,6 +567,7 @@ public final class HanzioOtaStore {
     guard config != nil, !stateLoadUnreadable else { return false }
     guard let staged = state.stagedTargetSha256 else { return false }
 
+    reloadPending = true
     pendingRollbackLaunch = false
     state.rolledBackSha256 = nil
     state.rolledBackVersion = nil

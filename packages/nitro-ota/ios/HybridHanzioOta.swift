@@ -52,10 +52,7 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
   }
 
   func reportBootError(reason: String) throws {
-    _ = reason
-    if HanzioOtaBoot.store.triggerRollback(onlyIfUnconfirmed: true) {
-      HanzioOtaBoot.requestReload()
-    }
+    HanzioOtaBoot.rollBackUnlessReady()
   }
 
   func fetchVerifiedManifests() throws -> any Promise<NativeVerifiedFetch> {

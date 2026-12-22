@@ -213,7 +213,8 @@ class HanzioOtaStore(
   private var stateLoadUnreadable = false
   private var launchStatus: String = "disabled"
   private var countedCurrentRuntimeLaunch = false
-  private var rollbackPending = false
+  /** The active bundle waits for a reload. Until then, reports come from the one before it. */
+  private var reloadPending = false
   private var pendingRollbackLaunch = false
   private val verifiedReleasesBySha = mutableMapOf<String, HanzioOtaVerifiedReleaseRecord>()
 
@@ -311,7 +312,7 @@ class HanzioOtaStore(
     }
 
     countedCurrentRuntimeLaunch = false
-    rollbackPending = false
+    reloadPending = false
     var rolledBackThisLaunch = pendingRollbackLaunch
     pendingRollbackLaunch = false
 
@@ -380,7 +381,7 @@ class HanzioOtaStore(
 
   /** Counts a launch the user can see. Returns `true` when the watchdog has to guard a new bundle. */
   fun recordForegroundMount(): Boolean = synchronized(lock) {
-    if (config == null || stateLoadUnreadable) return false
+    if (config == null || stateLoadUnreadable || reloadPending) return false
     if (state.activeSha256 == null) return false
     if (!countedCurrentRuntimeLaunch) {
       countedCurrentRuntimeLaunch = true
@@ -401,8 +402,8 @@ class HanzioOtaStore(
     val cfg = config ?: return false
     if (stateLoadUnreadable) return false
     val active = state.activeSha256 ?: return false
-    if (onlyIfUnconfirmed && state.confirmed) return false
-    rollbackPending = true
+    if (onlyIfUnconfirmed && (state.confirmed || reloadPending)) return false
+    reloadPending = true
     pendingRollbackLaunch = true
     applyRollbackLocked(active, cfg)
     return true
@@ -410,7 +411,7 @@ class HanzioOtaStore(
 
   fun markReady() = synchronized(lock) {
     val cfg = config ?: return
-    if (stateLoadUnreadable || rollbackPending) return
+    if (stateLoadUnreadable || reloadPending) return
     val active = state.activeSha256 ?: return
     state.confirmed = true
     state.lastKnownGoodSha256 = active
@@ -507,6 +508,7 @@ class HanzioOtaStore(
   fun promoteStagedForReload(): Boolean = synchronized(lock) {
     if (config == null || stateLoadUnreadable) return false
     val staged = state.stagedTargetSha256 ?: return false
+    reloadPending = true
     pendingRollbackLaunch = false
     state.rolledBackSha256 = null
     state.rolledBackVersion = null

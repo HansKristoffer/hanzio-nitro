@@ -42,11 +42,7 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
     HanzioOtaBoot.requireStore().markReady()
   }
 
-  override fun reportBootError(reason: String) {
-    if (HanzioOtaBoot.requireStore().triggerRollback(onlyIfUnconfirmed = true)) {
-      HanzioOtaBoot.requestReload()
-    }
-  }
+  override fun reportBootError(reason: String) = HanzioOtaBoot.rollBackUnlessReady()
 
   override fun fetchVerifiedManifests(): Promise<NativeVerifiedFetch> =
     Promise.async {

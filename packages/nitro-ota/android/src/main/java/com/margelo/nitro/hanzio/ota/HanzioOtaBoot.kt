@@ -61,6 +61,18 @@ internal object HanzioOtaBoot : OTABundleProvider {
     }
   }
 
+  /** An error nobody caught, for example in the first render. React shows nothing after that. */
+  override fun reportUncaughtError(source: String, message: String) {
+    // Nitro's words for a callback from JavaScript that is gone, so from the version before a reload.
+    // On iOS, a window that was still closing is enough for that.
+    if ("has already been destroyed" !in message) rollBackUnlessReady()
+  }
+
+  /** Goes back to the version before this one, unless the app already called `markReady`. */
+  internal fun rollBackUnlessReady() {
+    if (requireStore().triggerRollback(onlyIfUnconfirmed = true)) requestReload()
+  }
+
   /** `null` starts the bundle inside the APK. */
   private fun HanzioOtaLaunchSelection.toDescriptor(): OTABundleDescriptor? =
     bundleFile?.let { OTABundleDescriptor(it.absolutePath, "app:///main.hbc", isOTA = true) }
@@ -120,10 +132,7 @@ internal object HanzioOtaBoot : OTABundleProvider {
         watchdogRemainingMs = 0L
         watchdogStartedAtMs = 0L
       }
-      val store = _store ?: return@Runnable
-      if (store.triggerRollback(onlyIfUnconfirmed = true)) {
-        requestReload()
-      }
+      rollBackUnlessReady()
     }
     watchdogRunnable = runnable
     mainHandler.postDelayed(runnable, milliseconds)
