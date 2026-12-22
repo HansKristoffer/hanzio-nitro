@@ -524,6 +524,21 @@ public final class HanzioOtaStore {
     persistLocked()
   }
 
+  /// Stages a bundle that is already on disk. Returns `false` when it has to be downloaded.
+  public func stageExistingBundle(sha256: String, version: String) -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    guard let config, !stateLoadUnreadable else { return false }
+    let file = bundleFileURL(fingerprint: config.fingerprint, sha256: sha256)
+    guard let data = try? Data(contentsOf: file), HanzioOtaCrypto.sha256Hex(data) == sha256 else {
+      return false
+    }
+    state.stagedTargetSha256 = sha256
+    state.stagedVersion = version
+    persistLocked()
+    return true
+  }
+
   public func stageRevertToEmbedded() {
     lock.lock()
     defer { lock.unlock() }

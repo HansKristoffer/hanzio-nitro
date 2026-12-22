@@ -226,6 +226,16 @@ final class HanzioOtaCoreTests: XCTestCase {
     storeAfterCrash.clearStagedTarget()
     XCTAssertEqual(HanzioOtaStore(baseDirectory: dir, config: cfg1).selectBundleForLaunch().activeSha256, sha11)
 
+    // A bundle that is still on disk is staged without a download, unless the file is damaged.
+    XCTAssertTrue(storeAfterCrash.stageExistingBundle(sha256: sha11, version: "1.1"))
+    XCTAssertEqual(storeAfterCrash.currentSnapshot().state.stagedTargetSha256, sha11)
+    storeAfterCrash.clearStagedTarget()
+    let leftover = HanzioOtaCrypto.sha256Hex(withdrawn)
+    try Data("damaged".utf8).write(to: storeAfterCrash.bundleFileURL(fingerprint: "fp_1", sha256: leftover))
+    XCTAssertFalse(storeAfterCrash.stageExistingBundle(sha256: leftover, version: "1.9"))
+    XCTAssertFalse(storeAfterCrash.stageExistingBundle(sha256: String(repeating: "0", count: 64), version: "9.9"))
+    XCTAssertNil(storeAfterCrash.currentSnapshot().state.stagedTargetSha256)
+
     // Late markReady ignored when rollbackPending is true
     let bytes14 = Data("bundle-1.4".utf8)
     let sha14 = HanzioOtaCrypto.sha256Hex(bytes14)

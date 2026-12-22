@@ -3,12 +3,16 @@ internal import HanzioOtaCore
 internal import NitroModules
 
 final class HybridHanzioOta: HybridHanzioOtaSpec {
-  private let session: URLSession = {
+  private let session = HybridHanzioOta.makeSession(stallTimeout: 15, totalTimeout: 60)
+  /// A bundle is several MB, which takes minutes on a bad connection. It only has to keep moving.
+  private let bundleSession = HybridHanzioOta.makeSession(stallTimeout: 60, totalTimeout: 15 * 60)
+
+  private static func makeSession(stallTimeout: TimeInterval, totalTimeout: TimeInterval) -> URLSession {
     let cfg = URLSessionConfiguration.ephemeral
-    cfg.timeoutIntervalForRequest = 15
-    cfg.timeoutIntervalForResource = 60
+    cfg.timeoutIntervalForRequest = stallTimeout
+    cfg.timeoutIntervalForResource = totalTimeout
     return URLSession(configuration: cfg)
-  }()
+  }
 
   override init() throws {
     try super.init()
@@ -147,15 +151,18 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
   }
 
   func downloadRelease(sha256: String) throws -> any Promise<Bool> {
-    .async { [session] in
+    .async { [bundleSession] in
       let store = HanzioOtaBoot.store
       guard let record = store.verifiedRelease(forSha256: sha256) else {
         throw RuntimeError("Release \(sha256) was not present in the last natively verified track.")
       }
+      if store.stageExistingBundle(sha256: record.sha256, version: record.version) {
+        return true
+      }
       guard let url = URL(string: record.url), url.scheme?.lowercased() == "https" else {
         throw RuntimeError("Refusing non-HTTPS OTA bundle URL.")
       }
-      let (data, response) = try await session.data(from: url)
+      let (data, response) = try await bundleSession.data(from: url)
       let status = (response as? HTTPURLResponse)?.statusCode ?? 0
       guard status == 200 else {
         throw RuntimeError("Failed to download OTA bundle (HTTP \(status)).")
@@ -216,7 +223,7 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
   }
 
   func setDevTarget(channel: String, pinnedSha256: String) throws -> any Promise<Bool> {
-    .async { [session] in
+    .async { [session, bundleSession] in
       let store = HanzioOtaBoot.store
       guard let config = store.config, config.allowDevMenu else {
         throw RuntimeError("Dev menu is disabled on this build.")
@@ -277,7 +284,7 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
       guard let bundleURL = URL(string: selected.url), bundleURL.scheme?.lowercased() == "https" else {
         throw RuntimeError("Refusing non-HTTPS OTA bundle URL.")
       }
-      let (bundleData, bundleRes) = try await session.data(from: bundleURL)
+      let (bundleData, bundleRes) = try await bundleSession.data(from: bundleURL)
       let bundleStatus = (bundleRes as? HTTPURLResponse)?.statusCode ?? 0
       guard bundleStatus == 200 else {
         throw RuntimeError("Failed to download OTA bundle (HTTP \(bundleStatus)).")

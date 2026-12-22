@@ -226,6 +226,16 @@ class HanzioOtaCoreTest {
       storeAfterCrash.clearStagedTarget()
       assertEquals(sha11, HanzioOtaStore(dir, cfg1).selectBundleForLaunch().activeSha256)
 
+      // A bundle that is still on disk is staged without a download, unless the file is damaged.
+      assertTrue(storeAfterCrash.stageExistingBundle(sha11, "1.1"))
+      assertEquals(sha11, storeAfterCrash.currentSnapshot().state.stagedTargetSha256)
+      storeAfterCrash.clearStagedTarget()
+      val leftover = HanzioOtaCrypto.sha256Hex(withdrawn)
+      storeAfterCrash.bundleFile("fp_1", leftover).writeText("damaged")
+      assertFalse(storeAfterCrash.stageExistingBundle(leftover, "1.9"))
+      assertFalse(storeAfterCrash.stageExistingBundle("0".repeat(64), "9.9"))
+      assertNull(storeAfterCrash.currentSnapshot().state.stagedTargetSha256)
+
       // Late markReady ignored when rollbackPending is true.
       val bytes14 = "bundle-1.4".toByteArray()
       val sha14 = HanzioOtaCrypto.sha256Hex(bytes14)

@@ -477,6 +477,18 @@ class HanzioOtaStore(
     }
   }
 
+  /** Stages a bundle that is already on disk. Returns `false` when it has to be downloaded. */
+  fun stageExistingBundle(sha256: String, version: String): Boolean = synchronized(lock) {
+    val cfg = config ?: return false
+    if (stateLoadUnreadable) return false
+    val file = bundleFile(cfg.fingerprint, sha256)
+    if (!file.isFile || HanzioOtaCrypto.sha256Hex(file.readBytes()) != sha256) return false
+    state.stagedTargetSha256 = sha256
+    state.stagedVersion = version
+    persistLocked()
+    return true
+  }
+
   fun stageRevertToEmbedded() = synchronized(lock) {
     if (config == null || stateLoadUnreadable) return
     state.stagedTargetSha256 = HANZIO_OTA_EMBEDDED_TARGET
