@@ -6,13 +6,31 @@ import { isNitroRuntimeAvailable } from './runtime';
 const MAX_CACHE_ENTRIES = 200;
 const loaderCache = new Map<string, { url: string; loader: ImageLoader }>();
 
+const SIGNATURE_PARAM = /^(x-amz-.+|x-goog-.+|awsaccesskeyid|googleaccessid|key-pair-id)$/;
+/** Too generic to drop alone, but part of the signature next to one of the params above. */
+const SIGNATURE_COMPANION_PARAM = /^(signature|expires|policy)$/;
+
 /**
- * Strips rotating query parameters (e.g. presigned S3/R2/MinIO signatures) so
- * identical remote assets share a single decoded native `ImageLoader`.
+ * Drops the rotating signature of a presigned S3, R2, MinIO, GCS or CloudFront
+ * URL, so a freshly signed link to the same image reuses its decoded
+ * `ImageLoader`. Every other parameter stays, as it can select another image.
+ * For any other rotating parameter, pass `cacheKey`.
  */
 export function imageCacheKey(url: string): string {
-  const q = url.indexOf('?');
-  return q === -1 ? url : url.slice(0, q);
+  const queryStart = url.indexOf('?');
+  if (queryStart === -1) return url;
+
+  const params = url.slice(queryStart + 1).split('&');
+  const nameOf = (param: string): string => param.split('=', 1)[0]!.toLowerCase();
+  const signed = params.some((param) => SIGNATURE_PARAM.test(nameOf(param)));
+  if (!signed) return url;
+
+  const kept = params.filter((param) => {
+    const name = nameOf(param);
+    return !SIGNATURE_PARAM.test(name) && !SIGNATURE_COMPANION_PARAM.test(name);
+  });
+  const resource = url.slice(0, queryStart);
+  return kept.length > 0 ? `${resource}?${kept.join('&')}` : resource;
 }
 
 export function getRemoteImageLoader(url: string, explicitKey?: string): ImageLoader | undefined {

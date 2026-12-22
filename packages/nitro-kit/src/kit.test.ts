@@ -24,11 +24,18 @@ describe('@hanskristoffer/nitro-kit core', () => {
     expect(isNitroRuntimeAvailable()).toBe(false);
   });
 
-  test('imageCacheKey strips rotating query strings', () => {
-    expect(imageCacheKey('https://cdn.example.com/a.jpg?X-Amz-Signature=123')).toBe(
-      'https://cdn.example.com/a.jpg',
-    );
-    expect(imageCacheKey('https://cdn.example.com/a.jpg')).toBe('https://cdn.example.com/a.jpg');
+  test('imageCacheKey ignores presigned signatures and keeps every other parameter', () => {
+    const photo = 'https://cdn.example.com/a.jpg';
+    expect(imageCacheKey(photo)).toBe(photo);
+    expect(imageCacheKey(`${photo}?X-Amz-Date=1&X-Amz-Expires=60&X-Amz-Signature=123`)).toBe(photo);
+    expect(imageCacheKey(`${photo}?X-Goog-Credential=c&X-Goog-Signature=123`)).toBe(photo);
+    expect(imageCacheKey(`${photo}?AWSAccessKeyId=k&Expires=60&Signature=123`)).toBe(photo);
+    expect(imageCacheKey(`${photo}?Policy=p&Signature=123&Key-Pair-Id=k`)).toBe(photo);
+
+    expect(imageCacheKey(`${photo}?w=200&X-Amz-Signature=123&v=2`)).toBe(`${photo}?w=200&v=2`);
+    for (const url of ['https://api.example.com/avatar?user=1', `${photo}?expires=never`]) {
+      expect(imageCacheKey(url)).toBe(url);
+    }
   });
 
   test('createKVStore isolates namespaces and supports getAllKeys in memory fallback', () => {
