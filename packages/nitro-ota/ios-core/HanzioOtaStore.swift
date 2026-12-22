@@ -309,8 +309,9 @@ public final class HanzioOtaStore {
     return (state, launchStatus, config == nil)
   }
 
-  /// Pre-evaluation bundle selection (`releaseBundleURL` / `releaseBundleFile`).
-  public func selectBundleForLaunch() -> HanzioOtaLaunchSelection {
+  /// Picks the bundle to start. With `detectsCrashes`, a process that dies before
+  /// `markEvaluationSucceeded()` counts as a crash of that bundle on the next launch.
+  public func selectBundleForLaunch(detectsCrashes: Bool = true) -> HanzioOtaLaunchSelection {
     lock.lock()
     defer { lock.unlock() }
 
@@ -374,7 +375,7 @@ public final class HanzioOtaStore {
     if let active = state.activeSha256 {
       let fileURL = bundleFileURL(fingerprint: config.fingerprint, sha256: active)
       if fileManager.fileExists(atPath: fileURL.path) {
-        state.evaluatingInProgress = true
+        state.evaluatingInProgress = detectsCrashes
         persistLocked()
         launchStatus = rolledBackThisLaunch ? "rolled_back" : "ok"
         return HanzioOtaLaunchSelection(bundleURL: fileURL, launchStatus: launchStatus, activeSha256: active)

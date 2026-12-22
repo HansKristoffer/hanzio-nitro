@@ -4,6 +4,8 @@ import Foundation
 import PackageDescription
 
 let name = "HanzioOta"
+let core = "\(name)Core"
+let host = "\(name)Host"
 let generated = "nitrogen/generated"
 let nitroDependencies: [Target.Dependency] = [
   .product(name: "NitroModules", package: "nitro-core")
@@ -20,12 +22,40 @@ let package = Package(
   name: name,
   platforms: [.iOS(.v16), .macOS(.v13)],
   products: [
-    .library(name: name, targets: ["\(name)Cxx", name, "\(name)SwiftBridge"])
+    .library(name: name, targets: ["\(name)Cxx", name, "\(name)SwiftBridge", host])
   ],
   dependencies: [
-    .package(path: "../nitro-core")
+    .package(path: "../nitro-core"),
+    .package(path: "../nitro-ui-runtime"),
   ],
   targets: [
+    // The OTA state machine, in plain Swift.
+    .target(
+      name: core,
+      path: "ios-core",
+      swiftSettings: [
+        .swiftLanguageMode(.v5),
+        .unsafeFlags(["-strict-concurrency=minimal"]),
+        .enableUpcomingFeature("InternalImportsByDefault"),
+        .enableUpcomingFeature("MemberImportVisibility"),
+      ]
+    ),
+    // Registers with NitroUI, in a module of its own because NitroUIRuntime clashes with the bindings.
+    .target(
+      name: host,
+      dependencies: [
+        .target(name: core),
+        .product(name: "NitroUIRuntime", package: "nitro-ui-runtime"),
+      ],
+      path: "ios-host",
+      swiftSettings: [
+        .swiftLanguageMode(.v5),
+        .unsafeFlags(["-strict-concurrency=minimal"]),
+        .enableUpcomingFeature("InternalImportsByDefault"),
+        .enableUpcomingFeature("MemberImportVisibility"),
+        .interoperabilityMode(.Cxx),
+      ]
+    ),
     .target(
       name: "\(name)Cxx",
       dependencies: nitroDependencies,
@@ -42,7 +72,10 @@ let package = Package(
     ),
     .target(
       name: name,
-      dependencies: [.target(name: "\(name)AppleCxx")] + nitroDependencies,
+      dependencies: [
+        .target(name: "\(name)AppleCxx"),
+        .target(name: core),
+      ] + nitroDependencies,
       path: ".",
       exclude: excludes(in: ".", keeping: swiftSources),
       sources: swiftSources,

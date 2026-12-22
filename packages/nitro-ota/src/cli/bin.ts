@@ -13,7 +13,6 @@ import {
 import {
   decideCommand,
   fingerprintCommand,
-  initPatchCommand,
   inspectCommand,
   keygenCommand,
   prReportCommand,
@@ -30,7 +29,6 @@ function printHelp(): void {
 
 Commands:
   keygen         --out-dir dir [--key-id k1]
-  init-patch     [--root dir]
   fingerprint    --platform ios|android [--root dir] [--json]
   decide         --platform ios|android [--channel ch] [--base sha] [--head sha] [--impact-paths a,b] [--ota-only] [--root dir] [--json]
   pr-report      --platforms ios,android [--channel ch] [--base sha] [--head sha] [--impact-paths a,b] [--ota-only] [--preview-channel ch] [--preview-scheme s] [--out-dir dir] [--markdown] [--json] [--root dir]
@@ -58,14 +56,6 @@ async function main(): Promise<void> {
       if (!outDir) throw new Error('keygen: specify --out-dir, where the private key file is written');
       const res = keygenCommand({ keyId: strFlag(flags, 'key-id'), outDir });
       console.log(JSON.stringify(res, null, 2));
-      return;
-    }
-
-    case 'init-patch': {
-      const res = initPatchCommand({ root });
-      console.log(`Copied runtime patch to ${res.patchPath}`);
-      console.log(`Updated patchedDependencies in ${res.packageJsonPath}`);
-      console.log('Run "bun install" to apply the patch.');
       return;
     }
 

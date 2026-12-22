@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 /**
- * Stages `ios/Core/*.swift` and `swift-tests/HanzioOtaCoreTests.swift` into a clean
+ * Stages `ios-core/*.swift` and `swift-tests/HanzioOtaCoreTests.swift` into a clean
  * standalone SwiftPM package (avoiding SwiftPM's out-of-package path restriction) and
  * executes `swift test` against `test/vectors.json`. Run on macOS CI (`macos-15`).
  */
@@ -17,7 +17,7 @@ try {
   mkdirSync(srcDir, { recursive: true });
   mkdirSync(testDir, { recursive: true });
 
-  cpSync(join(pkgRoot, 'ios/Core'), srcDir, { recursive: true });
+  cpSync(join(pkgRoot, 'ios-core'), srcDir, { recursive: true });
   cpSync(join(pkgRoot, 'swift-tests/HanzioOtaCoreTests.swift'), join(testDir, 'HanzioOtaCoreTests.swift'));
 
   const packageSwift = `// swift-tools-version: 6.0
@@ -45,17 +45,20 @@ let package = Package(
 `;
   writeFileSync(join(stageDir, 'Package.swift'), packageSwift);
 
-  const proc = Bun.spawn(['swift', 'test'], {
-    cwd: stageDir,
-    stdout: 'inherit',
-    stderr: 'inherit',
-    env: {
-      ...process.env,
-      HANZIO_OTA_VECTORS_PATH: join(pkgRoot, 'test/vectors.json'),
-    },
-  });
-  const code = await proc.exited;
-  process.exit(code);
+  // Tests build in debug, which leaves out the code that reads the stamped config of a store build.
+  for (const command of [['swift', 'test'], ['swift', 'build', '-c', 'release']]) {
+    const proc = Bun.spawn(command, {
+      cwd: stageDir,
+      stdout: 'inherit',
+      stderr: 'inherit',
+      env: {
+        ...process.env,
+        HANZIO_OTA_VECTORS_PATH: join(pkgRoot, 'test/vectors.json'),
+      },
+    });
+    const code = await proc.exited;
+    if (code !== 0) process.exit(code);
+  }
 } finally {
   rmSync(stageDir, { recursive: true, force: true });
 }

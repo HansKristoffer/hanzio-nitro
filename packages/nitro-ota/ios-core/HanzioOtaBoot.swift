@@ -1,15 +1,14 @@
-public import Foundation
-internal import UIKit
+internal import Foundation
 
-/// Process-wide OTA boot coordinator wired from the host app's `AppDelegate`.
+/// The store of this process, and the watchdog that rolls back a new bundle which never gets the
+/// app running. It knows nothing about NitroUI, so it can be shared by the bindings and the host.
 public enum HanzioOtaBoot {
   private static let lock = NSLock()
   private static var _store: HanzioOtaStore?
-  private static var reloader: (@MainActor () -> Void)?
+  private static var reloader: (() -> Void)?
   private static var watchdogTimer: DispatchSourceTimer?
   private static var watchdogRemainingMs: Int = 0
   private static var watchdogStartedAt: Date?
-  private static var lifecycleObserversRegistered = false
 
   public static var store: HanzioOtaStore {
     lock.lock()
@@ -26,85 +25,14 @@ public enum HanzioOtaBoot {
     return created
   }
 
-  /// Register the host app's `NitroUIAppDelegate.reloadRuntime` closure.
-  public static func registerReloader(_ handler: @escaping @MainActor () -> Void) {
+  /// The host restarts NitroUI's runtime with this.
+  public static func setReloader(_ handler: @escaping () -> Void) {
     lock.lock()
     reloader = handler
-    let shouldRegisterObservers = !lifecycleObserversRegistered
-    lifecycleObserversRegistered = true
     lock.unlock()
-
-    if shouldRegisterObservers {
-      NotificationCenter.default.addObserver(
-        forName: UIApplication.didEnterBackgroundNotification,
-        object: nil,
-        queue: .main
-      ) { _ in
-        pauseWatchdog()
-      }
-      NotificationCenter.default.addObserver(
-        forName: UIApplication.willEnterForegroundNotification,
-        object: nil,
-        queue: .main
-      ) { _ in
-        resumeWatchdog()
-      }
-    }
   }
 
-  /// Forwarded from `AppDelegate.releaseBundleURL()`.
-  public static func releaseBundleURL() -> URL {
-    let embedded = Bundle.main.bundleURL.appendingPathComponent("main.hbc")
-    #if DEBUG
-    return embedded
-    #else
-    let selection = store.selectBundleForLaunch()
-    return selection.bundleURL ?? embedded
-    #endif
-  }
-
-  /// Forwarded from `AppDelegate.didEvaluateReleaseBundle(at:)`.
-  public static func didEvaluateReleaseBundle(at url: URL) {
-    #if !DEBUG
-    _ = url
-    store.markEvaluationSucceeded()
-    #endif
-  }
-
-  /// Forwarded from `AppDelegate.shouldRetryReleaseBundle(at:after:)`.
-  public static func shouldRetryReleaseBundle(at url: URL, after error: Error) -> Bool {
-    #if DEBUG
-    return false
-    #else
-    _ = (url, error)
-    cancelWatchdog()
-    return store.triggerRollback(onlyIfUnconfirmed: false)
-    #endif
-  }
-
-  /// Forwarded from `AppDelegate.willMountReleaseRootWindow()`.
-  public static func willMountReleaseRootWindow() {
-    #if !DEBUG
-    let needsWatchdog = store.recordForegroundMount()
-    if needsWatchdog {
-      let ms = store.config?.bootWatchdogMs ?? 10_000
-      startWatchdog(milliseconds: ms)
-    }
-    #endif
-  }
-
-  /// Forwarded from `AppDelegate.shouldRetryReleaseMount(after:)`.
-  public static func shouldRetryReleaseMount(after error: Error) -> Bool {
-    #if DEBUG
-    return false
-    #else
-    _ = error
-    cancelWatchdog()
-    return store.triggerRollback(onlyIfUnconfirmed: false)
-    #endif
-  }
-
-  internal static func cancelWatchdog() {
+  public static func cancelWatchdog() {
     lock.lock()
     watchdogTimer?.cancel()
     watchdogTimer = nil
@@ -113,20 +41,16 @@ public enum HanzioOtaBoot {
     lock.unlock()
   }
 
-  internal static func requestReload() {
+  public static func requestReload() {
     cancelWatchdog()
     lock.lock()
     let handler = reloader
     lock.unlock()
     guard let handler else { return }
-    DispatchQueue.main.async {
-      MainActor.assumeIsolated {
-        handler()
-      }
-    }
+    DispatchQueue.main.async(execute: handler)
   }
 
-  private static func startWatchdog(milliseconds: Int) {
+  public static func startWatchdog(milliseconds: Int) {
     let clamped = max(1_000, milliseconds)
     lock.lock()
     watchdogTimer?.cancel()
@@ -137,7 +61,7 @@ public enum HanzioOtaBoot {
     lock.unlock()
   }
 
-  private static func pauseWatchdog() {
+  public static func pauseWatchdog() {
     lock.lock()
     defer { lock.unlock() }
     guard let timer = watchdogTimer, let startedAt = watchdogStartedAt else { return }
@@ -148,7 +72,7 @@ public enum HanzioOtaBoot {
     watchdogStartedAt = nil
   }
 
-  private static func resumeWatchdog() {
+  public static func resumeWatchdog() {
     lock.lock()
     defer { lock.unlock() }
     guard watchdogTimer == nil, watchdogRemainingMs > 0 else { return }

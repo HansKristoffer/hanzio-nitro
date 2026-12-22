@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import {
   generateKeyPair,
@@ -24,7 +24,6 @@ import type {
 import {
   bundleKey,
   bundlePublicUrl,
-  findLockfileRoot,
   majorsKey,
   policyKey,
   readOtaConfig,
@@ -45,9 +44,6 @@ import {
   type CommandRuntime,
 } from './manifests';
 import { withOptimisticRetry } from './r2';
-
-const RUNTIME_PATCH_FILENAME = 'nitro-ui-runtime@0.4.0.patch';
-const RUNTIME_PATCH_PACKAGE = 'nitro-ui-runtime@0.4.0';
 
 export interface KeygenResult {
   keyId: string;
@@ -73,42 +69,6 @@ export function keygenCommand(options: { keyId?: string; outDir: string }): Keyg
   writeFileSync(privateKeyPath, pair.privateKeyPem, { mode: 0o600, flag: 'wx' });
   writeFileSync(publicKeyPath, `${pair.publicKeyBase64}\n`, { flag: 'wx' });
   return { keyId: pair.keyId, publicKeyBase64: pair.publicKeyBase64, publicKeyPath, privateKeyPath };
-}
-
-/**
- * Copy `patches/nitro-ui-runtime@0.4.0.patch` into `<lockfile-dir>/patches/`
- * and register it in `<lockfile-dir>/package.json` `patchedDependencies`.
- */
-export function initPatchCommand(options: { root: string }): {
-  patchPath: string;
-  packageJsonPath: string;
-} {
-  const root = resolve(options.root);
-  const lockRoot = findLockfileRoot(root);
-  const sourcePatch = resolve(import.meta.dir, '../../patches', RUNTIME_PATCH_FILENAME);
-  if (!existsSync(sourcePatch)) {
-    throw new Error(`Bundled runtime patch not found at ${sourcePatch}`);
-  }
-
-  const destDir = join(lockRoot, 'patches');
-  mkdirSync(destDir, { recursive: true });
-  const destPatch = join(destDir, RUNTIME_PATCH_FILENAME);
-  copyFileSync(sourcePatch, destPatch);
-
-  const pkgJsonPath = join(lockRoot, 'package.json');
-  if (!existsSync(pkgJsonPath)) {
-    throw new Error(`Cannot find package.json at lockfile root ${pkgJsonPath}`);
-  }
-  const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf8')) as Record<string, unknown>;
-  const existing =
-    pkg.patchedDependencies && typeof pkg.patchedDependencies === 'object'
-      ? { ...(pkg.patchedDependencies as Record<string, string>) }
-      : {};
-  existing[RUNTIME_PATCH_PACKAGE] = `patches/${RUNTIME_PATCH_FILENAME}`;
-  pkg.patchedDependencies = existing;
-  writeFileSync(pkgJsonPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
-
-  return { patchPath: destPatch, packageJsonPath: pkgJsonPath };
 }
 
 export async function fingerprintCommand(

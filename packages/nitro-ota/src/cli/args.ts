@@ -8,7 +8,6 @@ const toggle = { type: 'boolean' } as const;
 /** Every command and the flags it takes. Anything else is an error. */
 const COMMAND_FLAGS = {
   keygen: { 'key-id': text, 'out-dir': text },
-  'init-patch': { root: text },
   fingerprint: { platform: text, root: text, json: toggle },
   decide: {
     platform: text,

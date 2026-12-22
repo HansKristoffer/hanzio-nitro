@@ -431,7 +431,7 @@ export async function computeFingerprint(options: FingerprintOptions): Promise<F
     config.ignoreFingerprintPaths,
   );
 
-  // Patches directory beside bun.lock (tracks nitro-ui-runtime patch and any native patches).
+  // Patches directory beside bun.lock, because a patch can change native code.
   const lockRoot = findLockfileRoot(root);
   const patchesDir = join(lockRoot, 'patches');
   sources['patches'] = hashDirectoryFiles(patchesDir);

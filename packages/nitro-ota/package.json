@@ -16,6 +16,9 @@
   "nitroUI": {
     "android": {
       "activityInitializer": "com.margelo.nitro.hanzio.ota.HanzioOtaInitializer"
+    },
+    "ios": {
+      "appInitializer": "hanzioOtaInstallHost"
     }
   },
   "bin": {
@@ -33,10 +36,11 @@
     "src",
     "Package.swift",
     "ios",
+    "ios-core",
+    "ios-host",
     "android",
     "nitrogen/generated",
     "nitro.json",
-    "patches",
     "templates",
     "README.md",
     "LICENSE"
@@ -45,6 +49,12 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "nitro-core": ">=1.0.0-alpha.nightly.137"
+    "nitro-core": ">=1.0.0-alpha.nightly.137",
+    "nitro-ui-runtime": ">=0.7.0"
+  },
+  "peerDependenciesMeta": {
+    "nitro-ui-runtime": {
+      "optional": true
+    }
   }
 }

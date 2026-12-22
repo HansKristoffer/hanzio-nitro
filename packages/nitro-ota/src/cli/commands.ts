@@ -9,7 +9,6 @@ export {
 } from './report';
 export {
   fingerprintCommand,
-  initPatchCommand,
   keygenCommand,
   pruneCommand,
   publishCommand,

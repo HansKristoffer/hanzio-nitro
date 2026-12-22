@@ -51,11 +51,11 @@ Commit `ota.json` beside your app's `app.json`:
 }
 ```
 
-## 2. Install & patch `nitro-ui-runtime@0.4.0`
+## 2. Native setup
+
+You need NitroUI 0.7.0 or newer. There is no native code to write: the package registers itself with NitroUI's own update hooks on both platforms, and debug builds always run your local code.
 
 ```bash
-bunx --no-install @hanskristoffer/nitro-ota init-patch
-bun install
 bun run nitro-ui prepare
 ```
 
@@ -68,55 +68,9 @@ android/app/src/main/assets/hanzio-ota.json
 
 On iOS, ensure `ios/NitroUI/Info.plist` uses `$(MARKETING_VERSION)` for `CFBundleShortVersionString` so CLI Major injection (`MARKETING_VERSION=2.0`) takes effect.
 
-## 3. Native host hooks
+**Upgrading from 0.2:** that version patched NitroUI 0.4.0. Delete `patches/nitro-ui-runtime@0.4.0.patch` and its `patchedDependencies` entry, remove every `HanzioOtaBoot` line from `AppDelegate.swift` and `MainActivity.kt`, update NitroUI, and ship a new native build.
 
-### iOS (`AppDelegate.swift`)
-
-```swift
-import HanzioOta
-import NitroUIRuntime
-import UIKit
-
-@main
-final class AppDelegate: NitroUIAppDelegate {
-  override func application(
-    _ application: UIApplication,
-    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
-  ) -> Bool {
-    HanzioOtaBoot.registerReloader { [weak self] in self?.reloadRuntime() }
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
-  }
-
-  override func releaseBundleURL() -> URL { HanzioOtaBoot.releaseBundleURL() }
-  override func didEvaluateReleaseBundle(at url: URL) { HanzioOtaBoot.didEvaluateReleaseBundle(at: url) }
-  override func shouldRetryReleaseBundle(at url: URL, after error: Error) -> Bool {
-    HanzioOtaBoot.shouldRetryReleaseBundle(at: url, after: error)
-  }
-  override func willMountReleaseRootWindow() { HanzioOtaBoot.willMountReleaseRootWindow() }
-  override func shouldRetryReleaseMount(after error: Error) -> Bool {
-    HanzioOtaBoot.shouldRetryReleaseMount(after: error)
-  }
-}
-```
-
-### Android (`MainActivity.kt`)
-
-```kotlin
-package com.example.myapp
-
-import com.margelo.nitro.hanzio.ota.HanzioOtaBoot
-import com.margelo.nitroui.runtime.NitroActivity
-import java.io.File
-
-class MainActivity : NitroActivity() {
-  override fun releaseBundleFile(): File? = HanzioOtaBoot.releaseBundleFile(this)
-  override fun didStartReleaseBundle(file: File?) = HanzioOtaBoot.didStartReleaseBundle(this, file)
-  override fun shouldRetryReleaseBundle(file: File, error: Throwable): Boolean =
-    HanzioOtaBoot.shouldRetryReleaseBundle(this, file, error)
-}
-```
-
-## 4. App boot, PostHog telemetry & update check
+## 3. App boot, PostHog telemetry & update check
 
 ```ts
 import { getOta } from '@hanskristoffer/nitro-ota';
@@ -194,7 +148,7 @@ if (ota.getState().allowDevMenu) {
 }
 ```
 
-## 5. GitHub Actions workflows
+## 4. GitHub Actions workflows
 
 Copy the templates into `.github/workflows/`:
 

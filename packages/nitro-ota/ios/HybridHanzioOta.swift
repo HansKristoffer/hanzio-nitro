@@ -1,4 +1,5 @@
 internal import Foundation
+internal import HanzioOtaCore
 internal import NitroModules
 
 final class HybridHanzioOta: HybridHanzioOtaSpec {

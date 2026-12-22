@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import {
   decideCommand,
   fingerprintCommand,
-  initPatchCommand,
   inspectCommand,
   prReportCommand,
   pruneCommand,
@@ -534,7 +533,7 @@ describe('nitro-ota CLI & SigV4 R2 integration lifecycle', () => {
     expect(fakeS3.store.has(majorsKey('lasauna', 'ios'))).toBe(true);
   });
 
-  test('in-place rollout ramp, concurrent 412 ancestry re-check, mandatory embedded rollback, diverged preview, prune safety, init-patch, pagination, and fingerprint edges', async () => {
+  test('in-place rollout ramp, concurrent 412 ancestry re-check, mandatory embedded rollback, diverged preview, prune safety, pagination, and fingerprint edges', async () => {
     const rt = makeRuntime();
     const tDir = mkdtempSync(join(tmpdir(), 'nitro-ota-edge-'));
     try {
@@ -560,25 +559,13 @@ describe('nitro-ota CLI & SigV4 R2 integration lifecycle', () => {
       expect(normalized).toContain('versionName = <normalized>');
       expect(normalized).toContain('versionNameSuffix = "-beta"');
 
-      // 3. initPatchCommand copies patch and registers patchedDependencies at lockfile root
-      writeFileSync(join(tDir, 'bun.lock'), '');
-      writeFileSync(join(tDir, 'package.json'), JSON.stringify({ name: 'root-app' }, null, 2));
-      const patched = initPatchCommand({ root: tDir });
-      expect(existsSync(patched.patchPath)).toBe(true);
-      const updatedPkg = JSON.parse(readFileSync(patched.packageJsonPath, 'utf8')) as {
-        patchedDependencies?: Record<string, string>;
-      };
-      expect(updatedPkg.patchedDependencies?.['nitro-ui-runtime@0.4.0']).toBe(
-        'patches/nitro-ui-runtime@0.4.0.patch',
-      );
-
-      // 4. ListObjectsV2 pagination with small page size returns all keys
+      // 3. ListObjectsV2 pagination with small page size returns all keys
       fakeS3.setListPageSize(2);
       const paginated = await storage.listObjects('lasauna/ios/');
       expect(paginated.length).toBeGreaterThan(2);
       fakeS3.setListPageSize(1000);
 
-      // 5. Set up isolated repo for rollout ramp, 412 ancestry race, mandatory embedded rollback, diverged preview, prune safety, and Modules/*
+      // 4. Set up isolated repo for rollout ramp, 412 ancestry race, mandatory embedded rollback, diverged preview, prune safety, and Modules/*
       const repo = mkdtempSync(join(tmpdir(), 'nitro-ota-edge-repo-'));
       try {
         git(repo, ['init', '-b', 'main']);
