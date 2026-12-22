@@ -8,6 +8,8 @@
 #include <HanzioWidgets/private/JLiveActivityStateInput.hpp>
 #include <NitroModules/JNIConverter+String.hpp>
 #include <NitroModules/JSIConverter+JString.hpp>
+#include <NitroModules/JNIConverter+Optional.hpp>
+#include <NitroModules/JSIConverter+JOptional.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <NitroModules/PropNameIDCache.hpp>
@@ -17,18 +19,18 @@ namespace margelo::nitro {
 
   jni::local_ref<margelo::nitro::hanzio::widgets::JLiveActivityStateInput> JSIConverter<jni::local_ref<margelo::nitro::hanzio::widgets::JLiveActivityStateInput>>::fromJSI(jsi::Runtime& runtime, const jsi::Value& value) {
     auto object = value.asObject(runtime);
-    return margelo::nitro::hanzio::widgets::JLiveActivityStateInput::create(JSIConverter<jni::local_ref<jni::JString>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "subtitle"))), JSIConverter<jni::local_ref<jni::JString>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "status"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "startsAtEpochMs"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "endsAtEpochMs"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "progress"))), JSIConverter<jni::local_ref<jni::JString>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "payloadJson"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "staleAtEpochMs"))));
+    return margelo::nitro::hanzio::widgets::JLiveActivityStateInput::create(JSIConverter<jni::local_ref<JOptional<jni::JString>>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "subtitle"))), JSIConverter<jni::local_ref<JOptional<jni::JString>>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "status"))), JSIConverter<jni::local_ref<JOptional<jni::JDouble>>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "startsAtEpochMs"))), JSIConverter<jni::local_ref<JOptional<jni::JDouble>>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "endsAtEpochMs"))), JSIConverter<jni::local_ref<JOptional<jni::JDouble>>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "progress"))), JSIConverter<jni::local_ref<JOptional<jni::JString>>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "payloadJson"))), JSIConverter<jni::local_ref<JOptional<jni::JDouble>>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "staleAtEpochMs"))));
   }
 
   jsi::Value JSIConverter<jni::local_ref<margelo::nitro::hanzio::widgets::JLiveActivityStateInput>>::toJSI(jsi::Runtime& runtime, jni::alias_ref<margelo::nitro::hanzio::widgets::JLiveActivityStateInput> value) {
     jsi::Object object(runtime);
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "subtitle"), JSIConverter<jni::local_ref<jni::JString>>::toJSI(runtime, value->getSubtitle()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "status"), JSIConverter<jni::local_ref<jni::JString>>::toJSI(runtime, value->getStatus()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "startsAtEpochMs"), JSIConverter<jdouble>::toJSI(runtime, value->getStartsAtEpochMs()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "endsAtEpochMs"), JSIConverter<jdouble>::toJSI(runtime, value->getEndsAtEpochMs()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "progress"), JSIConverter<jdouble>::toJSI(runtime, value->getProgress()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "payloadJson"), JSIConverter<jni::local_ref<jni::JString>>::toJSI(runtime, value->getPayloadJson()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "staleAtEpochMs"), JSIConverter<jdouble>::toJSI(runtime, value->getStaleAtEpochMs()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "subtitle"), JSIConverter<jni::local_ref<JOptional<jni::JString>>>::toJSI(runtime, value->getSubtitle()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "status"), JSIConverter<jni::local_ref<JOptional<jni::JString>>>::toJSI(runtime, value->getStatus()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "startsAtEpochMs"), JSIConverter<jni::local_ref<JOptional<jni::JDouble>>>::toJSI(runtime, value->getStartsAtEpochMs()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "endsAtEpochMs"), JSIConverter<jni::local_ref<JOptional<jni::JDouble>>>::toJSI(runtime, value->getEndsAtEpochMs()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "progress"), JSIConverter<jni::local_ref<JOptional<jni::JDouble>>>::toJSI(runtime, value->getProgress()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "payloadJson"), JSIConverter<jni::local_ref<JOptional<jni::JString>>>::toJSI(runtime, value->getPayloadJson()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "staleAtEpochMs"), JSIConverter<jni::local_ref<JOptional<jni::JDouble>>>::toJSI(runtime, value->getStaleAtEpochMs()));
     return object;
   }
 
@@ -36,7 +38,7 @@ namespace margelo::nitro {
     if (!value.isObject()) return false;
     auto object = value.getObject(runtime);
     if (!isPlainObject(runtime, object)) return false;
-    return JSIConverter<jni::local_ref<jni::JString>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "subtitle"))) && JSIConverter<jni::local_ref<jni::JString>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "status"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "startsAtEpochMs"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "endsAtEpochMs"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "progress"))) && JSIConverter<jni::local_ref<jni::JString>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "payloadJson"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "staleAtEpochMs")));
+    return JSIConverter<jni::local_ref<JOptional<jni::JString>>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "subtitle"))) && JSIConverter<jni::local_ref<JOptional<jni::JString>>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "status"))) && JSIConverter<jni::local_ref<JOptional<jni::JDouble>>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "startsAtEpochMs"))) && JSIConverter<jni::local_ref<JOptional<jni::JDouble>>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "endsAtEpochMs"))) && JSIConverter<jni::local_ref<JOptional<jni::JDouble>>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "progress"))) && JSIConverter<jni::local_ref<JOptional<jni::JString>>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "payloadJson"))) && JSIConverter<jni::local_ref<JOptional<jni::JDouble>>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "staleAtEpochMs")));
   }
 
 } // namespace margelo::nitro

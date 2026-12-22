@@ -11,6 +11,8 @@
 #include <NitroModules/JSIConverter.hpp>
 #include <NitroModules/JNIConverter+String.hpp>
 #include <NitroModules/JSIConverter+JString.hpp>
+#include <NitroModules/JNIConverter+Optional.hpp>
+#include <NitroModules/JSIConverter+JOptional.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 
@@ -22,44 +24,44 @@ namespace margelo::nitro::hanzio::widgets {
   struct JLiveActivityStateInput final : public jni::JavaClass<JLiveActivityStateInput> {
     static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/hanzio/widgets/LiveActivityStateInput;";
 
-    static jni::local_ref<JLiveActivityStateInput> create(jni::alias_ref<jni::JString> subtitle, jni::alias_ref<jni::JString> status, jdouble startsAtEpochMs, jdouble endsAtEpochMs, jdouble progress, jni::alias_ref<jni::JString> payloadJson, jdouble staleAtEpochMs) {
+    static jni::local_ref<JLiveActivityStateInput> create(jni::alias_ref<JOptional<jni::JString>> subtitle, jni::alias_ref<JOptional<jni::JString>> status, jni::alias_ref<JOptional<jni::JDouble>> startsAtEpochMs, jni::alias_ref<JOptional<jni::JDouble>> endsAtEpochMs, jni::alias_ref<JOptional<jni::JDouble>> progress, jni::alias_ref<JOptional<jni::JString>> payloadJson, jni::alias_ref<JOptional<jni::JDouble>> staleAtEpochMs) {
       static const auto clazz = javaClassStatic();
-      static const auto create = clazz->getStaticMethod<JLiveActivityStateInput(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jdouble, jdouble, jdouble, jni::alias_ref<jni::JString>, jdouble)>("fromCpp");
+      static const auto create = clazz->getStaticMethod<JLiveActivityStateInput(jni::alias_ref<JOptional<jni::JString>>, jni::alias_ref<JOptional<jni::JString>>, jni::alias_ref<JOptional<jni::JDouble>>, jni::alias_ref<JOptional<jni::JDouble>>, jni::alias_ref<JOptional<jni::JDouble>>, jni::alias_ref<JOptional<jni::JString>>, jni::alias_ref<JOptional<jni::JDouble>>)>("fromCpp");
       return create(clazz, subtitle, status, startsAtEpochMs, endsAtEpochMs, progress, payloadJson, staleAtEpochMs);
     }
 
-    jni::local_ref<jni::JString> getSubtitle() const {
-      static const auto field = javaClassStatic()->getField<jni::JString>("subtitle");
+    jni::local_ref<JOptional<jni::JString>> getSubtitle() const {
+      static const auto field = javaClassStatic()->getField<JOptional<jni::JString>>("subtitle");
       return getFieldValue(field);
     }
 
-    jni::local_ref<jni::JString> getStatus() const {
-      static const auto field = javaClassStatic()->getField<jni::JString>("status");
+    jni::local_ref<JOptional<jni::JString>> getStatus() const {
+      static const auto field = javaClassStatic()->getField<JOptional<jni::JString>>("status");
       return getFieldValue(field);
     }
 
-    jdouble getStartsAtEpochMs() const {
-      static const auto field = javaClassStatic()->getField<jdouble>("startsAtEpochMs");
+    jni::local_ref<JOptional<jni::JDouble>> getStartsAtEpochMs() const {
+      static const auto field = javaClassStatic()->getField<JOptional<jni::JDouble>>("startsAtEpochMs");
       return getFieldValue(field);
     }
 
-    jdouble getEndsAtEpochMs() const {
-      static const auto field = javaClassStatic()->getField<jdouble>("endsAtEpochMs");
+    jni::local_ref<JOptional<jni::JDouble>> getEndsAtEpochMs() const {
+      static const auto field = javaClassStatic()->getField<JOptional<jni::JDouble>>("endsAtEpochMs");
       return getFieldValue(field);
     }
 
-    jdouble getProgress() const {
-      static const auto field = javaClassStatic()->getField<jdouble>("progress");
+    jni::local_ref<JOptional<jni::JDouble>> getProgress() const {
+      static const auto field = javaClassStatic()->getField<JOptional<jni::JDouble>>("progress");
       return getFieldValue(field);
     }
 
-    jni::local_ref<jni::JString> getPayloadJson() const {
-      static const auto field = javaClassStatic()->getField<jni::JString>("payloadJson");
+    jni::local_ref<JOptional<jni::JString>> getPayloadJson() const {
+      static const auto field = javaClassStatic()->getField<JOptional<jni::JString>>("payloadJson");
       return getFieldValue(field);
     }
 
-    jdouble getStaleAtEpochMs() const {
-      static const auto field = javaClassStatic()->getField<jdouble>("staleAtEpochMs");
+    jni::local_ref<JOptional<jni::JDouble>> getStaleAtEpochMs() const {
+      static const auto field = javaClassStatic()->getField<JOptional<jni::JDouble>>("staleAtEpochMs");
       return getFieldValue(field);
     }
   };

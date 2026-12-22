@@ -13,18 +13,18 @@ namespace margelo::nitro {
 
   ::HanzioWidgets::LiveActivityStateInput JSIConverter<::HanzioWidgets::LiveActivityStateInput>::fromJSI(jsi::Runtime& runtime, const jsi::Value& value) {
     auto object = value.asObject(runtime);
-    return ::HanzioWidgets::LiveActivityStateInput::init_cxx(JSIConverter<swift::String>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "subtitle"))), JSIConverter<swift::String>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "status"))), JSIConverter<double>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "startsAtEpochMs"))), JSIConverter<double>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "endsAtEpochMs"))), JSIConverter<double>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "progress"))), JSIConverter<swift::String>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "payloadJson"))), JSIConverter<double>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "staleAtEpochMs"))));
+    return ::HanzioWidgets::LiveActivityStateInput::init_cxx(JSIConverter<swift::Optional<swift::String>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "subtitle"))), JSIConverter<swift::Optional<swift::String>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "status"))), JSIConverter<swift::Optional<double>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "startsAtEpochMs"))), JSIConverter<swift::Optional<double>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "endsAtEpochMs"))), JSIConverter<swift::Optional<double>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "progress"))), JSIConverter<swift::Optional<swift::String>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "payloadJson"))), JSIConverter<swift::Optional<double>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "staleAtEpochMs"))));
   }
 
   jsi::Value JSIConverter<::HanzioWidgets::LiveActivityStateInput>::toJSI(jsi::Runtime& runtime, const ::HanzioWidgets::LiveActivityStateInput& value) {
     jsi::Object object(runtime);
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "subtitle"), JSIConverter<swift::String>::toJSI(runtime, value.getSubtitle_cxx()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "status"), JSIConverter<swift::String>::toJSI(runtime, value.getStatus_cxx()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "startsAtEpochMs"), JSIConverter<double>::toJSI(runtime, value.getStartsAtEpochMs_cxx()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "endsAtEpochMs"), JSIConverter<double>::toJSI(runtime, value.getEndsAtEpochMs_cxx()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "progress"), JSIConverter<double>::toJSI(runtime, value.getProgress_cxx()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "payloadJson"), JSIConverter<swift::String>::toJSI(runtime, value.getPayloadJson_cxx()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "staleAtEpochMs"), JSIConverter<double>::toJSI(runtime, value.getStaleAtEpochMs_cxx()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "subtitle"), JSIConverter<swift::Optional<swift::String>>::toJSI(runtime, value.getSubtitle_cxx()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "status"), JSIConverter<swift::Optional<swift::String>>::toJSI(runtime, value.getStatus_cxx()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "startsAtEpochMs"), JSIConverter<swift::Optional<double>>::toJSI(runtime, value.getStartsAtEpochMs_cxx()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "endsAtEpochMs"), JSIConverter<swift::Optional<double>>::toJSI(runtime, value.getEndsAtEpochMs_cxx()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "progress"), JSIConverter<swift::Optional<double>>::toJSI(runtime, value.getProgress_cxx()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "payloadJson"), JSIConverter<swift::Optional<swift::String>>::toJSI(runtime, value.getPayloadJson_cxx()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "staleAtEpochMs"), JSIConverter<swift::Optional<double>>::toJSI(runtime, value.getStaleAtEpochMs_cxx()));
     return object;
   }
 
@@ -32,7 +32,7 @@ namespace margelo::nitro {
     if (!value.isObject()) return false;
     auto object = value.getObject(runtime);
     if (!isPlainObject(runtime, object)) return false;
-    return JSIConverter<swift::String>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "subtitle"))) && JSIConverter<swift::String>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "status"))) && JSIConverter<double>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "startsAtEpochMs"))) && JSIConverter<double>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "endsAtEpochMs"))) && JSIConverter<double>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "progress"))) && JSIConverter<swift::String>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "payloadJson"))) && JSIConverter<double>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "staleAtEpochMs")));
+    return JSIConverter<swift::Optional<swift::String>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "subtitle"))) && JSIConverter<swift::Optional<swift::String>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "status"))) && JSIConverter<swift::Optional<double>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "startsAtEpochMs"))) && JSIConverter<swift::Optional<double>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "endsAtEpochMs"))) && JSIConverter<swift::Optional<double>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "progress"))) && JSIConverter<swift::Optional<swift::String>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "payloadJson"))) && JSIConverter<swift::Optional<double>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "staleAtEpochMs")));
   }
 
 } // namespace margelo::nitro

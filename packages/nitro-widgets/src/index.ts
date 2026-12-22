@@ -29,14 +29,16 @@ export interface StartLiveActivityOptions<TPayload = Record<string, unknown>> {
   enablePushToken?: boolean;
 }
 
+/** A field you leave out keeps its current value. Pass `null` to clear it. */
 export interface UpdateLiveActivityOptions<TPayload = Record<string, unknown>> {
-  subtitle?: string;
-  status?: string;
-  startsAt?: Date | number;
-  endsAt?: Date | number;
-  progress?: number;
-  payload?: TPayload;
-  staleAt?: Date | number;
+  subtitle?: string | null;
+  status?: string | null;
+  startsAt?: Date | number | null;
+  endsAt?: Date | number | null;
+  progress?: number | null;
+  payload?: TPayload | null;
+  /** When iOS should mark the activity as outdated. Follows `endsAt` unless you set it. */
+  staleAt?: Date | number | null;
 }
 
 export interface WidgetReloadOptions {
@@ -67,8 +69,8 @@ function isNitroRuntime(): boolean {
   return typeof globalThis !== 'undefined' && 'NitroModulesProxy' in globalThis;
 }
 
-function toEpochMs(value: Date | number | undefined): number {
-  if (value === undefined) return 0;
+function toEpochMs(value: Date | number | null | undefined): number {
+  if (value === undefined || value === null) return 0;
   return value instanceof Date ? value.getTime() : value;
 }
 
@@ -237,13 +239,13 @@ export function updateLiveActivity<TPayload = Record<string, unknown>>(
   options: UpdateLiveActivityOptions<TPayload>,
 ): Promise<boolean> {
   return getWidgetsAdapter().updateLiveActivity(activityId, {
-    subtitle: options.subtitle ?? '',
-    status: options.status ?? '',
-    startsAtEpochMs: toEpochMs(options.startsAt),
-    endsAtEpochMs: toEpochMs(options.endsAt),
-    progress: options.progress ?? -1,
-    payloadJson: options.payload !== undefined ? JSON.stringify(options.payload) : '{}',
-    staleAtEpochMs: toEpochMs(options.staleAt),
+    subtitle: options.subtitle === null ? '' : options.subtitle,
+    status: options.status === null ? '' : options.status,
+    startsAtEpochMs: options.startsAt === undefined ? undefined : toEpochMs(options.startsAt),
+    endsAtEpochMs: options.endsAt === undefined ? undefined : toEpochMs(options.endsAt),
+    progress: options.progress === null ? -1 : options.progress,
+    payloadJson: options.payload === undefined ? undefined : JSON.stringify(options.payload ?? {}),
+    staleAtEpochMs: options.staleAt === undefined ? undefined : toEpochMs(options.staleAt),
   });
 }
 
