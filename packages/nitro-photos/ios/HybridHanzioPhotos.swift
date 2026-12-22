@@ -4,8 +4,8 @@ internal import PhotosUI
 internal import UIKit
 
 final class HybridHanzioPhotos: HybridHanzioPhotosSpec {
-  private var activeDelegate: PhotoPickerDelegate?
-  private weak var activePicker: PHPickerViewController?
+  /// `nil` again once the picker is gone, because only the picker holds on to its delegate.
+  private weak var activeDelegate: PhotoPickerDelegate?
 
   func isAvailable() throws -> Bool { true }
 
@@ -18,8 +18,7 @@ final class HybridHanzioPhotos: HybridHanzioPhotosSpec {
     return .async {
       try await withCheckedThrowingContinuation { continuation in
         DispatchQueue.main.async {
-          // A second picker would replace the delegate, and the first promise would never settle.
-          guard self.activePicker?.presentingViewController == nil else {
+          guard self.activeDelegate?.isOpen != true else {
             continuation.resume(throwing: Self.error("A photo picker is already open"))
             return
           }
@@ -39,8 +38,9 @@ final class HybridHanzioPhotos: HybridHanzioPhotosSpec {
             continuation.resume(with: result)
           }
           self.activeDelegate = delegate
-          self.activePicker = picker
           picker.delegate = delegate
+          picker.presentationController?.delegate = delegate
+          objc_setAssociatedObject(picker, &PhotoPickerDelegate.key, delegate, .OBJC_ASSOCIATION_RETAIN)
           top.present(picker, animated: true)
         }
       }
@@ -65,10 +65,14 @@ final class HybridHanzioPhotos: HybridHanzioPhotosSpec {
 }
 
 private final class PhotoPickerDelegate: NSObject, PHPickerViewControllerDelegate {
+  static var key: UInt8 = 0
+
   private let quality: CGFloat
   private let maxDimension: CGFloat
   private let includeBase64: Bool
-  private let completion: (Result<PickedPhoto?, Error>) -> Void
+  /// Taken by the first event that ends the picker, because a promise can settle only once.
+  private var completion: ((Result<PickedPhoto?, Error>) -> Void)?
+  var isOpen: Bool { completion != nil }
 
   init(
     quality: CGFloat,
@@ -82,14 +86,20 @@ private final class PhotoPickerDelegate: NSObject, PHPickerViewControllerDelegat
     self.completion = completion
   }
 
+  deinit {
+    // The picker never opened, or the screen under it was closed.
+    completion?(.success(nil))
+  }
+
   func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
     picker.dismiss(animated: true)
+    guard let completion = takeCompletion() else { return }
     guard let provider = results.first?.itemProvider else {
       completion(.success(nil))
       return
     }
     provider.loadObject(ofClass: UIImage.self) { object, error in
-      self.completion(Result {
+      completion(Result {
         guard let original = object as? UIImage else {
           throw error ?? HybridHanzioPhotos.error("Could not load the photo")
         }
@@ -111,6 +121,11 @@ private final class PhotoPickerDelegate: NSObject, PHPickerViewControllerDelegat
     }
   }
 
+  fileprivate func takeCompletion() -> ((Result<PickedPhoto?, Error>) -> Void)? {
+    defer { completion = nil }
+    return completion
+  }
+
   private func scaledDown(_ image: UIImage) -> UIImage {
     let longestSide = max(image.size.width, image.size.height) * image.scale
     guard maxDimension > 0, longestSide > maxDimension else { return image }
@@ -125,5 +140,12 @@ private final class PhotoPickerDelegate: NSObject, PHPickerViewControllerDelegat
     return UIGraphicsImageRenderer(size: size, format: format).image { _ in
       image.draw(in: CGRect(origin: .zero, size: size))
     }
+  }
+}
+
+extension PhotoPickerDelegate: UIAdaptivePresentationControllerDelegate {
+  /// Swiping the picker down closes it without a call to `didFinishPicking`.
+  func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+    takeCompletion()?(.success(nil))
   }
 }
