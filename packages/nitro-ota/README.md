@@ -9,7 +9,7 @@ Self-hosted, ECDSA P-256 (`ES256`) signed Over-The-Air (OTA) updates for NitroUI
   - **JS-only changes = next Minor (`1.1`, `1.2`, `2.1`...)** compiled as standalone Hermes `.hbc` bundles and published automatically to `<channel>/tracks/<fp>.json`.
   - **PR previews** publish to isolated `pr-<number>` channels signed with a separate preview key and display as **`1.pr-102.1`**, **`1.pr-102.2`**.
 - **Forced store upgrades (`minMajor`):** raise `policy.{ios,android}.minMajor` in `ota.json` on `main` (e.g. `minMajor: 2`) to block all `1.x` binaries and send them to the App Store / Google Play (persisted offline in `state.json`).
-- **Crash & render-error safety:** pre-evaluation rollback (`evaluatingInProgress` marker + foreground-only boot threshold `2`), foreground watchdog (`bootWatchdogMs`, paused when backgrounded), `Ota.reportBootError()` for root `ErrorBoundary`, single-retry mount recovery on both iOS and Android, and content-addressed (`sha256`) storage in a no-backup directory.
+- **Crash & render-error safety:** pre-evaluation rollback (`evaluatingInProgress` marker + foreground-only boot threshold `2`), rollback of a release that used to work after five failed launches in a row, foreground watchdog (`bootWatchdogMs`, paused when backgrounded), `Ota.reportBootError()` for root `ErrorBoundary`, single-retry mount recovery on both iOS and Android, and content-addressed (`sha256`) storage in a no-backup directory.
 
 ## 1. One-time storage & keygen setup
 

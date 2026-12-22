@@ -349,4 +349,94 @@ final class HanzioOtaCoreTests: XCTestCase {
     XCTAssertEqual(healedStore.currentSnapshot().state.installId, savedInstallId)
     XCTAssertEqual(healedStore.selectBundleForLaunch().launchStatus, "embedded")
   }
+
+  func testConfirmedBundleThatKeepsFailingIsRolledBackAfterFiveLaunches() throws {
+    let cfg = HanzioOtaStampedConfig(
+      app: "demo",
+      baseUrl: "https://ota.example.com",
+      channel: "production",
+      platform: "ios",
+      major: 1,
+      fingerprint: "fp_1",
+      buildId: "sha1:t1",
+      allowDevMenu: false,
+      publicKeys: ["k1": "pub"]
+    )
+    let bytes = Data("bundle-1.1".utf8)
+    let sha = HanzioOtaCrypto.sha256Hex(bytes)
+
+    // Each new store is a new process. A failing launch ends without markReady.
+    let failures: [(HanzioOtaStore) -> Void] = [
+      { _ in /* dies while the bundle starts */ },
+      { store in
+        store.markEvaluationSucceeded()
+        XCTAssertFalse(store.recordForegroundMount())
+      },
+    ]
+
+    for fail in failures {
+      let dir = FileManager.default.temporaryDirectory.appendingPathComponent("hanzio-ota-swift-loop-\(UUID().uuidString)")
+      defer { try? FileManager.default.removeItem(at: dir) }
+
+      let first = HanzioOtaStore(baseDirectory: dir, config: cfg)
+      try first.stageDownloadedBundle(sha256: sha, version: "1.1", expectedSize: bytes.count, data: bytes)
+      _ = first.selectBundleForLaunch()
+      first.markEvaluationSucceeded()
+      first.recordForegroundMount()
+      first.markReady()
+
+      func launch() -> HanzioOtaStore {
+        let store = HanzioOtaStore(baseDirectory: dir, config: cfg)
+        XCTAssertEqual(store.selectBundleForLaunch().activeSha256, sha)
+        return store
+      }
+
+      // Four bad launches in a row are fine if the next one works.
+      for _ in 0..<4 { fail(launch()) }
+      let healthy = launch()
+      healthy.markEvaluationSucceeded()
+      healthy.recordForegroundMount()
+      healthy.markReady()
+
+      // So are launches where the user leaves before the app calls markReady.
+      for _ in 0..<10 {
+        let store = launch()
+        store.markEvaluationSucceeded()
+        store.recordForegroundMount()
+        store.markLeftForeground()
+      }
+
+      for _ in 0..<5 { fail(launch()) }
+      let recovered = HanzioOtaStore(baseDirectory: dir, config: cfg)
+      let selection = recovered.selectBundleForLaunch()
+      XCTAssertNil(selection.bundleURL)
+      XCTAssertEqual(selection.launchStatus, "rolled_back")
+      XCTAssertEqual(recovered.currentSnapshot().state.blacklistedSha256s, [sha])
+    }
+  }
+
+  func testPrewarmedLaunchDoesNotCountAsACrash() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("hanzio-ota-swift-prewarm-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let cfg = HanzioOtaStampedConfig(
+      app: "demo",
+      baseUrl: "https://ota.example.com",
+      channel: "production",
+      platform: "ios",
+      major: 1,
+      fingerprint: "fp_1",
+      buildId: "sha1:t1",
+      allowDevMenu: false,
+      publicKeys: ["k1": "pub"]
+    )
+    let bytes = Data("bundle-1.1".utf8)
+    let sha = HanzioOtaCrypto.sha256Hex(bytes)
+    let store = HanzioOtaStore(baseDirectory: dir, config: cfg)
+    try store.stageDownloadedBundle(sha256: sha, version: "1.1", expectedSize: bytes.count, data: bytes)
+
+    // iOS starts the app ahead of time and kills it before the bundle has finished starting.
+    XCTAssertEqual(store.selectBundleForLaunch(detectsCrashes: false).activeSha256, sha)
+    let opened = HanzioOtaStore(baseDirectory: dir, config: cfg)
+    XCTAssertEqual(opened.selectBundleForLaunch().activeSha256, sha)
+  }
 }

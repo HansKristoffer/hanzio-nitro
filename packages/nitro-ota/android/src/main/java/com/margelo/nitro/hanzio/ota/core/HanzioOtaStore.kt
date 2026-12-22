@@ -8,6 +8,9 @@ import org.json.JSONObject
 
 const val HANZIO_OTA_EMBEDDED_TARGET = "__embedded__"
 
+/** Launches in a row that a bundle which used to work may fail before it is rolled back. */
+private const val MAX_FAILED_LAUNCHES = 5
+
 data class HanzioOtaStampedConfig(
   val schema: Int = 1,
   val app: String,
@@ -87,6 +90,8 @@ data class HanzioOtaPersistedState(
   var confirmed: Boolean = true,
   var unconfirmedForegroundBoots: Int = 0,
   var evaluatingInProgress: Boolean = false,
+  /** Launches in a row of the active, confirmed bundle that ended before the app was running. */
+  var failedLaunches: Int = 0,
   var blacklistedSha256s: MutableList<String> = mutableListOf(),
   var rolledBackSha256: String? = null,
   var rolledBackVersion: String? = null,
@@ -111,6 +116,7 @@ data class HanzioOtaPersistedState(
     obj.put("confirmed", confirmed)
     obj.put("unconfirmedForegroundBoots", unconfirmedForegroundBoots)
     obj.put("evaluatingInProgress", evaluatingInProgress)
+    obj.put("failedLaunches", failedLaunches)
     obj.put("blacklistedSha256s", JSONArray(blacklistedSha256s))
     putNullable(obj, "rolledBackSha256", rolledBackSha256)
     putNullable(obj, "rolledBackVersion", rolledBackVersion)
@@ -163,6 +169,7 @@ data class HanzioOtaPersistedState(
         confirmed = obj.optBoolean("confirmed", true),
         unconfirmedForegroundBoots = obj.optInt("unconfirmedForegroundBoots", 0),
         evaluatingInProgress = obj.optBoolean("evaluatingInProgress", false),
+        failedLaunches = obj.optInt("failedLaunches", 0),
         blacklistedSha256s = bl,
         rolledBackSha256 = optNullableString(obj, "rolledBackSha256"),
         rolledBackVersion = optNullableString(obj, "rolledBackVersion"),
@@ -314,38 +321,25 @@ class HanzioOtaStore(
       rolledBackThisLaunch = false
       state.rolledBackSha256 = null
       state.rolledBackVersion = null
-      if (staged == HANZIO_OTA_EMBEDDED_TARGET) {
-        state.activeSha256 = null
-        state.activeVersion = null
-        state.stagedTargetSha256 = null
-        state.stagedVersion = null
-        state.confirmed = true
-        state.unconfirmedForegroundBoots = 0
-        state.evaluatingInProgress = false
-        persistLocked()
+      promoteStagedLocked(staged)
+      persistLocked()
+      if (state.activeSha256 == null) {
         launchStatus = "embedded"
         return HanzioOtaLaunchSelection(null, "embedded", null)
-      } else {
-        state.activeSha256 = staged
-        state.activeVersion = state.stagedVersion
-        state.stagedTargetSha256 = null
-        state.stagedVersion = null
-        state.confirmed = false
-        state.unconfirmedForegroundBoots = 0
-        state.evaluatingInProgress = false
-        persistLocked()
       }
     }
 
-    // 2. Check crash-loop or interrupted evaluation on unconfirmed active bundle BEFORE evaluating.
+    // 2. Check for a crash loop or an interrupted evaluation BEFORE evaluating.
     val active = state.activeSha256
     if (active != null) {
+      if (state.confirmed && state.evaluatingInProgress) state.failedLaunches += 1
       val file = bundleFile(cfg.fingerprint, active)
       val missingFile = !file.isFile
       val isBlacklisted = state.blacklistedSha256s.contains(active)
       val evalDied = !state.confirmed && state.evaluatingInProgress
       val exceededThreshold = !state.confirmed && state.unconfirmedForegroundBoots >= 2
-      if (missingFile || isBlacklisted || evalDied || exceededThreshold) {
+      val keepsFailing = state.failedLaunches >= MAX_FAILED_LAUNCHES
+      if (missingFile || isBlacklisted || evalDied || exceededThreshold || keepsFailing) {
         applyRollbackLocked(active, cfg)
         rolledBackThisLaunch = true
       }
@@ -379,14 +373,23 @@ class HanzioOtaStore(
     }
   }
 
+  /** Counts a launch the user can see. Returns `true` when the watchdog has to guard a new bundle. */
   fun recordForegroundMount(): Boolean = synchronized(lock) {
     if (config == null || stateLoadUnreadable) return false
-    if (state.activeSha256 == null || state.confirmed) return false
-    if (countedCurrentRuntimeLaunch) return true
-    countedCurrentRuntimeLaunch = true
-    state.unconfirmedForegroundBoots += 1
+    if (state.activeSha256 == null) return false
+    if (!countedCurrentRuntimeLaunch) {
+      countedCurrentRuntimeLaunch = true
+      if (state.confirmed) state.failedLaunches += 1 else state.unconfirmedForegroundBoots += 1
+      persistLocked()
+    }
+    return !state.confirmed
+  }
+
+  /** The user left a running app, so this launch did not crash even if `markReady` never came. */
+  fun markLeftForeground() = synchronized(lock) {
+    if (config == null || stateLoadUnreadable || state.failedLaunches == 0) return
+    state.failedLaunches = 0
     persistLocked()
-    return true
   }
 
   fun triggerRollback(onlyIfUnconfirmed: Boolean): Boolean = synchronized(lock) {
@@ -409,6 +412,7 @@ class HanzioOtaStore(
     state.lastKnownGoodVersion = state.activeVersion
     state.unconfirmedForegroundBoots = 0
     state.evaluatingInProgress = false
+    state.failedLaunches = 0
     if (launchStatus != "rolled_back") {
       launchStatus = "ok"
     }
@@ -486,25 +490,8 @@ class HanzioOtaStore(
     pendingRollbackLaunch = false
     state.rolledBackSha256 = null
     state.rolledBackVersion = null
-    if (staged == HANZIO_OTA_EMBEDDED_TARGET) {
-      state.activeSha256 = null
-      state.activeVersion = null
-      state.stagedTargetSha256 = null
-      state.stagedVersion = null
-      state.confirmed = true
-      state.unconfirmedForegroundBoots = 0
-      state.evaluatingInProgress = false
-      launchStatus = "embedded"
-    } else {
-      state.activeSha256 = staged
-      state.activeVersion = state.stagedVersion
-      state.stagedTargetSha256 = null
-      state.stagedVersion = null
-      state.confirmed = false
-      state.unconfirmedForegroundBoots = 0
-      state.evaluatingInProgress = false
-      launchStatus = "ok"
-    }
+    promoteStagedLocked(staged)
+    launchStatus = if (state.activeSha256 == null) "embedded" else "ok"
     persistLocked()
     return true
   }
@@ -560,44 +547,48 @@ class HanzioOtaStore(
         if (child.name != cfg.fingerprint) child.deleteRecursively()
       }
       state.storedFingerprint = cfg.fingerprint
-      state.storedBuildId = cfg.buildId
-      state.activeSha256 = null
-      state.activeVersion = null
-      state.lastKnownGoodSha256 = null
-      state.lastKnownGoodVersion = null
-      state.stagedTargetSha256 = null
-      state.stagedVersion = null
-      state.confirmed = true
-      state.unconfirmedForegroundBoots = 0
-      state.evaluatingInProgress = false
-      state.blacklistedSha256s.clear()
-      state.rolledBackSha256 = null
-      state.rolledBackVersion = null
       state.channelOverride = null
       state.pinnedSha256 = null
       state.lastVerifiedTrackRevision = 0
-      launchStatus = "embedded"
-      persistLocked()
+    } else if (state.storedBuildId == cfg.buildId) {
       return
     }
 
-    if (state.storedBuildId != cfg.buildId) {
-      state.storedBuildId = cfg.buildId
-      state.activeSha256 = null
-      state.activeVersion = null
-      state.lastKnownGoodSha256 = null
-      state.lastKnownGoodVersion = null
-      state.stagedTargetSha256 = null
-      state.stagedVersion = null
-      state.confirmed = true
-      state.unconfirmedForegroundBoots = 0
-      state.evaluatingInProgress = false
-      state.blacklistedSha256s.clear()
-      state.rolledBackSha256 = null
-      state.rolledBackVersion = null
-      launchStatus = "embedded"
-      persistLocked()
+    // A new native build starts from its own bundle, even with the same fingerprint.
+    state.storedBuildId = cfg.buildId
+    activateLocked(null, null, confirmed = true)
+    clearStagedLocked()
+    state.lastKnownGoodSha256 = null
+    state.lastKnownGoodVersion = null
+    state.blacklistedSha256s.clear()
+    state.rolledBackSha256 = null
+    state.rolledBackVersion = null
+    launchStatus = "embedded"
+    persistLocked()
+  }
+
+  /** Every switch of the active bundle goes through here, so no counter outlives its bundle. */
+  private fun activateLocked(sha256: String?, version: String?, confirmed: Boolean) {
+    state.activeSha256 = sha256
+    state.activeVersion = version
+    state.confirmed = confirmed
+    state.unconfirmedForegroundBoots = 0
+    state.evaluatingInProgress = false
+    state.failedLaunches = 0
+  }
+
+  private fun promoteStagedLocked(staged: String) {
+    if (staged == HANZIO_OTA_EMBEDDED_TARGET) {
+      activateLocked(null, null, confirmed = true)
+    } else {
+      activateLocked(staged, state.stagedVersion, confirmed = false)
     }
+    clearStagedLocked()
+  }
+
+  private fun clearStagedLocked() {
+    state.stagedTargetSha256 = null
+    state.stagedVersion = null
   }
 
   private fun applyRollbackLocked(failedSha256: String, cfg: HanzioOtaStampedConfig) {
@@ -609,18 +600,12 @@ class HanzioOtaStore(
     }
     state.rolledBackSha256 = failedSha256
     state.rolledBackVersion = state.activeVersion
-    state.unconfirmedForegroundBoots = 0
-    state.evaluatingInProgress = false
 
     val lkg = state.lastKnownGoodSha256
     if (lkg != null && lkg != failedSha256 && !state.blacklistedSha256s.contains(lkg) && bundleFile(cfg.fingerprint, lkg).isFile) {
-      state.activeSha256 = lkg
-      state.activeVersion = state.lastKnownGoodVersion
-      state.confirmed = true
+      activateLocked(lkg, state.lastKnownGoodVersion, confirmed = true)
     } else {
-      state.activeSha256 = null
-      state.activeVersion = null
-      state.confirmed = true
+      activateLocked(null, null, confirmed = true)
     }
     launchStatus = "rolled_back"
     persistLocked()

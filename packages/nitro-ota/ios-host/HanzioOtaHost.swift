@@ -37,6 +37,7 @@ private final class HanzioOtaBundleProvider: OTABundleProvider {
     let center = NotificationCenter.default
     center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
       HanzioOtaBoot.pauseWatchdog()
+      HanzioOtaBoot.store.markLeftForeground()
     }
     center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
       HanzioOtaBoot.resumeWatchdog()

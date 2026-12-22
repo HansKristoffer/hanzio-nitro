@@ -2,6 +2,9 @@ public import Foundation
 
 public let hanzioOtaEmbeddedTarget = "__embedded__"
 
+/// Launches in a row that a bundle which used to work may fail before it is rolled back.
+private let maxFailedLaunches = 5
+
 public struct HanzioOtaStampedConfig: Codable, Equatable, Sendable {
   public let schema: Int
   public let app: String
@@ -58,6 +61,8 @@ public struct HanzioOtaPersistedState: Codable, Equatable, Sendable {
   public var confirmed: Bool
   public var unconfirmedForegroundBoots: Int
   public var evaluatingInProgress: Bool
+  /// Launches in a row of the active, confirmed bundle that ended before the app was running.
+  public var failedLaunches: Int = 0
   public var blacklistedSha256s: [String]
   public var rolledBackSha256: String?
   public var rolledBackVersion: String?
@@ -154,6 +159,7 @@ public struct HanzioOtaPersistedState: Codable, Equatable, Sendable {
     self.confirmed = try c.decodeIfPresent(Bool.self, forKey: .confirmed) ?? true
     self.unconfirmedForegroundBoots = try c.decodeIfPresent(Int.self, forKey: .unconfirmedForegroundBoots) ?? 0
     self.evaluatingInProgress = try c.decodeIfPresent(Bool.self, forKey: .evaluatingInProgress) ?? false
+    self.failedLaunches = try c.decodeIfPresent(Int.self, forKey: .failedLaunches) ?? 0
     self.blacklistedSha256s = try c.decodeIfPresent([String].self, forKey: .blacklistedSha256s) ?? []
     self.rolledBackSha256 = try c.decodeIfPresent(String.self, forKey: .rolledBackSha256)
     self.rolledBackVersion = try c.decodeIfPresent(String.self, forKey: .rolledBackVersion)
@@ -334,38 +340,27 @@ public final class HanzioOtaStore {
       rolledBackThisLaunch = false
       state.rolledBackSha256 = nil
       state.rolledBackVersion = nil
-      if staged == hanzioOtaEmbeddedTarget {
-        state.activeSha256 = nil
-        state.activeVersion = nil
-        state.stagedTargetSha256 = nil
-        state.stagedVersion = nil
-        state.confirmed = true
-        state.unconfirmedForegroundBoots = 0
-        state.evaluatingInProgress = false
-        persistLocked()
+      promoteStagedLocked(staged)
+      persistLocked()
+      if state.activeSha256 == nil {
         launchStatus = "embedded"
         return HanzioOtaLaunchSelection(bundleURL: nil, launchStatus: "embedded", activeSha256: nil)
-      } else {
-        state.activeSha256 = staged
-        state.activeVersion = state.stagedVersion
-        state.stagedTargetSha256 = nil
-        state.stagedVersion = nil
-        state.confirmed = false
-        state.unconfirmedForegroundBoots = 0
-        state.evaluatingInProgress = false
-        persistLocked()
       }
     }
 
-    // 2. Check crash-loop or interrupted evaluation on unconfirmed active bundle BEFORE evaluation.
+    // 2. Check for a crash loop or an interrupted evaluation BEFORE evaluation.
     if let active = state.activeSha256 {
+      if state.confirmed && state.evaluatingInProgress {
+        state.failedLaunches += 1
+      }
       let fileURL = bundleFileURL(fingerprint: config.fingerprint, sha256: active)
       let missingFile = !fileManager.fileExists(atPath: fileURL.path)
       let isBlacklisted = state.blacklistedSha256s.contains(active)
       let evalDied = !state.confirmed && state.evaluatingInProgress
       let exceededForegroundThreshold = !state.confirmed && state.unconfirmedForegroundBoots >= 2
+      let keepsFailing = state.failedLaunches >= maxFailedLaunches
 
-      if missingFile || isBlacklisted || evalDied || exceededForegroundThreshold {
+      if missingFile || isBlacklisted || evalDied || exceededForegroundThreshold || keepsFailing {
         applyRollbackLocked(failedSha256: active, config: config)
         rolledBackThisLaunch = true
       }
@@ -401,21 +396,31 @@ public final class HanzioOtaStore {
     }
   }
 
-  /// Called once per runtime start right before mounting a foreground window.
-  /// Returns `true` if a foreground watchdog should be started for an unconfirmed OTA.
+  /// Counts a launch the user can see. Returns `true` when the watchdog has to guard a new bundle.
   @discardableResult
   public func recordForegroundMount() -> Bool {
     lock.lock()
     defer { lock.unlock() }
-    guard config != nil, !stateLoadUnreadable else { return false }
-    guard state.activeSha256 != nil, !state.confirmed else { return false }
-    if countedCurrentRuntimeLaunch {
-      return true
+    guard config != nil, !stateLoadUnreadable, state.activeSha256 != nil else { return false }
+    if !countedCurrentRuntimeLaunch {
+      countedCurrentRuntimeLaunch = true
+      if state.confirmed {
+        state.failedLaunches += 1
+      } else {
+        state.unconfirmedForegroundBoots += 1
+      }
+      persistLocked()
     }
-    countedCurrentRuntimeLaunch = true
-    state.unconfirmedForegroundBoots += 1
+    return !state.confirmed
+  }
+
+  /// The user left a running app, so this launch did not crash even if `markReady` never came.
+  public func markLeftForeground() {
+    lock.lock()
+    defer { lock.unlock() }
+    guard config != nil, !stateLoadUnreadable, state.failedLaunches > 0 else { return }
+    state.failedLaunches = 0
     persistLocked()
-    return true
   }
 
   /// Called on synchronous eval/mount throw, foreground watchdog expiry, or unconfirmed `reportBootError`.
@@ -450,6 +455,7 @@ public final class HanzioOtaStore {
     state.lastKnownGoodVersion = state.activeVersion
     state.unconfirmedForegroundBoots = 0
     state.evaluatingInProgress = false
+    state.failedLaunches = 0
     if launchStatus != "rolled_back" {
       launchStatus = "ok"
     }
@@ -539,25 +545,8 @@ public final class HanzioOtaStore {
     state.rolledBackSha256 = nil
     state.rolledBackVersion = nil
 
-    if staged == hanzioOtaEmbeddedTarget {
-      state.activeSha256 = nil
-      state.activeVersion = nil
-      state.stagedTargetSha256 = nil
-      state.stagedVersion = nil
-      state.confirmed = true
-      state.unconfirmedForegroundBoots = 0
-      state.evaluatingInProgress = false
-      launchStatus = "embedded"
-    } else {
-      state.activeSha256 = staged
-      state.activeVersion = state.stagedVersion
-      state.stagedTargetSha256 = nil
-      state.stagedVersion = nil
-      state.confirmed = false
-      state.unconfirmedForegroundBoots = 0
-      state.evaluatingInProgress = false
-      launchStatus = "ok"
-    }
+    promoteStagedLocked(staged)
+    launchStatus = state.activeSha256 == nil ? "embedded" : "ok"
     persistLocked()
     return true
   }
@@ -621,45 +610,48 @@ public final class HanzioOtaStore {
         }
       }
       state.storedFingerprint = config.fingerprint
-      state.storedBuildId = config.buildId
-      state.activeSha256 = nil
-      state.activeVersion = nil
-      state.lastKnownGoodSha256 = nil
-      state.lastKnownGoodVersion = nil
-      state.stagedTargetSha256 = nil
-      state.stagedVersion = nil
-      state.confirmed = true
-      state.unconfirmedForegroundBoots = 0
-      state.evaluatingInProgress = false
-      state.blacklistedSha256s = []
-      state.rolledBackSha256 = nil
-      state.rolledBackVersion = nil
       state.channelOverride = nil
       state.pinnedSha256 = nil
       state.lastVerifiedTrackRevision = 0
-      launchStatus = "embedded"
-      persistLocked()
+    } else if state.storedBuildId == config.buildId {
       return
     }
 
-    if state.storedBuildId != config.buildId {
-      // Same fingerprint, new buildId (store re-upload on same Major): reset stale OTA state cleanly.
-      state.storedBuildId = config.buildId
-      state.activeSha256 = nil
-      state.activeVersion = nil
-      state.lastKnownGoodSha256 = nil
-      state.lastKnownGoodVersion = nil
-      state.stagedTargetSha256 = nil
-      state.stagedVersion = nil
-      state.confirmed = true
-      state.unconfirmedForegroundBoots = 0
-      state.evaluatingInProgress = false
-      state.blacklistedSha256s = []
-      state.rolledBackSha256 = nil
-      state.rolledBackVersion = nil
-      launchStatus = "embedded"
-      persistLocked()
+    // A new native build starts from its own bundle, even with the same fingerprint.
+    state.storedBuildId = config.buildId
+    activateLocked(nil, version: nil, confirmed: true)
+    clearStagedLocked()
+    state.lastKnownGoodSha256 = nil
+    state.lastKnownGoodVersion = nil
+    state.blacklistedSha256s = []
+    state.rolledBackSha256 = nil
+    state.rolledBackVersion = nil
+    launchStatus = "embedded"
+    persistLocked()
+  }
+
+  /// Every switch of the active bundle goes through here, so no counter outlives its bundle.
+  private func activateLocked(_ sha256: String?, version: String?, confirmed: Bool) {
+    state.activeSha256 = sha256
+    state.activeVersion = version
+    state.confirmed = confirmed
+    state.unconfirmedForegroundBoots = 0
+    state.evaluatingInProgress = false
+    state.failedLaunches = 0
+  }
+
+  private func promoteStagedLocked(_ staged: String) {
+    if staged == hanzioOtaEmbeddedTarget {
+      activateLocked(nil, version: nil, confirmed: true)
+    } else {
+      activateLocked(staged, version: state.stagedVersion, confirmed: false)
     }
+    clearStagedLocked()
+  }
+
+  private func clearStagedLocked() {
+    state.stagedTargetSha256 = nil
+    state.stagedVersion = nil
   }
 
   private func applyRollbackLocked(failedSha256: String, config: HanzioOtaStampedConfig) {
@@ -671,20 +663,14 @@ public final class HanzioOtaStore {
     }
     state.rolledBackSha256 = failedSha256
     state.rolledBackVersion = state.activeVersion
-    state.unconfirmedForegroundBoots = 0
-    state.evaluatingInProgress = false
 
     if let lkg = state.lastKnownGoodSha256,
        lkg != failedSha256,
        !state.blacklistedSha256s.contains(lkg),
        fileManager.fileExists(atPath: bundleFileURL(fingerprint: config.fingerprint, sha256: lkg).path) {
-      state.activeSha256 = lkg
-      state.activeVersion = state.lastKnownGoodVersion
-      state.confirmed = true
+      activateLocked(lkg, version: state.lastKnownGoodVersion, confirmed: true)
     } else {
-      state.activeSha256 = nil
-      state.activeVersion = nil
-      state.confirmed = true
+      activateLocked(nil, version: nil, confirmed: true)
     }
 
     launchStatus = "rolled_back"

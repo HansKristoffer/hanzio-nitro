@@ -339,4 +339,69 @@ class HanzioOtaCoreTest {
       dir.deleteRecursively()
     }
   }
+
+  @Test
+  fun confirmedBundleThatKeepsFailingIsRolledBackAfterFiveLaunches() {
+    val cfg = HanzioOtaStampedConfig(
+      app = "demo",
+      baseUrl = "https://ota.example.com",
+      channel = "production",
+      platform = "android",
+      major = 1,
+      fingerprint = "fp_1",
+      buildId = "sha1:t1",
+      allowDevMenu = false,
+      publicKeys = mapOf("k1" to "pub"),
+    )
+    val bytes = "bundle-1.1".toByteArray()
+    val sha = HanzioOtaCrypto.sha256Hex(bytes)
+
+    // Each new store is a new process. A failing launch ends without markReady.
+    fun failsAfterMount(store: HanzioOtaStore) {
+      store.markEvaluationSucceeded()
+      assertFalse(store.recordForegroundMount())
+    }
+    val failures = listOf<(HanzioOtaStore) -> Unit>({ /* dies while the bundle starts */ }, ::failsAfterMount)
+
+    for (fail in failures) {
+      val dir = Files.createTempDirectory("hanzio-ota-kt-loop-").toFile()
+      try {
+        val first = HanzioOtaStore(dir, cfg)
+        first.stageDownloadedBundle(sha, "1.1", bytes.size, bytes)
+        first.selectBundleForLaunch()
+        first.markEvaluationSucceeded()
+        first.recordForegroundMount()
+        first.markReady()
+
+        fun launch(): HanzioOtaStore = HanzioOtaStore(dir, cfg).also {
+          assertEquals(sha, it.selectBundleForLaunch().activeSha256)
+        }
+
+        // Four bad launches in a row are fine if the next one works.
+        repeat(4) { fail(launch()) }
+        launch().run {
+          markEvaluationSucceeded()
+          recordForegroundMount()
+          markReady()
+        }
+
+        // So are launches where the user leaves before the app calls markReady.
+        repeat(10) {
+          val store = launch()
+          store.markEvaluationSucceeded()
+          store.recordForegroundMount()
+          store.markLeftForeground()
+        }
+
+        repeat(5) { fail(launch()) }
+        val recovered = HanzioOtaStore(dir, cfg)
+        val selection = recovered.selectBundleForLaunch()
+        assertNull(selection.bundleFile)
+        assertEquals("rolled_back", selection.launchStatus)
+        assertEquals(listOf(sha), recovered.currentSnapshot().state.blacklistedSha256s)
+      } finally {
+        dir.deleteRecursively()
+      }
+    }
+  }
 }

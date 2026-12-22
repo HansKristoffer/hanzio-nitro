@@ -23,6 +23,7 @@ object HanzioOtaInitializer : NitroActivityInitializer {
 
         override fun onActivityPaused(a: Activity) {
           HanzioOtaBoot.pauseWatchdog()
+          store.markLeftForeground()
         }
 
         override fun onActivityCreated(a: Activity, b: Bundle?) {}
