@@ -88,6 +88,21 @@ bun run check:ios      # the same for Swift (Mac with Xcode 27)
 
 `check` never compiles Swift or Kotlin, so run the native checks after changing either. CI runs all of them.
 
+### Releasing
+
+Merging the release-please PR tags a release. `release.yml` then runs every CI job on that tag and publishes the packages to npm if all of them pass.
+
+npm accepts our `NPM_TOKEN` for this [until January 2027](https://docs.npmjs.com/about-access-tokens). After that every package needs a [trusted publisher](https://docs.npmjs.com/trusted-publishers). It needs npm 11.15 and two-factor login. Run this right before a release, because one that isn't used within two days expires, and has to go with `npm trust revoke` before you can add it again:
+
+```bash
+for name in device webview video photos apple-auth widgets ui qr kit ota sync blur; do
+  npm trust github "@hanskristoffer/nitro-$name" --repo HansKristoffer/hanzio-nitro --file release.yml --allow-publish --yes
+  sleep 2 # npm asks for this
+done
+```
+
+A new package can't have a trusted publisher yet, so publish its first version yourself with `npm publish --access public` in its folder.
+
 ## License
 
 MIT © Kristoffer Hansen
