@@ -14,5 +14,5 @@ export interface AppleSignInResult {
 export declare class HanzioAppleAuth extends HybridObject {
   public constructor();
   isAvailable(): boolean;
-  signIn(): Promise<AppleSignInResult>;
+  signIn(nonce?: string): Promise<AppleSignInResult>;
 }

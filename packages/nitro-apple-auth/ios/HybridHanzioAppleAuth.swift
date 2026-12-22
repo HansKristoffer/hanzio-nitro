@@ -10,13 +10,23 @@ final class HybridHanzioAppleAuth: HybridHanzioAppleAuthSpec {
     return true
   }
 
-  func signIn() throws -> any Promise<AppleSignInResult> {
+  func signIn(nonce: String?) throws -> any Promise<AppleSignInResult> {
     Promise.async {
       try await withCheckedThrowingContinuation { continuation in
         DispatchQueue.main.async {
+          // A second request would replace the delegate, and the first would never settle.
+          guard self.activeDelegate == nil else {
+            continuation.resume(throwing: NSError(
+              domain: "HanzioAppleAuth",
+              code: -2,
+              userInfo: [NSLocalizedDescriptionKey: "Sign in with Apple is already open"]
+            ))
+            return
+          }
           let provider = ASAuthorizationAppleIDProvider()
           let request = provider.createRequest()
           request.requestedScopes = [.fullName, .email]
+          request.nonce = nonce
           let controller = ASAuthorizationController(authorizationRequests: [request])
           let delegate = AppleSignInDelegate { result in
             self.activeDelegate = nil

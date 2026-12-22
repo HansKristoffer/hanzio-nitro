@@ -32,4 +32,5 @@
 #include <NitroModules/JSIConverter+SwiftString.hpp>
 #include <HanzioAppleAuth/private/AppleSignInResult-Swift.hpp>
 #include <NitroModules/Promise.hpp>
+#include <NitroModules/JSIConverter+SwiftOptional.hpp>
 #include <NitroModules/Result.hpp>

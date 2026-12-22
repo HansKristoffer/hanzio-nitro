@@ -17,7 +17,7 @@ public protocol HybridHanzioAppleAuthSpec_protocol: HybridHanzioAppleAuthSpec_ba
 
   // Methods
   func isAvailable() throws -> Bool
-  func signIn() throws -> any Promise<AppleSignInResult>
+  func signIn(nonce: String?) throws -> any Promise<AppleSignInResult>
 
   // Static Properties
 

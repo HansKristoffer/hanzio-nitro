@@ -28,9 +28,9 @@ namespace margelo::nitro::hanzio::appleauth {
     return std::move(__result.value());
   }
 
-  Promise<::HanzioAppleAuth::AppleSignInResult> HybridHanzioAppleAuthSpecSwift::signIn() {
+  Promise<::HanzioAppleAuth::AppleSignInResult> HybridHanzioAppleAuthSpecSwift::signIn(const swift::Optional<swift::String>& nonce) {
     auto __result = withCxxResult<Promise<::HanzioAppleAuth::AppleSignInResult>>([&](void* __outResult) {
-      return _swiftPart.signIn(__outResult);
+      return _swiftPart.signIn(nonce, __outResult);
     });
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());

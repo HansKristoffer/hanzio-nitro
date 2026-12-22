@@ -5,7 +5,7 @@ import com.margelo.nitro.core.Promise
 class HybridHanzioAppleAuth : HybridHanzioAppleAuthSpec() {
   override fun isAvailable(): Boolean = false
 
-  override fun signIn(): Promise<AppleSignInResult> = Promise.async {
+  override fun signIn(nonce: String?): Promise<AppleSignInResult> = Promise.async {
     throw IllegalStateException("Sign in with Apple is only available on iOS")
   }
 
