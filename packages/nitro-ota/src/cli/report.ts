@@ -265,10 +265,17 @@ export function renderPrReportMarkdown(
         ? `Major \`${r.major}\``
         : '—';
     const preview = previewCell(r);
-    lines.push(`| ${r.platform} | ${STATUS_BADGE[r.status]} | ${target} | ${r.explanation}${preview} |`);
+    lines.push(
+      `| ${r.platform} | ${STATUS_BADGE[r.status]} | ${target} | ${tableText(r.explanation)}${preview} |`,
+    );
   }
 
   return lines.join('\n');
+}
+
+/** A build error can span lines and contain pipes, and both would end the table cell. */
+function tableText(value: string): string {
+  return value.trim().replace(/\|/g, '\\|').replace(/\s*\r?\n\s*/g, '<br>');
 }
 
 function previewCell(report: OtaPrPlatformReport): string {

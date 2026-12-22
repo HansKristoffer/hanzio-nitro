@@ -3,7 +3,12 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { prReportCommand, publishCommand, reserveMajorCommand } from '../src/cli/commands';
+import {
+  prReportCommand,
+  publishCommand,
+  renderPrReportMarkdown,
+  reserveMajorCommand,
+} from '../src/cli/commands';
 import type { OtaStorage } from '../src/cli/r2';
 import { generateKeyPair } from '../src/core/crypto';
 
@@ -115,4 +120,12 @@ describe('a pull request preview', () => {
       /Missing S3\/R2 credentials/,
     );
   });
+});
+
+test('a multi-line build error stays inside its row of the PR report', () => {
+  const explanation = 'Failed to bundle:\n  error: "a" | "b"\n';
+  const markdown = renderPrReportMarkdown([{ platform: 'ios', status: 'failed', explanation }], 'fail');
+  expect(markdown.split('\n').at(-1)).toBe(
+    '| ios | 🔴 Failed | — | Failed to bundle:<br>error: "a" \\| "b" |',
+  );
 });
