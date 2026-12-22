@@ -4,6 +4,7 @@ import {
   listPersistedResourceKeys,
   readPersistedRecord,
   removePersistedRecord,
+  touchPersistedRecord,
   writePersistedRecord,
   type PersistedRecord,
 } from './store';
@@ -302,26 +303,27 @@ export function createSyncEngine<
     for (const fn of listeners) fn();
   };
 
-  const getOrLoadEntry = (resourceKey: string): EntryState => {
-    let entry = entries.get(resourceKey);
-    if (!entry) {
-      const record = readPersistedRecord(store, resourceKey);
-      entry = {
-        record,
-        isSyncing: false,
-        error: null,
-        revision: 1,
-        dataRevision: 1,
-        mergedData: record?.data,
-        mergedDataRevision: 1,
-        fetchSeq: 0,
-        overlays: [],
-        cachedRevision: 0,
-      };
-      entries.set(resourceKey, entry);
-    }
+  const addEntry = (resourceKey: string, record: PersistedRecord | undefined): EntryState => {
+    const entry: EntryState = {
+      record,
+      isSyncing: false,
+      error: null,
+      revision: 1,
+      dataRevision: 1,
+      mergedData: record?.data,
+      mergedDataRevision: 1,
+      fetchSeq: 0,
+      overlays: [],
+      cachedRevision: 0,
+    };
+    entries.set(resourceKey, entry);
     return entry;
   };
+
+  const getOrLoadEntry = (resourceKey: string): EntryState =>
+    entries.get(resourceKey) ?? addEntry(resourceKey, readPersistedRecord(store, resourceKey));
+
+  for (const [resourceKey, record] of options.initialRecords ?? []) addEntry(resourceKey, record);
 
   const getMergedData = <TData>(entry: EntryState): TData | undefined => {
     if (entry.mergedDataRevision === entry.dataRevision) {
@@ -608,13 +610,14 @@ export function createSyncEngine<
             entry.error = null;
             entry.isSyncing = false;
             if (entry.record) {
+              const previousHash = entry.record.hash;
               entry.record = {
                 ...entry.record,
                 updatedAt: now(),
                 etag: result.etag || entry.record.etag,
-                hash: result.hash || entry.record.hash,
+                hash: result.hash || previousHash,
               };
-              writePersistedRecord(store, resourceKey, entry.record);
+              touchPersistedRecord(store, resourceKey, previousHash, entry.record);
             }
             if (overlaysChanged) {
               entry.dataRevision += 1;
@@ -676,7 +679,7 @@ export function createSyncEngine<
 
               if (unchanged && entry.record) {
                 entry.record = { ...entry.record, updatedAt: now() };
-                writePersistedRecord(store, resourceKey, entry.record);
+                touchPersistedRecord(store, resourceKey, hash, entry.record);
                 if (overlaysChanged) {
                   entry.dataRevision += 1;
                   commitEventPersisted = true;

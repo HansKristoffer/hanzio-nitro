@@ -842,6 +842,60 @@ describe('@hanskristoffer/nitro-sync', () => {
     expect(engine.get('http').data).toBe('OPEN');
   });
 
+  test('an unchanged poll saves its time without writing the payload again', async () => {
+    let clock = 1_000;
+    let answer: Partial<SyncTransportResult> = { hash: 'h1', etag: 'e1', body: '"payload one"' };
+    const backing = createSyncKVStore('test.touch');
+    const written: string[] = [];
+    const store = {
+      ...backing,
+      set: (key: string, value: string) => {
+        written.push(value);
+        backing.set(key, value);
+      },
+    };
+    const boot = () =>
+      createSyncEngine({
+        id: 'test.touch',
+        store,
+        now: () => clock,
+        transport: {
+          fetchIfChanged: async () => ({ ...okResult, ...answer }),
+          cancel() {},
+          cancelGroup() {},
+        },
+        resources: {
+          catalog: defineResource<string>({
+            key: () => 'catalog',
+            minIntervalMs: 0,
+            request: () => ({ url: 'https://api.example.com/catalog' }),
+          }),
+        },
+      });
+
+    const engine = boot();
+    await engine.refresh('catalog', undefined);
+    written.length = 0;
+    clock = 2_000;
+    answer = { status: 304, unchanged: true, hash: 'h1', etag: 'e2' };
+    await engine.refresh('catalog', undefined, { priority: 'low' });
+    expect(written.join()).not.toContain('payload one');
+
+    const restarted = boot();
+    expect(restarted.get('catalog')).toMatchObject({
+      data: 'payload one',
+      meta: { updatedAt: 2_000, hash: 'h1', etag: 'e2' },
+    });
+
+    // The saved time belongs to that payload only, and goes away with it.
+    clock = 3_000;
+    answer = { hash: 'h2', etag: 'e3', body: '"payload two"' };
+    await restarted.refresh('catalog', undefined);
+    expect(boot().get('catalog').meta).toMatchObject({ updatedAt: 3_000, hash: 'h2', etag: 'e3' });
+    restarted.clearSession();
+    expect(backing.getAllKeys()).toEqual([]);
+  });
+
   test('deterministicJitterFactor spreads distinct device IDs evenly within [-1, 1]', () => {
     const a = deterministicJitterFactor('till-001', 'collect');
     const b = deterministicJitterFactor('till-002', 'collect');

@@ -3,6 +3,7 @@ import {
   createSyncKVStore,
   listPersistedResourceKeys,
   readPersistedRecord,
+  type PersistedRecord,
 } from './store';
 import { SyncCancelledError } from './transport';
 import type {
@@ -412,9 +413,11 @@ export function createTanStackSync<
   }
 
   // Synchronously hydrate persisted snapshots into QueryClient before frame 1!
+  const initialRecords = new Map<string, PersistedRecord>();
   for (const resourceKey of listPersistedResourceKeys(store)) {
     const record = readPersistedRecord(store, resourceKey);
     const queryKey = readPersistedQueryKey(store, resourceKey);
+    if (record) initialRecords.set(resourceKey, record);
     if (record && queryKey) {
       knownQueryKeys.set(resourceKey, queryKey);
       persistedQueryKeys.add(resourceKey);
@@ -431,6 +434,7 @@ export function createTanStackSync<
   >({
     id: options.id,
     store,
+    initialRecords,
     transport: options.transport,
     resources: resources as QueriesAsResourceMap<TQueries>,
     screens: options.screens,

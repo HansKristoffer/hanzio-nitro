@@ -66,26 +66,65 @@ export function clearMemorySyncStores(): void {
 }
 
 const RECORD_PREFIX = 'r:';
+const META_PREFIX = 'm:';
 
 export function storageKeyFor(resourceKey: string): string {
   return `${RECORD_PREFIX}${resourceKey}`;
+}
+
+function readJson<T>(store: KVStore, storageKey: string): Partial<T> | undefined {
+  const raw = store.getString(storageKey);
+  if (!raw) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : undefined;
+  } catch {
+    /* corrupted entry; caller treats as cache miss */
+    return undefined;
+  }
 }
 
 export function readPersistedRecord<TData>(
   store: KVStore,
   resourceKey: string,
 ): PersistedRecord<TData> | undefined {
-  const raw = store.getString(storageKeyFor(resourceKey));
-  if (!raw) return undefined;
-  try {
-    const parsed = JSON.parse(raw) as Partial<PersistedRecord<TData>>;
-    if (parsed && parsed.v === 1 && typeof parsed.updatedAt === 'number') {
-      return parsed as PersistedRecord<TData>;
-    }
-  } catch {
-    /* corrupted entry; caller treats as cache miss */
+  const stored = readJson<PersistedRecord<TData>>(store, storageKeyFor(resourceKey));
+  if (stored?.v !== 1 || typeof stored.updatedAt !== 'number') return undefined;
+  const record = stored as PersistedRecord<TData>;
+
+  // Newer times for the same payload. A different hash was left behind by an earlier payload.
+  const meta = readJson<PersistedMeta>(store, `${META_PREFIX}${resourceKey}`);
+  if (record.hash && meta?.hash === record.hash && (meta.updatedAt ?? 0) > record.updatedAt) {
+    record.updatedAt = meta.updatedAt!;
+    record.etag = meta.etag ?? record.etag;
   }
-  return undefined;
+  return record;
+}
+
+/** What an unchanged response updates, stored apart from the payload it belongs to. */
+type PersistedMeta = Pick<PersistedRecord, 'updatedAt' | 'hash' | 'etag'>;
+
+/**
+ * Saves a record whose payload the server just confirmed. Payloads can be megabytes and polls run
+ * every few seconds, so this writes only the new times.
+ */
+export function touchPersistedRecord(
+  store: KVStore,
+  resourceKey: string,
+  previousHash: string,
+  record: PersistedRecord,
+): void {
+  if (!previousHash || previousHash !== record.hash) {
+    writePersistedRecord(store, resourceKey, record);
+    return;
+  }
+  const { updatedAt, hash, etag } = record;
+  const meta: PersistedMeta = { updatedAt, hash, etag };
+  try {
+    store.set(`${META_PREFIX}${resourceKey}`, JSON.stringify(meta));
+  } catch {
+    /* keep in-memory state if disk write fails */
+  }
 }
 
 export function writePersistedRecord<TData>(
@@ -103,6 +142,7 @@ export function writePersistedRecord<TData>(
 export function removePersistedRecord(store: KVStore, resourceKey: string): void {
   try {
     store.remove(storageKeyFor(resourceKey));
+    store.remove(`${META_PREFIX}${resourceKey}`);
   } catch {
     /* ignore removal errors */
   }
