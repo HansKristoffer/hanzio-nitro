@@ -15,6 +15,7 @@ export interface PickedPhoto {
 @Android({ language: 'kotlin', implementation: { className: 'HybridHanzioPhotos' } })
 export declare class HanzioPhotos extends HybridObject {
   public constructor();
+  isAvailable(): boolean;
   /** `maxDimension` 0 keeps the original size. */
   pickPhoto(
     quality: number,

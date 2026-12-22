@@ -12,10 +12,10 @@
 #include <fbjni/fbjni.h>
 #include <stdexcept>
 #include <HanzioQr/private/JHybridHanzioQrToolsSpecJavaPart.hpp>
-#include <NitroModules/JNIConverter+String.hpp>
-#include <NitroModules/JSIConverter+JString.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
+#include <NitroModules/JNIConverter+String.hpp>
+#include <NitroModules/JSIConverter+JString.hpp>
 #include <NitroModules/JNIConverter+Promise.hpp>
 #include <NitroModules/JSIConverter+JTypedPromise.hpp>
 #include <HanzioQr/private/JHybridHanzioQrToolsSpec.hpp>
@@ -72,6 +72,7 @@ namespace margelo::nitro::hanzio::qr {
 
   public:
     // Methods
+    jboolean isAvailable();
     jni::local_ref<jni::JString> getCameraPermissionStatus();
     jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> requestCameraPermission();
 

@@ -33,6 +33,10 @@ abstract class HybridHanzioPhotosSpec: HybridObject() {
   // Methods
   @DoNotStrip
   @Keep
+  abstract fun isAvailable(): Boolean
+
+  @DoNotStrip
+  @Keep
   abstract fun pickPhoto(quality: Double, maxDimension: Double, includeBase64: Boolean): Promise<PickedPhoto?>
 
   // Default implementation of `HybridObject.toString()`

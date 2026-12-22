@@ -103,4 +103,5 @@ namespace margelo::nitro::hanzio::qr::swift_bridge {
   std__shared_ptr_margelo__nitro__hanzio__qr__HybridHanzioQrToolsSpec_ create_std__shared_ptr_margelo__nitro__hanzio__qr__HybridHanzioQrToolsSpec_(void* NON_NULL pointer);
   void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__qr__HybridHanzioQrToolsSpec_(const std::shared_ptr<HybridObject>& value);
   using Promise_bool = Promise<bool>;
+  using Result_bool = Result<bool, margelo::nitro::hanzio::qr::swift_bridge::ResultTag>;
 } // namespace margelo::nitro::hanzio::qr::swift_bridge

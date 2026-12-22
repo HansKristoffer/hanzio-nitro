@@ -16,6 +16,7 @@ public protocol HybridHanzioPhotosSpec_protocol: HybridHanzioPhotosSpec_base, Hy
 
 
   // Methods
+  func isAvailable() throws -> Bool
   func pickPhoto(quality: Double, maxDimension: Double, includeBase64: Bool) throws -> any Promise<PickedPhoto?>
 
   // Static Properties

@@ -6,10 +6,10 @@
 ///
 
 #include <HanzioQr/private/JHybridHanzioQrToolsSpec.hpp>
-#include <NitroModules/JNIConverter+String.hpp>
-#include <NitroModules/JSIConverter+JString.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
+#include <NitroModules/JNIConverter+String.hpp>
+#include <NitroModules/JSIConverter+JString.hpp>
 #include <NitroModules/JNIConverter+Promise.hpp>
 #include <NitroModules/JSIConverter+JTypedPromise.hpp>
 #include <memory>
@@ -27,6 +27,7 @@ namespace margelo::nitro::hanzio::qr {
 
   const std::shared_ptr<const HybridClass>& JHybridHanzioQrToolsSpec::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
+      clazz.registerHybridMethod("isAvailable", &JHybridHanzioQrToolsSpec::isAvailable);
       clazz.registerHybridMethod("getCameraPermissionStatus", &JHybridHanzioQrToolsSpec::getCameraPermissionStatus);
       clazz.registerHybridMethod("requestCameraPermission", &JHybridHanzioQrToolsSpec::requestCameraPermission);
       clazz.registerHybridConstructor(&JHybridHanzioQrToolsSpec::constructor);
@@ -71,6 +72,11 @@ namespace margelo::nitro::hanzio::qr {
 
 
   // Methods
+  jboolean JHybridHanzioQrToolsSpec::isAvailable() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jboolean()>("isAvailable");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
   jni::local_ref<jni::JString> JHybridHanzioQrToolsSpec::getCameraPermissionStatus() {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<jni::JString>()>("getCameraPermissionStatus");
     auto __result = __method(_javaPart, CxxPart::getClass());

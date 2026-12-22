@@ -32,7 +32,15 @@ function getNativePhotos(): HanzioPhotos | null {
   }
 }
 
-/** Resolves to `undefined` when the user cancels. Rejects when the photo can't be loaded. */
+/** False on Android, which has no picker here yet. */
+export function isPhotoPickerAvailable(): boolean {
+  return getNativePhotos()?.isAvailable() ?? false;
+}
+
+/**
+ * Resolves to `undefined` when the user cancels. Rejects when the photo can't be
+ * loaded, and always on Android.
+ */
 export async function pickPhoto(options: PickPhotoOptions = {}): Promise<PickedPhoto | undefined> {
   const native = getNativePhotos();
   if (!native) return undefined;

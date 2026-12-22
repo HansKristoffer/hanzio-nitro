@@ -19,6 +19,7 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.view.WindowCompat
 import com.margelo.nitro.core.ArrayBuffer
@@ -180,7 +181,12 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
       ctx.startActivity(Intent.createChooser(intent, filename).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-  override fun requestAppReview(): Promise<Unit> = Promise.async {}
+  /** These calls can't report a failure, so the log at least says why nothing happens. */
+  private fun warnUnsupported(name: String) {
+    Log.w("HanzioDevice", "$name is not supported on Android yet and does nothing")
+  }
+
+  override fun requestAppReview(): Promise<Unit> = Promise.async { warnUnsupported("requestAppReview") }
 
   override fun requestPushPermission(): Promise<String> = getPushPermissionStatus()
 
@@ -189,7 +195,10 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     if (NotificationManagerCompat.from(ctx).areNotificationsEnabled()) "granted" else "denied"
   }
 
-  override fun getDevicePushToken(): Promise<String?> = Promise.async { null }
+  override fun getDevicePushToken(): Promise<String?> = Promise.async {
+    warnUnsupported("getDevicePushToken")
+    null
+  }
 
   override fun getApsEnvironment(): String = "production"
 
@@ -197,7 +206,7 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     notificationCallback = callback
   }
 
-  override fun setAppShortcuts(items: Array<AppShortcutItem>) {}
+  override fun setAppShortcuts(items: Array<AppShortcutItem>) = warnUnsupported("setAppShortcuts")
 
   override fun setAppShortcutListener(callback: Callback<(href: String) -> Unit>?) {
     shortcutCallback = callback

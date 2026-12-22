@@ -99,6 +99,10 @@ final class QrScannerHostView: UIView, AVCaptureMetadataOutputObjectsDelegate {
 }
 
 final class HybridHanzioQrTools: HybridHanzioQrToolsSpec {
+  func isAvailable() throws -> Bool {
+    AVCaptureDevice.default(for: .video) != nil
+  }
+
   func getCameraPermissionStatus() throws -> String {
     switch AVCaptureDevice.authorizationStatus(for: .video) {
     case .authorized: return "granted"

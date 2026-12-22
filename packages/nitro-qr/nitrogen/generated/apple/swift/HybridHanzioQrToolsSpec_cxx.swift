@@ -130,6 +130,15 @@ public final class HybridHanzioQrToolsSpec_cxx {
 
   // Methods
 
+  public final func isAvailable() -> bridge.Result_bool {
+    do {
+      let value = try __implementation.isAvailable()
+      return bridge.Result_bool.withValue(value)
+    } catch {
+      return bridge.Result_bool.withError(error.toCpp())
+    }
+  }
+
   public final func getCameraPermissionStatus(__onResult: UnsafeRawPointer) -> bridge.Result_void {
     do {
       let value = try __implementation.getCameraPermissionStatus()

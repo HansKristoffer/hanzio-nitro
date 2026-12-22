@@ -57,6 +57,7 @@ namespace margelo::nitro::hanzio::photos {
 
     // Properties
     // Methods
+    bool isAvailable();
     Promise<::HanzioPhotos::SwiftContainer_swift__Optional___HanzioPhotos__PickedPhoto_> pickPhoto(double quality, double maxDimension, bool includeBase64);
     // Constructor
     static ::HanzioPhotos::HybridHanzioPhotosSpec_cxx constructor();

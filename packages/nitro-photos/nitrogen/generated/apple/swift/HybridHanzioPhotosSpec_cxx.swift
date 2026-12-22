@@ -129,6 +129,15 @@ public final class HybridHanzioPhotosSpec_cxx {
 
   // Methods
 
+  public final func isAvailable() -> bridge.Result_bool {
+    do {
+      let value = try __implementation.isAvailable()
+      return bridge.Result_bool.withValue(value)
+    } catch {
+      return bridge.Result_bool.withError(error.toCpp())
+    }
+  }
+
   public final func pickPhoto(quality: Double, maxDimension: Double, includeBase64: Bool, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
     do {
       let value = try __implementation.pickPhoto(quality: quality, maxDimension: maxDimension, includeBase64: includeBase64)

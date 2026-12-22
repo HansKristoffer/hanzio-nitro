@@ -6,13 +6,13 @@
 ///
 
 #include <HanzioPhotos/private/JHybridHanzioPhotosSpec.hpp>
+#include <NitroModules/JNIConverter+Primitives.hpp>
+#include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <HanzioPhotos/private/JPickedPhoto.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
 #include <NitroModules/JNIConverter+Promise.hpp>
 #include <NitroModules/JSIConverter+JTypedPromise.hpp>
-#include <NitroModules/JNIConverter+Primitives.hpp>
-#include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <memory>
 #include <NitroModules/JNIConverter+HybridObject.hpp>
 
@@ -28,6 +28,7 @@ namespace margelo::nitro::hanzio::photos {
 
   const std::shared_ptr<const HybridClass>& JHybridHanzioPhotosSpec::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
+      clazz.registerHybridMethod("isAvailable", &JHybridHanzioPhotosSpec::isAvailable);
       clazz.registerHybridMethod("pickPhoto", &JHybridHanzioPhotosSpec::pickPhoto);
       clazz.registerHybridConstructor(&JHybridHanzioPhotosSpec::constructor);
     });
@@ -71,6 +72,11 @@ namespace margelo::nitro::hanzio::photos {
 
 
   // Methods
+  jboolean JHybridHanzioPhotosSpec::isAvailable() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jboolean()>("isAvailable");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
   jni::local_ref<JTypedPromise<jni::local_ref<JOptional<JPickedPhoto>>>> JHybridHanzioPhotosSpec::pickPhoto(jdouble quality, jdouble maxDimension, jboolean includeBase64) {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JTypedPromise<jni::local_ref<JOptional<JPickedPhoto>>>>(jdouble /* quality */, jdouble /* maxDimension */, jboolean /* includeBase64 */)>("pickPhoto");
     auto __result = __method(_javaPart, CxxPart::getClass(), quality, maxDimension, includeBase64);

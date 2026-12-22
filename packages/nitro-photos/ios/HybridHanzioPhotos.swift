@@ -7,6 +7,8 @@ final class HybridHanzioPhotos: HybridHanzioPhotosSpec {
   private var activeDelegate: PhotoPickerDelegate?
   private weak var activePicker: PHPickerViewController?
 
+  func isAvailable() throws -> Bool { true }
+
   func pickPhoto(
     quality: Double,
     maxDimension: Double,
