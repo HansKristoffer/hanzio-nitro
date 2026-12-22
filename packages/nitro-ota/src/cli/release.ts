@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import {
   generateKeyPair,
   sha256Hex,
@@ -479,11 +480,13 @@ export async function publishCommand(
     };
   }
 
-  // Upload immutable content-addressed `.hbc` bundle if not already present.
+  // Upload immutable content-addressed `.hbc` bundle if not already present. iOS and Android unpack
+  // gzip while they download, and it halves the size.
   const existingBundle = await storage.headObject(bundleObjKey);
   if (!existingBundle) {
-    await storage.putObject(bundleObjKey, bundleBytes, {
+    await storage.putObject(bundleObjKey, gzipSync(bundleBytes, { level: 9 }), {
       contentType: 'application/octet-stream',
+      contentEncoding: 'gzip',
       cacheControl: 'public, max-age=31536000, immutable',
     });
   }

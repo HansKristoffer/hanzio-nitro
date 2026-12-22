@@ -3,6 +3,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import {
   decideCommand,
   fingerprintCommand,
@@ -16,7 +17,7 @@ import {
   syncPolicyCommand,
   type CommandRuntime,
 } from '../src/cli/commands';
-import { devIndexKey, majorsKey, policyKey, readOtaConfig, trackKey } from '../src/cli/config';
+import { bundleKey, devIndexKey, majorsKey, policyKey, readOtaConfig, trackKey } from '../src/cli/config';
 import { normalizeNativeFileContent, type BundleRunner } from '../src/cli/fingerprint';
 import { SigV4S3Client } from '../src/cli/r2';
 import { generateKeyPair, sha256Hex, verifyEnvelope } from '../src/core/crypto';
@@ -27,6 +28,7 @@ interface FakeS3Object {
   body: Uint8Array;
   etag: string;
   contentType: string;
+  contentEncoding?: string;
   cacheControl: string;
 }
 
@@ -168,6 +170,7 @@ function startFakeS3Server(accessKey = 'test-access', secretKey = 'test-secret')
           body: bodyBytes,
           etag,
           contentType: req.headers.get('content-type') ?? 'application/octet-stream',
+          contentEncoding: req.headers.get('content-encoding') ?? undefined,
           cacheControl: req.headers.get('cache-control') ?? '',
         });
         return new Response(null, { status: 200, headers: { etag } });
@@ -367,6 +370,13 @@ describe('nitro-ota CLI & SigV4 R2 integration lifecycle', () => {
     const pub21 = await publishCommand({ root: workDir, platform: 'ios', message: '2.1 fix' }, rt);
     expect(pub21.release.version).toBe('2.1');
     expect(pub21.deduplicated).toBe(false);
+
+    // The bundle is stored compressed. Its size and sha256 describe what a phone unpacks.
+    const stored = fakeS3.store.get(bundleKey('lasauna', 'ios', 'production', pub21.release.sha256))!;
+    expect(stored.contentEncoding).toBe('gzip');
+    const unpacked = gunzipSync(stored.body);
+    expect(sha256Hex(unpacked)).toBe(pub21.release.sha256);
+    expect(unpacked.byteLength).toBe(pub21.release.size);
 
     // Re-running publish on identical commit & bundle deduplicates cleanly.
     const pub21Dup = await publishCommand({ root: workDir, platform: 'ios' }, rt);

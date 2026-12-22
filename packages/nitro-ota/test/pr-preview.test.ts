@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import {
   prReportCommand,
   publishCommand,
@@ -88,7 +89,7 @@ describe('a pull request preview', () => {
     const sha256 = createHash('sha256').update(bundle).digest('hex');
     expect(release).toMatchObject({ version: '1.pr-7.1', gitSha, sha256 });
     const stored = bucket.objects.get(bundleKey('demo', 'ios', 'pr-7', sha256))!;
-    expect(Buffer.from(stored).toString()).toBe(bundle);
+    expect(gunzipSync(stored).toString()).toBe(bundle);
 
     await expect(publishCommand(options, trusted)).rejects.toThrow(/--prebuilt needs --preview/);
     writeFileSync(join(resultDir, 'ios.json'), JSON.stringify({ fingerprint: '../../majors' }));

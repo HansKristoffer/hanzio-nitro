@@ -117,7 +117,7 @@ export interface OtaRelease {
   gitSha: string;
   /** Lowercase hex SHA-256 of the .hbc file bytes — canonical unique bundle identifier across all channels. */
   sha256: string;
-  /** Exact byte length of the .hbc file. */
+  /** Exact byte length of the .hbc file. The download is smaller, because it is stored with gzip. */
   size: number;
   /** Absolute HTTPS URL to the immutable .hbc blob. */
   url: string;
