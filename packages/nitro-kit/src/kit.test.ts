@@ -8,7 +8,7 @@ import {
 } from './auth';
 import { orpcHermesPlugin, rewriteOrpcRestDestructuring } from './bundler';
 import { clearMemoryKVStores, cn, createKVStore, imageCacheKey, isNitroRuntimeAvailable } from './index';
-import { createMMKVPersister } from './query';
+import { createKVPersister, createMMKVPersister } from './query';
 import { backdropOpacityForDrag, rubberBandOffset, shouldDismissSheet } from './sheet';
 
 afterEach(() => {
@@ -257,6 +257,42 @@ describe('@hanskristoffer/nitro-kit/query persister', () => {
     expect(restored?.startsAt.toISOString()).toBe('2026-12-08T10:00:00.000Z');
 
     persister.removeClient();
+    expect(persister.restoreClient()).toBeUndefined();
+  });
+
+  test('writes a burst once, with the latest client, and never after removeClient', async () => {
+    const written: string[] = [];
+    let stored: string | undefined;
+    const persister = createKVPersister<number>({
+      key: 'cache',
+      throttleMs: 20,
+      store: {
+        getString: () => stored,
+        set: (_key, value) => {
+          stored = value;
+          written.push(value);
+        },
+        remove: () => {
+          stored = undefined;
+        },
+        getAllKeys: () => [],
+      },
+    });
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 40));
+
+    for (const client of [1, 2, 3]) persister.persistClient(client);
+    expect(written).toEqual([]);
+    await wait();
+    expect(written).toEqual(['3']);
+
+    persister.persistClient(4);
+    persister.flush();
+    expect(written).toEqual(['3', '4']);
+
+    persister.persistClient(5);
+    persister.removeClient();
+    await wait();
+    expect(written).toEqual(['3', '4']);
     expect(persister.restoreClient()).toBeUndefined();
   });
 });
