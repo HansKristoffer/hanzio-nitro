@@ -32,6 +32,7 @@ class HybridHanzioVideoView private constructor(
       field = value
       if (value.isNotEmpty() && value != lastSource) {
         lastSource = value
+        videoView.setBackgroundColor(Color.BLACK)
         videoView.setVideoURI(Uri.parse(value))
       }
     }
@@ -92,6 +93,11 @@ class HybridHanzioVideoView private constructor(
         mp.duration / 1000.0,
       )
       if (!paused) videoView.start()
+    }
+    videoView.setOnInfoListener { _, what, _ ->
+      // The background is drawn on top of the video, so it has to go once there is a picture.
+      if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) videoView.background = null
+      false
     }
     videoView.setOnCompletionListener {
       if (!loop) onEnded?.callOnUI()
