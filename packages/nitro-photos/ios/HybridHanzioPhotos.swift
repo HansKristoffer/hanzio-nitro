@@ -13,7 +13,7 @@ final class HybridHanzioPhotos: HybridHanzioPhotosSpec {
     includeBase64: Bool
   ) throws -> any Promise<PickedPhoto?> {
     let clamped = min(1.0, max(0.05, quality))
-    return Promise.async {
+    return .async {
       try await withCheckedThrowingContinuation { continuation in
         DispatchQueue.main.async {
           // A second picker would replace the delegate, and the first promise would never settle.

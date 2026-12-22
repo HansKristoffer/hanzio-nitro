@@ -1,12 +1,12 @@
 internal import CryptoKit
 internal import Darwin
-internal import Foundation
+public import Foundation
 internal import Network
 internal import NitroModules
 internal import SafariServices
 internal import Security
 internal import StoreKit
-internal import UIKit
+public import UIKit
 internal import UserNotifications
 
 /// Shared process-wide bridge so host `AppDelegate` and `SceneDelegate` can forward
@@ -301,7 +301,7 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
         throw NSError(domain: "HanzioDevice", code: Int(status))
       }
     }
-    return ArrayBuffer.copy(data: bytes)
+    return try ArrayBuffer.copy(data: bytes)
   }
 
   func digest(algorithm: String, data: ArrayBuffer) throws -> ArrayBuffer {
@@ -321,7 +321,7 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
         userInfo: [NSLocalizedDescriptionKey: "Unsupported digest algorithm: \(algorithm)"]
       )
     }
-    return ArrayBuffer.copy(data: output)
+    return try ArrayBuffer.copy(data: output)
   }
 
   // MARK: - Haptics
@@ -371,7 +371,7 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
   }
 
   func openExternalUrl(url: String) throws -> any Promise<Bool> {
-    Promise.async {
+    return .async {
       guard let parsed = URL(string: url) else { return false }
       return await MainActor.run {
         guard UIApplication.shared.canOpenURL(parsed) else { return false }
@@ -386,7 +386,7 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
     barTintHex: String,
     controlTintHex: String
   ) throws -> any Promise<Void> {
-    Promise.async {
+    return .async {
       guard let parsed = URL(string: url) else { return }
       await MainActor.run {
         guard let top = Self.topViewController() else {
@@ -457,7 +457,7 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
     mimeType: String
   ) throws -> any Promise<Void> {
     _ = mimeType
-    return Promise.async {
+    return .async {
       let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
       try content.write(to: url, atomically: true, encoding: .utf8)
       await MainActor.run {
@@ -469,7 +469,7 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
   }
 
   func requestAppReview() throws -> any Promise<Void> {
-    Promise.async {
+    return .async {
       await MainActor.run {
         guard let scene = UIApplication.shared.connectedScenes
           .compactMap({ $0 as? UIWindowScene })
@@ -484,7 +484,7 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
   // MARK: - Push Notifications & Quick Actions
 
   func requestPushPermission() throws -> any Promise<String> {
-    Promise.async {
+    return .async {
       let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(
         options: [.alert, .badge, .sound]
       )) ?? false
@@ -497,7 +497,7 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
   }
 
   func getPushPermissionStatus() throws -> any Promise<String> {
-    Promise.async {
+    return .async {
       let settings = await UNUserNotificationCenter.current().notificationSettings()
       switch settings.authorizationStatus {
       case .authorized, .provisional, .ephemeral: return "granted"
@@ -508,7 +508,7 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
   }
 
   func getDevicePushToken() throws -> any Promise<String?> {
-    Promise.async {
+    return .async {
       HanzioDeviceEvents.getDevicePushToken()
     }
   }

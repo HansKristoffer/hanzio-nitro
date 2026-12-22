@@ -85,7 +85,7 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
   }
 
   func hasInstalledWidget(kind: String) throws -> any Promise<Bool> {
-    Promise.async {
+    return .async {
       #if canImport(WidgetKit)
         return await withCheckedContinuation { continuation in
           WidgetCenter.shared.getCurrentConfigurations { result in
@@ -116,7 +116,7 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
   }
 
   func startLiveActivity(input: StartLiveActivityInput) throws -> any Promise<LiveActivityHandle> {
-    Promise.async {
+    return .async {
       #if canImport(ActivityKit) && os(iOS)
         guard #available(iOS 16.2, *) else {
           throw NSError(
@@ -159,7 +159,7 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
     activityId: String,
     state: LiveActivityStateInput
   ) throws -> any Promise<Bool> {
-    Promise.async {
+    return .async {
       #if canImport(ActivityKit) && os(iOS)
         guard #available(iOS 16.2, *) else { return false }
         guard let activity = Activity<HanzioLiveActivityAttributes>.activities.first(
@@ -189,7 +189,7 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
   }
 
   func endLiveActivity(activityId: String, dismissalPolicy: String) throws -> any Promise<Bool> {
-    Promise.async {
+    return .async {
       #if canImport(ActivityKit) && os(iOS)
         guard #available(iOS 16.2, *) else { return false }
         guard let activity = Activity<HanzioLiveActivityAttributes>.activities.first(
@@ -211,7 +211,7 @@ final class HybridHanzioWidgets: HybridHanzioWidgetsSpec {
   }
 
   func endAllLiveActivities() throws -> any Promise<Void> {
-    Promise.async {
+    return .async {
       #if canImport(ActivityKit) && os(iOS)
         guard #available(iOS 16.2, *) else { return }
         for activity in Activity<HanzioLiveActivityAttributes>.activities {

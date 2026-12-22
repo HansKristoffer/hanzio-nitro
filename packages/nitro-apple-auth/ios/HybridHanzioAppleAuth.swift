@@ -11,7 +11,7 @@ final class HybridHanzioAppleAuth: HybridHanzioAppleAuthSpec {
   }
 
   func signIn(nonce: String?) throws -> any Promise<AppleSignInResult> {
-    Promise.async {
+    return .async {
       try await withCheckedThrowingContinuation { continuation in
         DispatchQueue.main.async {
           // A second request would replace the delegate, and the first would never settle.

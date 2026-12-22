@@ -222,7 +222,7 @@ final class VideoPlayerHostView: UIView {
 
 final class HybridHanzioVideoTools: HybridHanzioVideoToolsSpec {
   func generatePoster(url: String, maxEdge: Double) throws -> any Promise<ArrayBuffer> {
-    Promise.async {
+    return .async {
       guard let parsed = URL(string: url) else {
         throw NSError(
           domain: "HanzioVideo",
@@ -245,7 +245,7 @@ final class HybridHanzioVideoTools: HybridHanzioVideoToolsSpec {
           userInfo: [NSLocalizedDescriptionKey: "Failed to encode video poster"]
         )
       }
-      return ArrayBuffer.copy(data: jpeg)
+      return try ArrayBuffer.copy(data: jpeg)
     }
   }
 }

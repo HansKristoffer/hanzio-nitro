@@ -108,7 +108,7 @@ final class HybridHanzioQrTools: HybridHanzioQrToolsSpec {
   }
 
   func requestCameraPermission() throws -> any Promise<Bool> {
-    Promise.async {
+    return .async {
       await AVCaptureDevice.requestAccess(for: .video)
     }
   }
