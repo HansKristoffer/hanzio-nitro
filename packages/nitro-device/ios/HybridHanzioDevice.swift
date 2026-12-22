@@ -463,6 +463,12 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
       await MainActor.run {
         guard let top = Self.topViewController() else { return }
         let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        // An iPad shows this as a popover and crashes without an anchor.
+        if let popover = activity.popoverPresentationController {
+          popover.sourceView = top.view
+          popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+          popover.permittedArrowDirections = []
+        }
         top.present(activity, animated: true)
       }
     }
