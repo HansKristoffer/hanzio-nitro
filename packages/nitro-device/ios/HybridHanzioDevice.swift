@@ -388,8 +388,9 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
   ) throws -> any Promise<Void> {
     return .async {
       guard let parsed = URL(string: url) else { return }
+      let top = await Self.topViewController()
       await MainActor.run {
-        guard let top = Self.topViewController() else {
+        guard let top else {
           UIApplication.shared.open(parsed)
           return
         }
@@ -415,8 +416,8 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
     cancelIndex: Double
   ) throws -> any Promise<Double> {
     let promise: any Promise<Double> = .pending()
-    DispatchQueue.main.async {
-      guard let presenter = Self.topViewController() else {
+    Task { @MainActor in
+      guard let presenter = await Self.topViewController() else {
         promise.resolve(result: -1.0)
         return
       }
@@ -460,8 +461,9 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
     return .async {
       let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
       try content.write(to: url, atomically: true, encoding: .utf8)
+      let top = await Self.topViewController()
       await MainActor.run {
-        guard let top = Self.topViewController() else { return }
+        guard let top else { return }
         let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         // An iPad shows this as a popover and crashes without an anchor.
         if let popover = activity.popoverPresentationController {
@@ -662,7 +664,15 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
     }
   }
 
-  private static func topViewController() -> UIViewController? {
+  /// The screen on top. One that is closing drops whatever opens on it, so this waits for it to go.
+  @MainActor private static func topViewController() async -> UIViewController? {
+    for _ in 0..<40 where currentTopViewController()?.isBeingDismissed == true {
+      try? await Task.sleep(nanoseconds: 50_000_000)
+    }
+    return currentTopViewController()
+  }
+
+  private static func currentTopViewController() -> UIViewController? {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     let root = scenes.first(where: { $0.activationState == .foregroundActive })?
       .windows.first(where: { $0.isKeyWindow })?.rootViewController

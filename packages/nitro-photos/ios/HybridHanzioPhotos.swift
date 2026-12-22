@@ -16,13 +16,14 @@ final class HybridHanzioPhotos: HybridHanzioPhotosSpec {
   ) throws -> any Promise<PickedPhoto?> {
     let clamped = min(1.0, max(0.05, quality))
     return .async {
-      try await withCheckedThrowingContinuation { continuation in
+      let top = await Self.topViewController()
+      return try await withCheckedThrowingContinuation { continuation in
         DispatchQueue.main.async {
           guard self.activeDelegate?.isOpen != true else {
             continuation.resume(throwing: Self.error("A photo picker is already open"))
             return
           }
-          guard let top = Self.topViewController() else {
+          guard let top else {
             continuation.resume(returning: nil)
             return
           }
@@ -51,7 +52,15 @@ final class HybridHanzioPhotos: HybridHanzioPhotosSpec {
     NSError(domain: "HanzioPhotos", code: -1, userInfo: [NSLocalizedDescriptionKey: message])
   }
 
-  private static func topViewController() -> UIViewController? {
+  /// The screen on top. One that is closing drops whatever opens on it, so this waits for it to go.
+  @MainActor private static func topViewController() async -> UIViewController? {
+    for _ in 0..<40 where currentTopViewController()?.isBeingDismissed == true {
+      try? await Task.sleep(nanoseconds: 50_000_000)
+    }
+    return currentTopViewController()
+  }
+
+  private static func currentTopViewController() -> UIViewController? {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     let root = scenes.first(where: { $0.activationState == .foregroundActive })?
       .windows.first(where: { $0.isKeyWindow })?.rootViewController
