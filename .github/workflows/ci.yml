@@ -13,9 +13,16 @@ on:
 permissions:
   contents: read
 
+# A new push to a PR cancels its older run. Every other run (main, and release.yml calling this) gets
+# a group of its own, so nothing cancels or queues it.
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -63,6 +70,7 @@ jobs:
 
   kotlin-ota-core:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -80,6 +88,7 @@ jobs:
 
   swift-ota-core:
     runs-on: macos-15
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
