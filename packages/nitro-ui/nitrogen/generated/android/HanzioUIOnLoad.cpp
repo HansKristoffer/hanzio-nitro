@@ -14,9 +14,15 @@
 #include <HanzioUI/private/JHybridHanzioMenuButtonSpec.hpp>
 #include <HanzioUI/private/JHybridHanzioHeaderButtonsSpec.hpp>
 #include <HanzioUI/private/JCallback_void_std__string_std__string.hpp>
+#include <HanzioUI/private/JHybridHanzioHeaderBarSpec.hpp>
+#include <HanzioUI/private/JHybridHanzioRefreshControlViewSpec.hpp>
+#include <HanzioUI/private/JHybridHanzioSwitchViewSpec.hpp>
+#include <HanzioUI/private/JCallback_void_bool.hpp>
+#include <HanzioUI/private/JHybridHanzioDatePickerViewSpec.hpp>
+#include <HanzioUI/private/JCallback_void_double.hpp>
+#include <HanzioUI/private/JHybridHanzioTextFieldViewSpec.hpp>
 #include <HanzioUI/private/JHybridHanzioSymbolIconViewSpec.hpp>
 #include <HanzioUI/private/JHybridHanzioSegmentedControlViewSpec.hpp>
-#include <HanzioUI/private/JCallback_void_double.hpp>
 #include <HanzioUI/private/JHybridHanzioActivityIndicatorViewSpec.hpp>
 #include <HanzioUI/private/JHybridHanzioSwipeActionsViewSpec.hpp>
 #include <HanzioUI/private/JHybridHanzioUIToolsSpec.hpp>
@@ -30,9 +36,15 @@ namespace margelo::nitro::hanzio::ui {
     margelo::nitro::hanzio::ui::JHybridHanzioMenuButtonSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::ui::JHybridHanzioHeaderButtonsSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::ui::JCallback_void_std__string_std__string::registerNatives();
+    margelo::nitro::hanzio::ui::JHybridHanzioHeaderBarSpec::CxxPart::registerNatives();
+    margelo::nitro::hanzio::ui::JHybridHanzioRefreshControlViewSpec::CxxPart::registerNatives();
+    margelo::nitro::hanzio::ui::JHybridHanzioSwitchViewSpec::CxxPart::registerNatives();
+    margelo::nitro::hanzio::ui::JCallback_void_bool::registerNatives();
+    margelo::nitro::hanzio::ui::JHybridHanzioDatePickerViewSpec::CxxPart::registerNatives();
+    margelo::nitro::hanzio::ui::JCallback_void_double::registerNatives();
+    margelo::nitro::hanzio::ui::JHybridHanzioTextFieldViewSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::ui::JHybridHanzioSymbolIconViewSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::ui::JHybridHanzioSegmentedControlViewSpec::CxxPart::registerNatives();
-    margelo::nitro::hanzio::ui::JCallback_void_double::registerNatives();
     margelo::nitro::hanzio::ui::JHybridHanzioActivityIndicatorViewSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::ui::JHybridHanzioSwipeActionsViewSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::ui::JHybridHanzioUIToolsSpec::CxxPart::registerNatives();
@@ -41,6 +53,11 @@ namespace margelo::nitro::hanzio::ui {
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioContextMenuView", JHybridHanzioContextMenuViewSpec::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioMenuButton", JHybridHanzioMenuButtonSpec::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioHeaderButtons", JHybridHanzioHeaderButtonsSpec::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioHeaderBar", JHybridHanzioHeaderBarSpec::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioRefreshControlView", JHybridHanzioRefreshControlViewSpec::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSwitchView", JHybridHanzioSwitchViewSpec::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioDatePickerView", JHybridHanzioDatePickerViewSpec::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioTextFieldView", JHybridHanzioTextFieldViewSpec::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSymbolIconView", JHybridHanzioSymbolIconViewSpec::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSegmentedControlView", JHybridHanzioSegmentedControlViewSpec::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioActivityIndicatorView", JHybridHanzioActivityIndicatorViewSpec::Class::get());

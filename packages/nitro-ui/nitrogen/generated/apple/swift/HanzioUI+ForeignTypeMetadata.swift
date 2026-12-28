@@ -19,6 +19,13 @@ public func __nitro_HanzioUI_metadata_Callback_void(_ request: UInt) -> (UnsafeR
   return (unsafeBitCast(margelo.nitro.hanzio.ui.swift_bridge.Callback_void.self as Any.Type, to: UnsafeRawPointer.self), 0)
 }
 
+/// Exported copy of `$sSo7margeloO5nitroO0037CallbackCBoolVoid_HdFCfaHmaBagEgxsHbgVMa`, the type metadata accessor of `margelo.nitro.Callback<((CBool) -> Void)>`.
+@_silgen_name("nitro_HanzioUI_metadata_Callback_void_bool")
+public func __nitro_HanzioUI_metadata_Callback_void_bool(_ request: UInt) -> (UnsafeRawPointer, UInt) {
+  // Imported C++ records' metadata is always complete (MetadataState::Complete).
+  return (unsafeBitCast(margelo.nitro.hanzio.ui.swift_bridge.Callback_void_bool.self as Any.Type, to: UnsafeRawPointer.self), 0)
+}
+
 /// Exported copy of `$sSo7margeloO5nitroO0039CallbackCDoubleVoid_kiFBgaBoaFagChHsicgVMa`, the type metadata accessor of `margelo.nitro.Callback<((CDouble) -> Void)>`.
 @_silgen_name("nitro_HanzioUI_metadata_Callback_void_double")
 public func __nitro_HanzioUI_metadata_Callback_void_double(_ request: UInt) -> (UnsafeRawPointer, UInt) {

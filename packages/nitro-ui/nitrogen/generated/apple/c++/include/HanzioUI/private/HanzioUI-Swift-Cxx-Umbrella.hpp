@@ -13,6 +13,7 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdollar-in-identifier-extension"
 #pragma redefine_extname $sSo7margeloO5nitroO0031CallbackVoid_dCJJcaCjargEexqtbgVMa _nitro_HanzioUI_metadata_Callback_void
+#pragma redefine_extname $sSo7margeloO5nitroO0037CallbackCBoolVoid_HdFCfaHmaBagEgxsHbgVMa _nitro_HanzioUI_metadata_Callback_void_bool
 #pragma redefine_extname $sSo7margeloO5nitroO0039CallbackCDoubleVoid_kiFBgaBoaFagChHsicgVMa _nitro_HanzioUI_metadata_Callback_void_double
 #pragma redefine_extname $sSo7margeloO5nitroO0071Callback__cxxLRef__cxxConstswiftStringVoid_ixBFqaCEaaBfgEqqbBJclakEjadgVMa _nitro_HanzioUI_metadata_Callback_void_swift__String
 #pragma redefine_extname $sSo7margeloO5nitroO00113Callback__cxxLRef__cxxConstswiftString__cxxLRef__cxxConstswiftStringVoid_srDAEaEaaJFcaDlgFrkeubGaADilakxkJmaJaadgVMa _nitro_HanzioUI_metadata_Callback_void_swift__String_swift__String
@@ -59,6 +60,11 @@
 #include <HanzioUI/private/HybridHanzioMenuButtonSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/HybridHanzioHeaderButtonsSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/HeaderButton-Swift.hpp>
+#include <HanzioUI/private/HybridHanzioHeaderBarSpec_cxx-Swift.hpp>
+#include <HanzioUI/private/HybridHanzioRefreshControlViewSpec_cxx-Swift.hpp>
+#include <HanzioUI/private/HybridHanzioSwitchViewSpec_cxx-Swift.hpp>
+#include <HanzioUI/private/HybridHanzioDatePickerViewSpec_cxx-Swift.hpp>
+#include <HanzioUI/private/HybridHanzioTextFieldViewSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/HybridHanzioSymbolIconViewSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/HybridHanzioSegmentedControlViewSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/HybridHanzioActivityIndicatorViewSpec_cxx-Swift.hpp>

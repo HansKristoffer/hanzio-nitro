@@ -1,0 +1,174 @@
+internal import NitroModules
+internal import NitroUIRenderer
+internal import UIKit
+
+/// Sets the title size, subtitle and search field on the navigation item of `viewController`.
+final class HybridHanzioHeaderBar: HybridHanzioHeaderBarSpec {
+  typealias AllowedChildrenType = Never
+
+  let view = HeaderBarView()
+  let layoutNode = LayoutNode()
+  var gestureRecognizers: [any HybridGestureRecognizerSpec] = []
+  private var needsApply = false
+
+  var parentReference: (any HybridViewSpec)? {
+    didSet {
+      if parentReference == nil, oldValue != nil { view.reset() }
+    }
+  }
+
+  // Set while React builds the screen, so the header has its final height before the push starts.
+  var viewController: (any HybridViewControllerSpec)? {
+    didSet {
+      view.controller = viewController?.viewController
+      needsApply = true
+    }
+  }
+
+  var largeTitle = false {
+    didSet { view.largeTitle = largeTitle; needsApply = true }
+  }
+
+  var subtitle = "" {
+    didSet { view.subtitle = subtitle; needsApply = true }
+  }
+
+  var searchPlaceholder = "" {
+    didSet { view.searchPlaceholder = searchPlaceholder; needsApply = true }
+  }
+
+  func setOnSearchChange(listener: (any Callback<(String), Void>)?) throws {
+    view.onSearchChange = listener
+  }
+
+  func afterUpdate() throws {
+    guard needsApply else { return }
+    needsApply = false
+    view.apply()
+  }
+}
+
+final class HeaderBarView: UIView, UISearchResultsUpdating {
+  weak var controller: UIViewController?
+  var largeTitle = false
+  var subtitle = ""
+  var searchPlaceholder = ""
+  var onSearchChange: (any Callback<(String), Void>)?
+  private var search: UISearchController?
+  private var lastSearch = ""
+  private var didExpand = false
+
+  init() {
+    super.init(frame: .zero)
+    isHidden = true
+    isUserInteractionEnabled = false
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+
+  override func willMove(toWindow newWindow: UIWindow?) {
+    super.willMove(toWindow: newWindow)
+    // The navigation controller is only known from here on, and this runs before the first layout.
+    if newWindow != nil { applyLargeTitles() }
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    guard window != nil, largeTitle, !didExpand else { return }
+    didExpand = true
+    // The scroll view gets its frame later in this pass.
+    DispatchQueue.main.async { [weak self] in self?.expandLargeTitle() }
+  }
+
+  /// Starts the screen at its top with the title large.
+  ///
+  /// The scroll view starts at offset 0, which is already past a large title, so UIKit would open
+  /// the screen with the title collapsed.
+  private func expandLargeTitle() {
+    guard let screen = controller?.view, let scrollView = Self.mainScrollView(in: screen) else { return }
+    // NitroUI's List opts out, and would then start behind the bar and never collapse the title.
+    scrollView.contentInsetAdjustmentBehavior = .automatic
+    scrollView.layoutIfNeeded()
+    guard !scrollView.isDragging, scrollView.contentOffset.y <= 0 else { return }
+    // Pulled down further than any title is high. The bar grows, and with it the inset.
+    scrollView.contentOffset.y = -scrollView.adjustedContentInset.top - 200
+    controller?.navigationController?.view.layoutIfNeeded()
+    scrollView.contentOffset.y = -scrollView.adjustedContentInset.top
+  }
+
+  /// The first vertical scroll view that is as wide as the screen.
+  private static func mainScrollView(in screen: UIView) -> UIScrollView? {
+    var queue = [screen]
+    while !queue.isEmpty {
+      let view = queue.removeFirst()
+      if let scrollView = view as? UIScrollView, scrollView.bounds.width >= screen.bounds.width {
+        return scrollView
+      }
+      queue.append(contentsOf: view.subviews)
+    }
+    return nil
+  }
+
+  func apply() {
+    guard let item = controller?.navigationItem else { return }
+    // A subtitle or search field that comes later makes the bar taller, which would hide the top.
+    if didExpand, let screen = controller?.view, let scrollView = Self.mainScrollView(in: screen),
+       scrollView.contentOffset.y <= -scrollView.adjustedContentInset.top {
+      DispatchQueue.main.async { [weak self] in self?.expandLargeTitle() }
+    }
+    item.largeTitleDisplayMode = largeTitle ? .always : .never
+    if #available(iOS 26.0, *) {
+      item.subtitle = subtitle.isEmpty ? nil : subtitle
+    }
+    applySearch(to: item)
+    applyLargeTitles()
+  }
+
+  func reset() {
+    guard let item = controller?.navigationItem else { return }
+    item.largeTitleDisplayMode = .automatic
+    if #available(iOS 26.0, *) { item.subtitle = nil }
+    if item.searchController === search { item.searchController = nil }
+    search = nil
+    lastSearch = ""
+    didExpand = false
+  }
+
+  func updateSearchResults(for searchController: UISearchController) {
+    let text = searchController.searchBar.text ?? ""
+    // UIKit also calls this when the field gains or loses focus.
+    guard text != lastSearch else { return }
+    lastSearch = text
+    onSearchChange?.callAndForget(text)
+  }
+
+  private func applyLargeTitles() {
+    // Screens choose with `largeTitleDisplayMode`. The bar only has to allow it.
+    if largeTitle { controller?.navigationController?.navigationBar.prefersLargeTitles = true }
+  }
+
+  private func applySearch(to item: UINavigationItem) {
+    guard !searchPlaceholder.isEmpty else {
+      if let search, item.searchController === search { item.searchController = nil }
+      search = nil
+      return
+    }
+    let search = self.search ?? makeSearch()
+    search.searchBar.placeholder = searchPlaceholder
+    guard item.searchController !== search else { return }
+    self.search = search
+    item.searchController = search
+    item.hidesSearchBarWhenScrolling = false
+    if #available(iOS 16.0, *) { item.preferredSearchBarPlacement = .stacked }
+  }
+
+  private func makeSearch() -> UISearchController {
+    let search = UISearchController(searchResultsController: nil)
+    search.obscuresBackgroundDuringPresentation = false
+    search.searchResultsUpdater = self
+    controller?.definesPresentationContext = true
+    return search
+  }
+}

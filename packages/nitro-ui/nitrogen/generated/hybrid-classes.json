@@ -29,6 +29,34 @@
         "language": "swift"
       }
     },
+    "HanzioDatePickerView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioDatePickerView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioDatePickerView"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioHeaderBar": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioHeaderBar"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioHeaderBar"
+        },
+        "language": "swift"
+      }
+    },
     "HanzioHeaderButtons": {
       "android": {
         "implementation": {
@@ -71,6 +99,20 @@
         "language": "swift"
       }
     },
+    "HanzioRefreshControlView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioRefreshControlView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioRefreshControlView"
+        },
+        "language": "swift"
+      }
+    },
     "HanzioSegmentedControlView": {
       "android": {
         "implementation": {
@@ -99,6 +141,20 @@
         "language": "swift"
       }
     },
+    "HanzioSwitchView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioSwitchView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioSwitchView"
+        },
+        "language": "swift"
+      }
+    },
     "HanzioSymbolIconView": {
       "android": {
         "implementation": {
@@ -109,6 +165,20 @@
       "apple": {
         "implementation": {
           "className": "HybridHanzioSymbolIconView"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioTextFieldView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioTextFieldView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioTextFieldView"
         },
         "language": "swift"
       }
