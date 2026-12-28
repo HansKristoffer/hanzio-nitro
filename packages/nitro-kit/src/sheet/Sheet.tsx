@@ -3,7 +3,7 @@ import type { ViewRef } from 'nitro-ui-renderer';
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Pressable } from '../Pressable';
 import { cn, isNitroRuntimeAvailable } from '../runtime';
-import { backdropOpacityForDrag, rubberBandOffset, shouldDismissSheet } from './physics';
+import { backdropOpacityForDrag, rubberBandOffset, shouldDismissSheet, shouldDragSheet } from './physics';
 
 export interface SheetProps {
   open: boolean;
@@ -129,8 +129,7 @@ function NativeSheet({
     pan.gestureRecognizerShouldBegin = (recognizer, view) => {
       if (dismissingRef.current) return false;
       const { x, y } = recognizer.translation(view);
-      if (Math.abs(y) <= Math.abs(x)) return false;
-      return scrollOffsetY.current <= 1;
+      return shouldDragSheet(x, y, scrollOffsetY.current);
     };
 
     pan.onPan = (recognizer, view) => {
@@ -207,6 +206,8 @@ function NativeSheet({
         className={cn('flex flex-col overflow-hidden', className)}
         style={panelCornerStyle}
         layout={{
+          // As in CSS, the absolutely positioned backdrop would otherwise cover the panel.
+          position: 'relative',
           maxHeight: '88%',
           paddingBottom: Math.max(insets.bottom, 16) + keyboard,
         }}

@@ -18,6 +18,14 @@ export function rubberBandOffset(dy: number): number {
   return -Math.min(48, Math.pow(-dy, 0.72) * 1.35);
 }
 
+/**
+ * True when a drag that starts now should move the sheet. Upward drags and drags in a scrolled body
+ * belong to the ScrollView.
+ */
+export function shouldDragSheet(dx: number, dy: number, scrollOffsetY: number): boolean {
+  return dy > Math.abs(dx) && scrollOffsetY <= 1;
+}
+
 export function backdropOpacityForDrag(dy: number, panelHeight: number): number {
   if (dy <= 0) return 1;
   const span = Math.max(panelHeight, 260);

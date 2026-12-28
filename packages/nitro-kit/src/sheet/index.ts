@@ -5,5 +5,6 @@ export {
   DISMISS_VELOCITY_Y,
   rubberBandOffset,
   shouldDismissSheet,
+  shouldDragSheet,
 } from './physics';
 export { Sheet, type SheetProps } from './Sheet';

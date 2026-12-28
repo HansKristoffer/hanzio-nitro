@@ -9,7 +9,7 @@ import {
 import { orpcHermesPlugin, rewriteOrpcRestDestructuring } from './bundler';
 import { clearMemoryKVStores, cn, createKVStore, imageCacheKey, isNitroRuntimeAvailable } from './index';
 import { createKVPersister, createMMKVPersister } from './query';
-import { backdropOpacityForDrag, rubberBandOffset, shouldDismissSheet } from './sheet';
+import { backdropOpacityForDrag, rubberBandOffset, shouldDismissSheet, shouldDragSheet } from './sheet';
 
 afterEach(() => {
   clearMemoryKVStores();
@@ -77,6 +77,13 @@ describe('@hanskristoffer/nitro-kit/sheet physics', () => {
     expect(shouldDismissSheet(10, 700, 500)).toBe(false);
     expect(shouldDismissSheet(125, 0, 500)).toBe(true);
     expect(shouldDismissSheet(60, 0, 500)).toBe(false);
+  });
+
+  test('leaves upward, sideways and scrolled drags to the content', () => {
+    expect(shouldDragSheet(0, 10, 0)).toBe(true);
+    expect(shouldDragSheet(0, -10, 0)).toBe(false);
+    expect(shouldDragSheet(12, 10, 0)).toBe(false);
+    expect(shouldDragSheet(0, 10, 40)).toBe(false);
   });
 });
 
