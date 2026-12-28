@@ -16,7 +16,9 @@ import {
   clampGlassOpacity,
   clampStartOffset,
   defaultFallbackBlurForGlass,
+  glassButtonCornerRadius,
   materialFor,
+  normalizeBlurRadius,
   normalizeDirection,
   type BlurType,
   type GlassType,
@@ -34,7 +36,9 @@ export {
   clampStartOffset,
   colorToRgba,
   defaultFallbackBlurForGlass,
+  glassButtonCornerRadius,
   materialFor,
+  normalizeBlurRadius,
   normalizeDirection,
   optionalColorToRgba,
   parseColorToRgba,
@@ -178,6 +182,11 @@ export interface ProgressiveBlurViewProps extends SharedViewProps {
   blurType?: BlurType;
   /** Peak blur intensity (`0`–`100`) at the most blurred edge. Defaults to `20`. */
   blurAmount?: number;
+  /**
+   * Android only: peak blur radius in dp, for a stronger or weaker blur than the material allows.
+   * `blurAmount` then only sets the tint and saturation. iOS always uses `blurAmount`.
+   */
+  blurRadius?: number;
   /** Gradient direction. Defaults to `'blurredTopClearBottom'`. */
   direction?: ProgressiveBlurDirection;
   /** Plateau fraction (`0.0`–`1.0`) reserved before the fade begins. Defaults to `0.0`. */
@@ -188,6 +197,8 @@ export interface ProgressiveBlurViewProps extends SharedViewProps {
   reducedTransparencyFallbackColor?: ColorValue;
   /** Optional tint overlay drawn above the progressive blur and below children. */
   overlayColor?: ColorValue;
+  /** Fades `overlayColor` out together with the blur instead of filling the view. Defaults to `false`. */
+  fadeOverlay?: boolean;
   /** Optional light/dark override for adaptive materials. */
   colorScheme?: MaterialScheme;
   children?: ReactNode;
@@ -228,7 +239,21 @@ export interface LiquidGlassViewProps extends SharedViewProps {
   fallbackBlurType?: BlurType;
   /** Optional blur intensity override (`0`–`100`) used on iOS <26 and Android <13 fallback. */
   fallbackBlurAmount?: number;
+  /** Makes the glass a native button, also for VoiceOver and TalkBack. */
+  onPress?: () => void;
+  /** Screen reader label, used together with `onPress`. */
+  accessibilityLabel?: string;
   children?: ReactNode;
+}
+
+export interface LiquidGlassButtonProps extends LiquidGlassViewProps {
+  onPress: () => void;
+  /** Read by VoiceOver and TalkBack. Required because an icon has no text to read. */
+  accessibilityLabel: string;
+  /** Width and height of the round button, unless `layout` says otherwise. Defaults to `44`. */
+  size?: number;
+  /** Ignores presses and tells screen readers so. Draw the icon dimmed yourself. Defaults to `false`. */
+  disabled?: boolean;
 }
 
 export interface LiquidGlassContainerProps extends SharedViewProps {
@@ -256,11 +281,13 @@ interface InternalBlurHostProps extends SharedViewProps {
 interface InternalProgressiveBlurHostProps extends SharedViewProps {
   blurType: string;
   blurAmount: number;
+  blurRadius: number | undefined;
   direction: string;
   startOffset: number;
   downsampleFactor: number;
   reducedTransparencyFallbackColor: number;
   overlayColor: number | undefined;
+  fadeOverlay: boolean;
   materialTint: number;
   materialSaturation: number;
   materialRadius: number;
@@ -294,6 +321,8 @@ interface InternalLiquidGlassHostProps extends SharedViewProps {
   materialTint: number;
   materialSaturation: number;
   materialRadius: number;
+  accessibilityTitle: string | undefined;
+  onPress: (() => void) | undefined;
   children?: ReactNode;
 }
 
@@ -382,6 +411,9 @@ function ensureHosts(): boolean {
     blurAmount: (view, v) => {
       view.blurAmount = v ?? 20;
     },
+    blurRadius: (view, v) => {
+      view.blurRadius = v;
+    },
     direction: (view, v) => {
       view.direction = v ?? 'blurredTopClearBottom';
     },
@@ -396,6 +428,9 @@ function ensureHosts(): boolean {
     },
     overlayColor: (view, v) => {
       view.overlayColor = v;
+    },
+    fadeOverlay: (view, v) => {
+      view.fadeOverlay = v ?? false;
     },
     materialTint: (view, v) => {
       view.materialTint = v ?? 0;
@@ -486,6 +521,12 @@ function ensureHosts(): boolean {
     materialRadius: (view, v) => {
       view.materialRadius = v ?? 22;
     },
+    accessibilityTitle: (view, v) => {
+      view.accessibilityTitle = v ?? '';
+    },
+    onPress: (view, listener) => {
+      view.setOnPress(listener);
+    },
   }) as unknown as ComponentType<InternalLiquidGlassHostProps>;
 
   const { HanzioLiquidGlassContainer: NativeGlassContainer } =
@@ -547,11 +588,13 @@ export function BlurView({
 export function ProgressiveBlurView({
   blurType = 'regular',
   blurAmount = 20,
+  blurRadius,
   direction = 'blurredTopClearBottom',
   startOffset = 0,
   downsampleFactor = 4,
   reducedTransparencyFallbackColor = '#FFFFFF',
   overlayColor,
+  fadeOverlay = false,
   colorScheme,
   children,
   ...rest
@@ -565,11 +608,13 @@ export function ProgressiveBlurView({
       {...rest}
       blurType={blurType}
       blurAmount={clampBlurAmount(blurAmount, 20)}
+      blurRadius={normalizeBlurRadius(blurRadius)}
       direction={normalizeDirection(direction)}
       startOffset={clampStartOffset(startOffset)}
       downsampleFactor={clampDownsampleFactor(downsampleFactor, 4)}
       reducedTransparencyFallbackColor={colorToRgba(reducedTransparencyFallbackColor, WHITE_RGBA)}
       overlayColor={optionalColorToRgba(overlayColor)}
+      fadeOverlay={fadeOverlay}
       materialTint={material.tintRgba}
       materialSaturation={material.saturation}
       materialRadius={material.radius}
@@ -627,6 +672,8 @@ export function LiquidGlassView({
   animationDuration,
   fallbackBlurType,
   fallbackBlurAmount,
+  onPress,
+  accessibilityLabel,
   children,
   ...rest
 }: LiquidGlassViewProps) {
@@ -661,9 +708,35 @@ export function LiquidGlassView({
       materialTint={material.tintRgba}
       materialSaturation={material.saturation}
       materialRadius={material.radius}
+      accessibilityTitle={accessibilityLabel}
+      onPress={onPress}
     >
       {children}
     </LiquidGlassHost>
+  );
+}
+
+/**
+ * Round Liquid Glass button for an icon. The glass reacts to the finger, and buttons inside a
+ * {@link LiquidGlassContainer} merge on iOS 26+. For a text button, pass
+ * `layout={{ width: undefined, paddingHorizontal: 18 }}`.
+ */
+export function LiquidGlassButton({
+  size = 44,
+  disabled = false,
+  glassType = 'regular',
+  layout,
+  style,
+  ...rest
+}: LiquidGlassButtonProps) {
+  return (
+    <LiquidGlassView
+      {...rest}
+      isUserInteractionEnabled={disabled ? false : rest.isUserInteractionEnabled}
+      glassType={glassType}
+      layout={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', ...layout }}
+      style={{ cornerRadius: glassButtonCornerRadius(layout?.height, size), ...style }}
+    />
   );
 }
 

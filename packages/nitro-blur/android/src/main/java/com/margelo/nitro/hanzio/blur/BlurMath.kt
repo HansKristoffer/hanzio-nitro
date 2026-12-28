@@ -47,6 +47,7 @@ internal object BlurMaterialMath {
     materialTintRgba: Double,
     materialSaturation: Double,
     density: Float,
+    blurRadiusDp: Double? = null,
   ): MaterialDrawSpec {
     val f = fraction(blurAmount)
     val radiusDp = if (materialRadiusDp.isFinite() && materialRadiusDp >= 0.0) {
@@ -54,7 +55,7 @@ internal object BlurMaterialMath {
     } else {
       20f
     }
-    val sigmaPx = f * radiusDp * density
+    val sigmaPx = (blurRadiusDp?.toFloat() ?: (f * radiusDp)) * density
 
     val fullTint = rgbaDoubleToArgbInt(materialTintRgba)
     val scaledAlpha = (Color.alpha(fullTint) * f).roundToInt().coerceIn(0, 255)

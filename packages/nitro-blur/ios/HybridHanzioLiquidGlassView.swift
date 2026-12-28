@@ -60,6 +60,14 @@ final class HybridHanzioLiquidGlassView: HybridHanzioLiquidGlassViewSpec {
   var materialSaturation: Double = 1.0
   var materialRadius: Double = 22.0
 
+  var accessibilityTitle: String = "" {
+    didSet { view.accessibilityLabel = accessibilityTitle }
+  }
+
+  func setOnPress(listener: (any Callback<(), Void>)?) throws {
+    view.onPress = listener
+  }
+
   func appendChild(child: any HybridViewSpec) throws {
     view.contentView.addSubview(child.view)
     child.parentReference = self
@@ -83,6 +91,19 @@ final class HanzioLiquidGlassHostView: UIVisualEffectView {
   private var fallbackTintView: UIView?
   private var reduceTransparencyView: UIView?
   private var reduceTransparencyObserver: NSObjectProtocol?
+  private lazy var pressRecognizer = UITapGestureRecognizer(target: self, action: #selector(handlePress))
+
+  /// While set, the glass is a button for touches and for VoiceOver.
+  var onPress: (any Callback<(), Void>)? {
+    didSet {
+      isAccessibilityElement = onPress != nil
+      if onPress == nil {
+        removeGestureRecognizer(pressRecognizer)
+      } else if pressRecognizer.view == nil {
+        addGestureRecognizer(pressRecognizer)
+      }
+    }
+  }
 
   var glassType: String = "clear" {
     didSet { updateEffect() }
@@ -150,6 +171,24 @@ final class HanzioLiquidGlassHostView: UIVisualEffectView {
     }
     applyColorScheme()
     updateEffect()
+  }
+
+  @objc private func handlePress() {
+    onPress?.callAndForget(())
+  }
+
+  override var accessibilityTraits: UIAccessibilityTraits {
+    get {
+      guard onPress != nil else { return super.accessibilityTraits }
+      return isUserInteractionEnabled ? .button : [.button, .notEnabled]
+    }
+    set { super.accessibilityTraits = newValue }
+  }
+
+  override func accessibilityActivate() -> Bool {
+    guard onPress != nil, isUserInteractionEnabled else { return super.accessibilityActivate() }
+    handlePress()
+    return true
   }
 
   func setInteractive(_ interactive: Bool) {

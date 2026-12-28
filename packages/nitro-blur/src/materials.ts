@@ -150,6 +150,16 @@ export function clampBlurAmount(amount: number | undefined, fallback: number): n
   return Math.max(0, Math.min(100, amount));
 }
 
+/** A usable dp radius, or `undefined` to keep the radius that `blurAmount` gives. */
+export function normalizeBlurRadius(radius: number | undefined): number | undefined {
+  return radius === undefined || !Number.isFinite(radius) ? undefined : Math.max(0, radius);
+}
+
+/** Half the button's height, so the ends stay round when `layout` changes the height. */
+export function glassButtonCornerRadius(height: unknown, size: number): number {
+  return (typeof height === 'number' ? height : size) / 2;
+}
+
 export function clampStartOffset(offset: number | undefined): number {
   if (offset === undefined || !Number.isFinite(offset)) return 0;
   return Math.max(0, Math.min(1, offset));

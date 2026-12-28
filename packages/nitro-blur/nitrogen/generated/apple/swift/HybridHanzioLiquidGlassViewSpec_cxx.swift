@@ -260,7 +260,25 @@ public final class HybridHanzioLiquidGlassViewSpec_cxx: HybridViewSpec_cxx {
     __implementation.materialRadius = materialRadius
   }
 
+  public final func getAccessibilityTitle() -> String {
+    let value = __implementation.accessibilityTitle
+    return value
+  }
+
+  public final func setAccessibilityTitle(accessibilityTitle: String) -> Void {
+    __implementation.accessibilityTitle = accessibilityTitle
+  }
+
   // Methods
+
+  public final func setOnPress(listener: (margelo.nitro.hanzio.blur.swift_bridge.Callback_void)?) -> bridge.Result_void {
+    do {
+      try __implementation.setOnPress(listener: listener.map { $0 })
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
 
   // Constructor
 

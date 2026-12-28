@@ -16,7 +16,11 @@ import android.graphics.Shader
 import android.os.Build
 import android.util.TypedValue
 import android.view.MotionEvent
+import android.view.View
+import android.widget.Button
 import androidx.annotation.RequiresApi
+import com.margelo.nitro.core.Callback
+import com.margelo.nitro.core.callOnUI
 import com.margelo.nitro.renderer.AndroidHost
 import com.margelo.nitro.renderer.NativeView
 import com.margelo.nitro.renderer.NitroViewGroup
@@ -264,6 +268,12 @@ internal class ProgressiveBackdropView(context: Context) : BackdropHostView(cont
       markBackdropDirty()
     }
 
+  var blurRadiusDp: Double? = null
+    set(value) {
+      field = value
+      markBackdropDirty()
+    }
+
   var direction: String = "blurredTopClearBottom"
     set(value) {
       field = value
@@ -283,6 +293,12 @@ internal class ProgressiveBackdropView(context: Context) : BackdropHostView(cont
     }
 
   var overlayColorRgba: Double? = null
+    set(value) {
+      field = value
+      invalidate()
+    }
+
+  var fadeOverlay: Boolean = false
     set(value) {
       field = value
       invalidate()
@@ -310,7 +326,7 @@ internal class ProgressiveBackdropView(context: Context) : BackdropHostView(cont
     get() = downsample
 
   override fun hasActiveEffect(): Boolean =
-    BlurMaterialMath.fraction(blurAmount) > 0f || overlayColorRgba != null
+    BlurMaterialMath.fraction(blurAmount) > 0f || (blurRadiusDp ?: 0.0) > 0.0 || overlayColorRgba != null
 
   private fun currentSpec(): MaterialDrawSpec =
     BlurMaterialMath.drawSpec(
@@ -319,6 +335,7 @@ internal class ProgressiveBackdropView(context: Context) : BackdropHostView(cont
       materialTintRgba = materialTintRgba,
       materialSaturation = materialSaturation,
       density = resources.displayMetrics.density,
+      blurRadiusDp = blurRadiusDp,
     )
 
   override fun onReleaseRenderNodes() {
@@ -403,30 +420,30 @@ internal class ProgressiveBackdropView(context: Context) : BackdropHostView(cont
   }
 
   override fun drawBackdropForeground(canvas: Canvas) {
-    val w = width.toFloat()
-    val h = height.toFloat()
-    val offset = startOffset.toFloat().coerceIn(0f, 1f)
-
     // Progressive tint matching iOS tint ramp (fades in across blurAmount 0..10).
     val tintScale = (blurAmount.toFloat() / 10f).coerceIn(0f, 1f)
     val fullTint = rgbaDoubleToArgbInt(materialTintRgba)
     val tintAlpha = (Color.alpha(fullTint) * tintScale * 0.35f).roundToInt().coerceIn(0, 255)
-    if (tintAlpha > 0) {
-      val layer = canvas.saveLayer(0f, 0f, w, h, null)
-      fillPaint.color = (tintAlpha shl 24) or (fullTint and 0x00FFFFFF)
-      canvas.drawRect(0f, 0f, w, h, fillPaint)
-      maskPaint.shader = ProgressiveMaskFactory.createMaskShader(w, h, direction, offset, 0f)
-      canvas.drawRect(0f, 0f, w, h, maskPaint)
-      canvas.restoreToCount(layer)
-    }
+    drawFill(canvas, (tintAlpha shl 24) or (fullTint and 0x00FFFFFF), fades = true)
 
-    overlayColorRgba?.let { rgba ->
-      val overlay = rgbaDoubleToArgbInt(rgba)
-      if (Color.alpha(overlay) > 0) {
-        fillPaint.color = overlay
-        canvas.drawRect(0f, 0f, w, h, fillPaint)
-      }
+    overlayColorRgba?.let { drawFill(canvas, rgbaDoubleToArgbInt(it), fades = fadeOverlay) }
+  }
+
+  private fun drawFill(canvas: Canvas, color: Int, fades: Boolean) {
+    if (Color.alpha(color) == 0) return
+    val w = width.toFloat()
+    val h = height.toFloat()
+    fillPaint.color = color
+    if (!fades) {
+      canvas.drawRect(0f, 0f, w, h, fillPaint)
+      return
     }
+    val layer = canvas.saveLayer(0f, 0f, w, h, null)
+    canvas.drawRect(0f, 0f, w, h, fillPaint)
+    val offset = startOffset.toFloat().coerceIn(0f, 1f)
+    maskPaint.shader = ProgressiveMaskFactory.createMaskShader(w, h, direction, offset, 0f)
+    canvas.drawRect(0f, 0f, w, h, maskPaint)
+    canvas.restoreToCount(layer)
   }
 }
 
@@ -440,6 +457,12 @@ class HybridHanzioProgressiveBlurView private constructor(
     set(value) {
       field = value
       hostView.blurAmount = value
+    }
+
+  override var blurRadius: Double? = null
+    set(value) {
+      field = value
+      hostView.blurRadiusDp = value
     }
 
   override var direction: String = "blurredTopClearBottom"
@@ -466,6 +489,12 @@ class HybridHanzioProgressiveBlurView private constructor(
     set(value) {
       field = value
       hostView.overlayColorRgba = value
+    }
+
+  override var fadeOverlay: Boolean = false
+    set(value) {
+      field = value
+      hostView.fadeOverlay = value
     }
 
   override var materialTint: Double = 0.0
@@ -701,6 +730,9 @@ internal class LiquidGlassBackdropView(context: Context) : BackdropHostView(cont
     }
   }
 
+  override fun getAccessibilityClassName(): CharSequence =
+    if (hasOnClickListeners()) Button::class.java.name else super.getAccessibilityClassName()
+
   override fun onDetachedFromWindow() {
     resetPressScale()
     super.onDetachedFromWindow()
@@ -796,8 +828,19 @@ class HybridHanzioLiquidGlassView private constructor(
       hostView.materialRadius = value
     }
 
+  override var accessibilityTitle: String = ""
+    set(value) {
+      field = value
+      hostView.contentDescription = value.ifEmpty { null }
+    }
+
   init {
     nativeState.bind(this)
+  }
+
+  override fun setOnPress(listener: Callback<() -> Unit>?) {
+    hostView.setOnClickListener(listener?.let { onPress -> View.OnClickListener { onPress.callOnUI() } })
+    hostView.isClickable = listener != null
   }
 
   companion object : HybridHanzioLiquidGlassViewSpec.Companion {

@@ -152,6 +152,15 @@ public final class HybridHanzioProgressiveBlurViewSpec_cxx: HybridViewSpec_cxx {
     __implementation.blurAmount = blurAmount
   }
 
+  public final func getBlurRadius() -> Double? {
+    let value = __implementation.blurRadius
+    return value
+  }
+
+  public final func setBlurRadius(blurRadius: Double?) -> Void {
+    __implementation.blurRadius = blurRadius
+  }
+
   public final func getDirection() -> String {
     let value = __implementation.direction
     return value
@@ -195,6 +204,15 @@ public final class HybridHanzioProgressiveBlurViewSpec_cxx: HybridViewSpec_cxx {
 
   public final func setOverlayColor(overlayColor: Double?) -> Void {
     __implementation.overlayColor = overlayColor
+  }
+
+  public final func getFadeOverlay() -> Bool {
+    let value = __implementation.fadeOverlay
+    return value
+  }
+
+  public final func setFadeOverlay(fadeOverlay: Bool) -> Void {
+    __implementation.fadeOverlay = fadeOverlay
   }
 
   public final func getMaterialTint() -> Double {

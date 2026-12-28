@@ -57,11 +57,15 @@ export declare class HanzioProgressiveBlurView extends View {
   public constructor();
   blurType: string;
   blurAmount: number;
+  /** Peak blur radius in dp on Android, replacing the one `blurAmount` gives. Unused on iOS. */
+  blurRadius: number | undefined;
   direction: string;
   startOffset: number;
   downsampleFactor: number;
   reducedTransparencyFallbackColor: number;
   overlayColor: number | undefined;
+  /** Fades `overlayColor` along the blur gradient instead of filling the whole view. */
+  fadeOverlay: boolean;
   materialTint: number;
   materialSaturation: number;
   materialRadius: number;
@@ -109,6 +113,10 @@ export declare class HanzioLiquidGlassView extends View {
   materialTint: number;
   materialSaturation: number;
   materialRadius: number;
+  /** Screen reader label, read while a press listener is set. */
+  accessibilityTitle: string;
+  /** Makes the glass a native button. Pass undefined to turn it back into a plain view. */
+  setOnPress(listener?: () => void): void;
 }
 
 /**

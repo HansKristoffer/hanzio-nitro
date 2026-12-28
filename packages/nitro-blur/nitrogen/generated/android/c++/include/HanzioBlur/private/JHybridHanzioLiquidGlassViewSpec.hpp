@@ -18,6 +18,8 @@
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
+#include <HanzioBlur/private/JCallback_void.hpp>
+#include <NitroModules/JNIConverter+Callback.hpp>
 #include <HanzioBlur/private/JHybridHanzioLiquidGlassViewSpec.hpp>
 #include <memory>
 #include <NitroModules/JNIConverter+HybridObject.hpp>
@@ -97,10 +99,12 @@ namespace margelo::nitro::hanzio::blur {
     void setMaterialSaturation(jdouble materialSaturation);
     jdouble getMaterialRadius();
     void setMaterialRadius(jdouble materialRadius);
+    jni::local_ref<jni::JString> getAccessibilityTitle();
+    void setAccessibilityTitle(const jni::local_ref<jni::JString>& accessibilityTitle);
 
   public:
     // Methods
-
+    void setOnPress(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::blur::JCallback_void::JavaPart>>>& listener);
 
   public:
     // Constructor and static members

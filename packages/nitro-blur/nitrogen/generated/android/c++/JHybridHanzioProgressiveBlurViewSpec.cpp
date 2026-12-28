@@ -29,11 +29,13 @@ namespace margelo::nitro::hanzio::blur {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerHybridProperty("blurType", &JHybridHanzioProgressiveBlurViewSpec::getBlurType, &JHybridHanzioProgressiveBlurViewSpec::setBlurType);
       clazz.registerHybridProperty("blurAmount", &JHybridHanzioProgressiveBlurViewSpec::getBlurAmount, &JHybridHanzioProgressiveBlurViewSpec::setBlurAmount);
+      clazz.registerHybridProperty("blurRadius", &JHybridHanzioProgressiveBlurViewSpec::getBlurRadius, &JHybridHanzioProgressiveBlurViewSpec::setBlurRadius);
       clazz.registerHybridProperty("direction", &JHybridHanzioProgressiveBlurViewSpec::getDirection, &JHybridHanzioProgressiveBlurViewSpec::setDirection);
       clazz.registerHybridProperty("startOffset", &JHybridHanzioProgressiveBlurViewSpec::getStartOffset, &JHybridHanzioProgressiveBlurViewSpec::setStartOffset);
       clazz.registerHybridProperty("downsampleFactor", &JHybridHanzioProgressiveBlurViewSpec::getDownsampleFactor, &JHybridHanzioProgressiveBlurViewSpec::setDownsampleFactor);
       clazz.registerHybridProperty("reducedTransparencyFallbackColor", &JHybridHanzioProgressiveBlurViewSpec::getReducedTransparencyFallbackColor, &JHybridHanzioProgressiveBlurViewSpec::setReducedTransparencyFallbackColor);
       clazz.registerHybridProperty("overlayColor", &JHybridHanzioProgressiveBlurViewSpec::getOverlayColor, &JHybridHanzioProgressiveBlurViewSpec::setOverlayColor);
+      clazz.registerHybridProperty("fadeOverlay", &JHybridHanzioProgressiveBlurViewSpec::getFadeOverlay, &JHybridHanzioProgressiveBlurViewSpec::setFadeOverlay);
       clazz.registerHybridProperty("materialTint", &JHybridHanzioProgressiveBlurViewSpec::getMaterialTint, &JHybridHanzioProgressiveBlurViewSpec::setMaterialTint);
       clazz.registerHybridProperty("materialSaturation", &JHybridHanzioProgressiveBlurViewSpec::getMaterialSaturation, &JHybridHanzioProgressiveBlurViewSpec::setMaterialSaturation);
       clazz.registerHybridProperty("materialRadius", &JHybridHanzioProgressiveBlurViewSpec::getMaterialRadius, &JHybridHanzioProgressiveBlurViewSpec::setMaterialRadius);
@@ -95,6 +97,15 @@ namespace margelo::nitro::hanzio::blur {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jdouble /* blurAmount */)>("setBlurAmount");
     __method(_javaPart, CxxPart::getClass(), blurAmount);
   }
+  jni::local_ref<JOptional<jni::JDouble>> JHybridHanzioProgressiveBlurViewSpec::getBlurRadius() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptional<jni::JDouble>>()>("getBlurRadius");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioProgressiveBlurViewSpec::setBlurRadius(const jni::local_ref<JOptional<jni::JDouble>>& blurRadius) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<jni::JDouble>> /* blurRadius */)>("setBlurRadius");
+    __method(_javaPart, CxxPart::getClass(), blurRadius);
+  }
   jni::local_ref<jni::JString> JHybridHanzioProgressiveBlurViewSpec::getDirection() {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<jni::JString>()>("getDirection");
     auto __result = __method(_javaPart, CxxPart::getClass());
@@ -139,6 +150,15 @@ namespace margelo::nitro::hanzio::blur {
   void JHybridHanzioProgressiveBlurViewSpec::setOverlayColor(const jni::local_ref<JOptional<jni::JDouble>>& overlayColor) {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<jni::JDouble>> /* overlayColor */)>("setOverlayColor");
     __method(_javaPart, CxxPart::getClass(), overlayColor);
+  }
+  jboolean JHybridHanzioProgressiveBlurViewSpec::getFadeOverlay() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jboolean()>("getFadeOverlay");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioProgressiveBlurViewSpec::setFadeOverlay(jboolean fadeOverlay) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jboolean /* fadeOverlay */)>("setFadeOverlay");
+    __method(_javaPart, CxxPart::getClass(), fadeOverlay);
   }
   jdouble JHybridHanzioProgressiveBlurViewSpec::getMaterialTint() {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jdouble()>("getMaterialTint");

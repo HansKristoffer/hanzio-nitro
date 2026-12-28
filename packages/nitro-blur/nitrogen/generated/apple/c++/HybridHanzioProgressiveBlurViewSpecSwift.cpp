@@ -34,6 +34,14 @@ namespace margelo::nitro::hanzio::blur {
     return _swiftPart.setBlurAmount(blurAmount);
   }
 
+  swift::Optional<double> HybridHanzioProgressiveBlurViewSpecSwift::getBlurRadius() {
+    return _swiftPart.getBlurRadius();
+  }
+
+  void HybridHanzioProgressiveBlurViewSpecSwift::setBlurRadius(const swift::Optional<double>& blurRadius) {
+    return _swiftPart.setBlurRadius(blurRadius);
+  }
+
   swift::String HybridHanzioProgressiveBlurViewSpecSwift::getDirection() {
     return _swiftPart.getDirection();
   }
@@ -72,6 +80,14 @@ namespace margelo::nitro::hanzio::blur {
 
   void HybridHanzioProgressiveBlurViewSpecSwift::setOverlayColor(const swift::Optional<double>& overlayColor) {
     return _swiftPart.setOverlayColor(overlayColor);
+  }
+
+  bool HybridHanzioProgressiveBlurViewSpecSwift::getFadeOverlay() {
+    return _swiftPart.getFadeOverlay();
+  }
+
+  void HybridHanzioProgressiveBlurViewSpecSwift::setFadeOverlay(bool fadeOverlay) {
+    return _swiftPart.setFadeOverlay(fadeOverlay);
   }
 
   double HybridHanzioProgressiveBlurViewSpecSwift::getMaterialTint() {
@@ -122,11 +138,13 @@ namespace margelo::nitro::hanzio::blur {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerHybridProperty("blurType", &HybridHanzioProgressiveBlurViewSpecSwift::getBlurType, &HybridHanzioProgressiveBlurViewSpecSwift::setBlurType);
       clazz.registerHybridProperty("blurAmount", &HybridHanzioProgressiveBlurViewSpecSwift::getBlurAmount, &HybridHanzioProgressiveBlurViewSpecSwift::setBlurAmount);
+      clazz.registerHybridProperty("blurRadius", &HybridHanzioProgressiveBlurViewSpecSwift::getBlurRadius, &HybridHanzioProgressiveBlurViewSpecSwift::setBlurRadius);
       clazz.registerHybridProperty("direction", &HybridHanzioProgressiveBlurViewSpecSwift::getDirection, &HybridHanzioProgressiveBlurViewSpecSwift::setDirection);
       clazz.registerHybridProperty("startOffset", &HybridHanzioProgressiveBlurViewSpecSwift::getStartOffset, &HybridHanzioProgressiveBlurViewSpecSwift::setStartOffset);
       clazz.registerHybridProperty("downsampleFactor", &HybridHanzioProgressiveBlurViewSpecSwift::getDownsampleFactor, &HybridHanzioProgressiveBlurViewSpecSwift::setDownsampleFactor);
       clazz.registerHybridProperty("reducedTransparencyFallbackColor", &HybridHanzioProgressiveBlurViewSpecSwift::getReducedTransparencyFallbackColor, &HybridHanzioProgressiveBlurViewSpecSwift::setReducedTransparencyFallbackColor);
       clazz.registerHybridProperty("overlayColor", &HybridHanzioProgressiveBlurViewSpecSwift::getOverlayColor, &HybridHanzioProgressiveBlurViewSpecSwift::setOverlayColor);
+      clazz.registerHybridProperty("fadeOverlay", &HybridHanzioProgressiveBlurViewSpecSwift::getFadeOverlay, &HybridHanzioProgressiveBlurViewSpecSwift::setFadeOverlay);
       clazz.registerHybridProperty("materialTint", &HybridHanzioProgressiveBlurViewSpecSwift::getMaterialTint, &HybridHanzioProgressiveBlurViewSpecSwift::setMaterialTint);
       clazz.registerHybridProperty("materialSaturation", &HybridHanzioProgressiveBlurViewSpecSwift::getMaterialSaturation, &HybridHanzioProgressiveBlurViewSpecSwift::setMaterialSaturation);
       clazz.registerHybridProperty("materialRadius", &HybridHanzioProgressiveBlurViewSpecSwift::getMaterialRadius, &HybridHanzioProgressiveBlurViewSpecSwift::setMaterialRadius);
