@@ -75,7 +75,9 @@ internal class HeaderButtonsView(context: Context) : View(context) {
       entries = ordered.map { addEntry(toolbar, it.id) }
     }
     val color = tint ?: themeColor(toolbar, android.R.attr.textColorPrimary, Color.BLACK)
-    ordered.zip(entries) { button, entry -> style(toolbar, entry, button, color) }
+    ordered.zip(entries) { button, entry ->
+      style(toolbar, entry, button, parseColorOrNull(button.tintColor) ?: color)
+    }
   }
 
   private fun addEntry(toolbar: Toolbar, id: String): Entry {

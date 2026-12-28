@@ -25,10 +25,10 @@ namespace margelo::nitro::hanzio::ui {
   struct JHeaderButton final : public jni::JavaClass<JHeaderButton> {
     static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/hanzio/ui/HeaderButton;";
 
-    static jni::local_ref<JHeaderButton> create(jni::alias_ref<jni::JString> id, jni::alias_ref<jni::JString> title, jni::alias_ref<jni::JString> systemImage, jni::alias_ref<jni::JString> androidIcon, jboolean leading, jboolean separate, jboolean prominent, jboolean disabled, jni::alias_ref<jni::JArrayClass<JMenuItem>> menu) {
+    static jni::local_ref<JHeaderButton> create(jni::alias_ref<jni::JString> id, jni::alias_ref<jni::JString> title, jni::alias_ref<jni::JString> systemImage, jni::alias_ref<jni::JString> androidIcon, jboolean leading, jboolean separate, jboolean prominent, jboolean disabled, jni::alias_ref<jni::JString> tintColor, jni::alias_ref<jni::JArrayClass<JMenuItem>> menu) {
       static const auto clazz = javaClassStatic();
-      static const auto create = clazz->getStaticMethod<JHeaderButton(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jboolean, jboolean, jboolean, jboolean, jni::alias_ref<jni::JArrayClass<JMenuItem>>)>("fromCpp");
-      return create(clazz, id, title, systemImage, androidIcon, leading, separate, prominent, disabled, menu);
+      static const auto create = clazz->getStaticMethod<JHeaderButton(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jboolean, jboolean, jboolean, jboolean, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JMenuItem>>)>("fromCpp");
+      return create(clazz, id, title, systemImage, androidIcon, leading, separate, prominent, disabled, tintColor, menu);
     }
 
     jni::local_ref<jni::JString> getId() const {
@@ -68,6 +68,11 @@ namespace margelo::nitro::hanzio::ui {
 
     jboolean getDisabled() const {
       static const auto field = javaClassStatic()->getField<jboolean>("disabled");
+      return getFieldValue(field);
+    }
+
+    jni::local_ref<jni::JString> getTintColor() const {
+      static const auto field = javaClassStatic()->getField<jni::JString>("tintColor");
       return getFieldValue(field);
     }
 

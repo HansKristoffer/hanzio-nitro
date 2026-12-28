@@ -171,6 +171,8 @@ On iOS 26 and later the system draws the glass and morphs it when you move betwe
 
 `androidIcon` is the `d` attribute of a 24×24 SVG, like the ones on [Google Fonts Icons](https://fonts.google.com/icons). Without an icon the button shows its title.
 
+`tintColor` on `<HeaderButtons>` colors all icons. A button can have its own, such as a close button in the text color next to a Save button in your accent color. A disabled `prominent` button is drawn as a normal one until it is enabled.
+
 ### Large title, search and pull to refresh
 
 `<HeaderBar>` sets up the header of a `nitro-ui-navigation` stack. Render it once per screen, after the scroll view.

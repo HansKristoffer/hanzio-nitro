@@ -43,6 +43,9 @@ data class HeaderButton(
   val disabled: Boolean,
   @DoNotStrip
   @Keep
+  val tintColor: String,
+  @DoNotStrip
+  @Keep
   val menu: Array<MenuItem>
 ) {
   override fun equals(other: Any?): Boolean {
@@ -56,6 +59,7 @@ data class HeaderButton(
       && this.separate == other.separate
       && this.prominent == other.prominent
       && this.disabled == other.disabled
+      && this.tintColor == other.tintColor
       && this.menu.contentDeepEquals(other.menu)
   }
 
@@ -68,6 +72,7 @@ data class HeaderButton(
     result = 31 * result + this.separate.hashCode()
     result = 31 * result + this.prominent.hashCode()
     result = 31 * result + this.disabled.hashCode()
+    result = 31 * result + this.tintColor.hashCode()
     result = 31 * result + this.menu.contentDeepHashCode()
     return result
   }
@@ -80,8 +85,8 @@ data class HeaderButton(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(id: String, title: String, systemImage: String, androidIcon: String, leading: Boolean, separate: Boolean, prominent: Boolean, disabled: Boolean, menu: Array<MenuItem>): HeaderButton {
-      return HeaderButton(id, title, systemImage, androidIcon, leading, separate, prominent, disabled, menu)
+    private fun fromCpp(id: String, title: String, systemImage: String, androidIcon: String, leading: Boolean, separate: Boolean, prominent: Boolean, disabled: Boolean, tintColor: String, menu: Array<MenuItem>): HeaderButton {
+      return HeaderButton(id, title, systemImage, androidIcon, leading, separate, prominent, disabled, tintColor, menu)
     }
   }
 }

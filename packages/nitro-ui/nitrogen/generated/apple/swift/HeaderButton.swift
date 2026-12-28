@@ -18,9 +18,10 @@ public struct HeaderButton: Equatable, Hashable, Sendable {
   public let separate: Bool
   public let prominent: Bool
   public let disabled: Bool
+  public let tintColor: String
   public let menu: [MenuItem]
 
-  public init(id: String, title: String, systemImage: String, androidIcon: String, leading: Bool, separate: Bool, prominent: Bool, disabled: Bool, menu: [MenuItem]) {
+  public init(id: String, title: String, systemImage: String, androidIcon: String, leading: Bool, separate: Bool, prominent: Bool, disabled: Bool, tintColor: String, menu: [MenuItem]) {
     self.id = id
     self.title = title
     self.systemImage = systemImage
@@ -29,12 +30,13 @@ public struct HeaderButton: Equatable, Hashable, Sendable {
     self.separate = separate
     self.prominent = prominent
     self.disabled = disabled
+    self.tintColor = tintColor
     self.menu = menu
   }
 
   @_spi(NitroCxx)
-  public static func init_cxx(_ id: String, _ title: String, _ systemImage: String, _ androidIcon: String, _ leading: Bool, _ separate: Bool, _ prominent: Bool, _ disabled: Bool, _ menu: [MenuItem]) -> Self {
-    return Self(id: id, title: title, systemImage: systemImage, androidIcon: androidIcon, leading: leading, separate: separate, prominent: prominent, disabled: disabled, menu: menu)
+  public static func init_cxx(_ id: String, _ title: String, _ systemImage: String, _ androidIcon: String, _ leading: Bool, _ separate: Bool, _ prominent: Bool, _ disabled: Bool, _ tintColor: String, _ menu: [MenuItem]) -> Self {
+    return Self(id: id, title: title, systemImage: systemImage, androidIcon: androidIcon, leading: leading, separate: separate, prominent: prominent, disabled: disabled, tintColor: tintColor, menu: menu)
   }
 
   @_spi(NitroCxx)
@@ -75,6 +77,11 @@ public struct HeaderButton: Equatable, Hashable, Sendable {
   @_spi(NitroCxx)
   public borrowing func getDisabled_cxx() -> Bool {
     return self.disabled
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getTintColor_cxx() -> String {
+    return self.tintColor
   }
 
   @_spi(NitroCxx)

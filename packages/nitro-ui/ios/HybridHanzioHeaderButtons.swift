@@ -56,14 +56,12 @@ private final class HeaderButtonItems {
     let title: String
     let systemImage: String
     let separate: Bool
-    let prominent: Bool
     let hasMenu: Bool
 
     init(_ button: HeaderButton) {
       title = button.title
       systemImage = button.systemImage
       separate = button.separate
-      prominent = button.prominent
       hasMenu = !button.menu.isEmpty
     }
   }
@@ -87,7 +85,7 @@ private final class HeaderButtonItems {
   }
 
   var tintColor: UIColor? {
-    didSet { for entry in items.values { entry.item.tintColor = tintColor } }
+    didSet { apply() }
   }
 
   deinit {
@@ -114,7 +112,7 @@ private final class HeaderButtonItems {
       let shape = Shape(button)
       let kept = items[button.id].flatMap { $0.shape == shape ? $0.item : nil }
       let item = kept ?? makeItem(button)
-      item.isEnabled = !button.disabled
+      style(item, for: button)
       next[button.id] = (shape, item)
     }
     items = next
@@ -154,14 +152,26 @@ private final class HeaderButtonItems {
       item = UIBarButtonItem(title: title, image: image, menu: menu)
     }
     item.accessibilityLabel = button.title
-    item.tintColor = tintColor
-    if button.prominent { item.style = .done }
     if #available(iOS 26.0, *) {
       item.identifier = id
       item.sharesBackground = !button.separate
-      if button.prominent { item.style = .prominent }
     }
     return item
+  }
+
+  private func style(_ item: UIBarButtonItem, for button: HeaderButton) {
+    item.isEnabled = !button.disabled
+    item.tintColor = button.tintColor.isEmpty ? tintColor : hanzioCssColor(button.tintColor)
+    // iOS keeps the color behind a disabled prominent button, which then looks like it works.
+    guard button.prominent, !button.disabled else {
+      item.style = .plain
+      return
+    }
+    if #available(iOS 26.0, *) {
+      item.style = .prominent
+    } else {
+      item.style = .done
+    }
   }
 
   private func menuElements(for id: String) -> [UIMenuElement] {
