@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.view.ViewGroup.LayoutParams
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
@@ -165,6 +167,8 @@ class HybridHanzioWebView private constructor(
 
     override fun constructor(): HybridHanzioWebView {
       val webView = WebView(AndroidHost.context)
+      // With the default WRAP_CONTENT, Android gives pages a viewport height of 0, so `100vh` is 0 too.
+      webView.layoutParams = LayoutParams(MATCH_PARENT, MATCH_PARENT)
       return HybridHanzioWebView(webView, ViewState(webView))
     }
   }

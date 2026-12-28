@@ -144,7 +144,8 @@ export function WebView({
         onLoadEnd={onLoadEnd}
         onLoadError={onError}
         onTerminate={onTerminate}
-        layout={{ flex: 1 }}
+        // `flex: 1` would only work if the caller made the wrapper a flex box.
+        layout={{ width: '100%', height: '100%' }}
       />
     </View>
   );

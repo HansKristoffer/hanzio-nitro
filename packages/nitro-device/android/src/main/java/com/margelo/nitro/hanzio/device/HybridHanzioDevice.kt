@@ -1,11 +1,13 @@
 package com.margelo.nitro.hanzio.device
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Network
@@ -38,6 +40,10 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
 
   private fun vibrate(durationMs: Long, amplitude: Int) {
     val ctx = currentActivity ?: appContext ?: return
+    if (ctx.checkSelfPermission(Manifest.permission.VIBRATE) != PackageManager.PERMISSION_GRANTED) {
+      Log.w("HanzioDevice", "Haptics need android.permission.VIBRATE in the app's AndroidManifest.xml")
+      return
+    }
     val vibrator =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val manager = ctx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager

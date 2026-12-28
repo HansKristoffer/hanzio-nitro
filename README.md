@@ -45,6 +45,23 @@ Register each native package in your app's `app.json` under `modules` (if NitroU
 bun run nitro-ui prepare
 ```
 
+### Android haptics
+
+NitroUI modules can't add permissions to your app, so add this one to `AndroidManifest.xml`. Without it, haptics do nothing and log a warning.
+
+```xml
+<uses-permission android:name="android.permission.VIBRATE" />
+```
+
+### Tailwind
+
+Tailwind skips `node_modules`, so `<Sheet>` loses part of its layout unless you point it at `nitro-kit`. The path is relative to your CSS file:
+
+```css
+@import "@nucss/tailwind";
+@source "../node_modules/@hanskristoffer/nitro-kit/src";
+```
+
 ### iOS `AppDelegate` / `SceneDelegate` wiring (optional, for deep links & APNs)
 
 ```swift
