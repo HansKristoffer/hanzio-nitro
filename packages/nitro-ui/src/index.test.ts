@@ -80,6 +80,9 @@ describe('@hanskristoffer/nitro-ui', () => {
       ['more', 'More', false, true],
     ]);
     expect(buttons[1]?.menu.map((item) => item.id)).toEqual(['del']);
+    expect(buttons[0]?.tintColor).toBe('');
+    const [close] = normalizeHeaderButtons([{ id: 'x', title: 'Close', tintColor: '#111' }]);
+    expect(close?.tintColor).toBe('#111');
   });
 
   test('utility helpers no-op cleanly outside native host', () => {

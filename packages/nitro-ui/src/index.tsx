@@ -88,9 +88,11 @@ export interface HeaderButtonInput {
   placement?: 'left' | 'right';
   /** iOS 26+: gives the button its own piece of glass. Neighbours share one by default. */
   separate?: boolean;
-  /** iOS: emphasizes the main action. */
+  /** iOS: emphasizes the main action, but not while it is disabled. */
   prominent?: boolean;
   disabled?: boolean;
+  /** CSS color of this button's icon. Defaults to the `tintColor` of `<HeaderButtons>`. */
+  tintColor?: string;
   onPress?: () => void;
   /** Opens a native menu when tapped, in place of `onPress`. */
   menu?: MenuItemInput[];
@@ -130,6 +132,7 @@ export function normalizeHeaderButtons(buttons: HeaderButtonInput[]): HeaderButt
       separate: Boolean(button.separate),
       prominent: Boolean(button.prominent),
       disabled: Boolean(button.disabled),
+      tintColor: button.tintColor ?? '',
       menu: normalizeMenuItems(button.menu ?? []),
     });
   }
@@ -179,7 +182,7 @@ export interface MenuButtonProps extends SharedViewProps {
 export interface HeaderButtonsProps {
   /** From left to right. */
   buttons: HeaderButtonInput[];
-  /** CSS color of the icons. Defaults to the header's own color. */
+  /** CSS color of the icons, except those with their own. Defaults to the header's color. */
   tintColor?: string;
 }
 

@@ -37,6 +37,7 @@ export interface HeaderButton {
   readonly separate: boolean;
   readonly prominent: boolean;
   readonly disabled: boolean;
+  readonly tintColor: string;
   readonly menu: MenuItem[];
 }
 

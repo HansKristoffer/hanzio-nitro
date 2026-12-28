@@ -232,7 +232,21 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
 
   // MARK: - Keychain Secure Storage
 
+  /// Apps read their session on every request, and each Keychain read goes to another process.
+  private static var secureItems: [String: String] = [:]
+  private static let secureItemsLock = NSLock()
+
+  private static func rememberSecureItem(_ value: String?, for key: String) {
+    secureItemsLock.lock()
+    defer { secureItemsLock.unlock() }
+    secureItems[key] = value
+  }
+
   func getSecureItem(key: String) throws -> String? {
+    Self.secureItemsLock.lock()
+    let known = Self.secureItems[key]
+    Self.secureItemsLock.unlock()
+    if let known { return known }
     let query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: keychainService,
@@ -243,9 +257,12 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
     var item: CFTypeRef?
     let status = SecItemCopyMatching(query as CFDictionary, &item)
     guard status == errSecSuccess, let data = item as? Data else {
+      // Not remembered: the Keychain also has nothing to give before the phone's first unlock.
       return nil
     }
-    return String(data: data, encoding: .utf8)
+    let value = String(data: data, encoding: .utf8)
+    Self.rememberSecureItem(value, for: key)
+    return value
   }
 
   /// Throws when the value could not be stored, and then keeps the old one.
@@ -264,6 +281,7 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
       status = SecItemAdd(query.merging(attributes) { $1 } as CFDictionary, nil)
     }
     guard status == errSecSuccess else { throw Self.keychainError("write to", status) }
+    Self.rememberSecureItem(value, for: key)
   }
 
   func deleteSecureItem(key: String) throws {
@@ -276,6 +294,7 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
     guard status == errSecSuccess || status == errSecItemNotFound else {
       throw Self.keychainError("remove from", status)
     }
+    Self.rememberSecureItem(nil, for: key)
   }
 
   private static func keychainError(_ action: String, _ status: OSStatus) -> NSError {
