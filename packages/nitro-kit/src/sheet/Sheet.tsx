@@ -1,5 +1,6 @@
 import type { ScrollEvent } from '@nucss/core';
 import type { ViewRef } from 'nitro-ui-renderer';
+import type { ScrollView as NativeScrollView } from 'nitro-ui-renderer/hybrids';
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Pressable } from '../Pressable';
 import { cn, isNitroRuntimeAvailable } from '../runtime';
@@ -74,6 +75,7 @@ function NativeSheet({
   const keyboard = useKeyboardInset();
   const panelRef = useRef<ViewRef | null>(null);
   const backdropRef = useRef<ViewRef | null>(null);
+  const scrollRef = useRef<NativeScrollView | null>(null);
   const scrollOffsetY = useRef(0);
   const dismissingRef = useRef(false);
   const onCloseRef = useRef(onClose);
@@ -128,9 +130,18 @@ function NativeSheet({
     const pan = new PanGestureRecognizer();
     pan.gestureRecognizerShouldBegin = (recognizer, view) => {
       if (dismissingRef.current) return false;
-      const { x, y } = recognizer.translation(view);
+      const moved = recognizer.translation(view);
+      // iOS can ask before the translation has a value. The velocity already has the direction then.
+      const { x, y } = moved.x === 0 && moved.y === 0 ? recognizer.velocity(view) : moved;
       return shouldDragSheet(x, y, scrollOffsetY.current);
     };
+
+    // On iOS the ScrollView's own pan would otherwise win and rubber-band the content instead.
+    // NitroUI before 0.7 can't relate gestures, so there the sheet only closes from its header.
+    if ('shouldBeRequiredToFailBy' in pan) {
+      pan.shouldBeRequiredToFailBy = (_: unknown, other: unknown) =>
+        other === (scrollRef.current as { panGestureRecognizer?: unknown } | null)?.panGestureRecognizer;
+    }
 
     pan.onPan = (recognizer, view) => {
       if (dismissingRef.current) return;
@@ -222,6 +233,7 @@ function NativeSheet({
 
         {scrollable ? (
           <ScrollView
+            ref={scrollRef}
             showsVerticalScrollIndicator={false}
             contentInsetAdjustmentBehavior="never"
             onScroll={handleScroll}
