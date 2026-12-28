@@ -57,6 +57,7 @@ final class HeaderBarView: UIView, UISearchResultsUpdating {
   private var search: UISearchController?
   private var lastSearch = ""
   private var didExpand = false
+  private var expandsOnLayout = false
 
   init() {
     super.init(frame: .zero)
@@ -78,8 +79,19 @@ final class HeaderBarView: UIView, UISearchResultsUpdating {
     super.didMoveToWindow()
     guard window != nil, largeTitle, !didExpand else { return }
     didExpand = true
-    // The scroll view gets its frame later in this pass.
+    // The scroll view gets its frame later in this pass, just before `layoutSubviews`.
+    expandsOnLayout = true
+    setNeedsLayout()
+    // In case it has no frame by then.
     DispatchQueue.main.async { [weak self] in self?.expandLargeTitle() }
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    guard expandsOnLayout else { return }
+    expandsOnLayout = false
+    // Before the first frame is drawn, so the title does not jump from small to large.
+    expandLargeTitle()
   }
 
   /// Starts the screen at its top with the title large.
