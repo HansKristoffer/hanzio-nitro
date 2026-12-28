@@ -1,6 +1,6 @@
 {
   "name": "@hanskristoffer/nitro-blur",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Cross-platform native blur, progressive blur, vibrancy, and Liquid Glass views for NitroUI (iOS UIVisualEffectView/UIGlassEffect, Android RenderEffect/AGSL RuntimeShader).",
   "type": "module",
   "license": "MIT",
