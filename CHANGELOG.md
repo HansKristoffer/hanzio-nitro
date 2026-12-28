@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.5.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.4.0...v0.5.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **kit:** nitro-kit and nitro-webview need @nucss/nitro-ui. nucss has deprecated @nucss/core.
+
+### Features
+
+* **kit:** use @nucss/nitro-ui instead of @nucss/core ([5769fdb](https://github.com/HansKristoffer/hanzio-nitro/commit/5769fdb160c7a11feb08fb4cf57fa7f6c56e7d10))
+* **ui:** give header buttons their own color ([dd30a81](https://github.com/HansKristoffer/hanzio-nitro/commit/dd30a813999e1586bfef6a9b2ab58dfdd1673739))
+* **ui:** give header buttons their own color ([bb88bef](https://github.com/HansKristoffer/hanzio-nitro/commit/bb88befe5ec3862f781d882746a4588caa87c586))
+
+
+### Bug Fixes
+
+* **kit:** close sheets on iOS when their content is dragged down ([03e6473](https://github.com/HansKristoffer/hanzio-nitro/commit/03e6473fe0ee1995876b067a184a31984f0e8f15))
+* **ui:** show large titles from the first frame on iOS ([8959cc0](https://github.com/HansKristoffer/hanzio-nitro/commit/8959cc0a8db891a5f1878a99aaa0c3de711bba7d))
+* **ui:** show large titles from the first frame on iOS ([99dd65c](https://github.com/HansKristoffer/hanzio-nitro/commit/99dd65ca3dbd04365081ec73989991e24745bb8e))
+* **ui:** use a current search icon in Android headers ([c1086c1](https://github.com/HansKristoffer/hanzio-nitro/commit/c1086c1e0cbb9fd26c092e31d191da9e2ab8cab4))
+* **ui:** use a current search icon in Android headers ([636a197](https://github.com/HansKristoffer/hanzio-nitro/commit/636a197d715aa44264781e8a3fbdd191d4835834))
+
+
+### Performance Improvements
+
+* **device:** read secure items from the Keychain once on iOS ([4d3d7b3](https://github.com/HansKristoffer/hanzio-nitro/commit/4d3d7b3f8fa7b2c312d1e89be6c3c65461a288ee))
+
 ## [0.4.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.3.0...v0.4.0) (2026-12-28)
 
 
