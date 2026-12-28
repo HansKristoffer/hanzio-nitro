@@ -1,4 +1,4 @@
-import type { ImageProps } from '@nucss/core';
+import type { ImageProps } from '@nucss/nitro-ui';
 import type { ImageLoader } from 'nitro-ui-renderer/hybrids';
 import { useMemo } from 'react';
 import { isNitroRuntimeAvailable } from './runtime';
@@ -81,7 +81,7 @@ export function RemoteImage({ uri, cacheKey, fallback, recyclingKey, ...rest }: 
 
   if (!loader || !isNitroRuntimeAvailable()) return null;
 
-  const { Image } = require('@nucss/core') as typeof import('@nucss/core');
+  const { Image } = require('@nucss/nitro-ui') as typeof import('@nucss/nitro-ui');
 
   return (
     <Image
