@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.3.0...v0.4.0) (2026-12-28)
+
+
+### Features
+
+* **ui:** add HeaderBar, switch, date picker, text field and pull to refresh ([7396172](https://github.com/HansKristoffer/hanzio-nitro/commit/73961727efc3ce7ed34a6bb31c24bcc528780f19))
+* **ui:** add native header, switch, date picker, text field and pull to refresh ([53a744a](https://github.com/HansKristoffer/hanzio-nitro/commit/53a744a5271fde93d35b6ce20a9f3f62aa335465))
+
+
+### Bug Fixes
+
+* **device:** don't crash on haptics without the vibrate permission ([c4a3961](https://github.com/HansKristoffer/hanzio-nitro/commit/c4a39611a828cf61758dcc5bfded67d3e1150bf4))
+* **kit:** let sheets scroll and keep the backdrop behind them ([a5a2efb](https://github.com/HansKristoffer/hanzio-nitro/commit/a5a2efb28cf189dc081dbf90fc3e984d0dd53e74))
+* make web views, sheets and haptics work in a real Android app ([7587a8d](https://github.com/HansKristoffer/hanzio-nitro/commit/7587a8d7bc335d9021721330cc8b925645b5d957))
+* **webview:** show pages that use the full height ([eec58bb](https://github.com/HansKristoffer/hanzio-nitro/commit/eec58bbf48a445a96741e79205ca22b72cadde13))
+
 ## [0.3.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.2.0...v0.3.0) (2026-12-28)
 
 
