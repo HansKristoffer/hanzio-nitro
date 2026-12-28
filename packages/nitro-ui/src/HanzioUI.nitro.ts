@@ -9,6 +9,11 @@ export * from '#nitro/HanzioSymbolIconView';
 export * from '#nitro/HanzioSegmentedControlView';
 export * from '#nitro/HanzioActivityIndicatorView';
 export * from '#nitro/HanzioSwipeActionsView';
+export * from '#nitro/HanzioHeaderBar';
+export * from '#nitro/HanzioRefreshControlView';
+export * from '#nitro/HanzioSwitchView';
+export * from '#nitro/HanzioDatePickerView';
+export * from '#nitro/HanzioTextFieldView';
 export * from '#nitro/HanzioUITools';
 
 export interface MenuItem {
@@ -102,6 +107,82 @@ export declare class HanzioHeaderButtons extends View {
   tintColor: string;
   setOnPress(listener?: (id: string) => void): void;
   setOnSelect(listener?: (id: string, itemId: string) => void): void;
+}
+
+/**
+ * Adds a large title, a subtitle and a search field to the native header of the screen it is
+ * rendered in. Draws nothing itself.
+ */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioHeaderBar' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioHeaderBar' } })
+export declare class HanzioHeaderBar extends View {
+  public constructor();
+  viewController: ViewController | undefined;
+  largeTitle: boolean;
+  subtitle: string;
+  /** Empty means no search field. */
+  searchPlaceholder: string;
+  setOnSearchChange(listener?: (text: string) => void): void;
+}
+
+/** Pull to refresh (`UIRefreshControl`) for the scroll view it is rendered in. Draws nothing itself. */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioRefreshControlView' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioRefreshControlView' } })
+export declare class HanzioRefreshControlView extends View {
+  public constructor();
+  refreshing: boolean;
+  tintColor: string;
+  setOnRefresh(listener?: () => void): void;
+}
+
+/** Native on/off switch (`UISwitch` on iOS, `Switch` on Android). */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioSwitchView' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioSwitchView' } })
+export declare class HanzioSwitchView extends View {
+  public constructor();
+  value: boolean;
+  disabled: boolean;
+  tintColor: string;
+  accessibilityTitle: string;
+  setOnValueChange(listener?: (value: boolean) => void): void;
+}
+
+/** Native date picker (`UIDatePicker` on iOS, `DatePicker` and its dialog on Android). */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioDatePickerView' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioDatePickerView' } })
+export declare class HanzioDatePickerView extends View {
+  public constructor();
+  /** Milliseconds since 1970, like `Date.getTime()`. */
+  value: number;
+  minimumValue: number | undefined;
+  maximumValue: number | undefined;
+  /** `compact` or `inline`. */
+  display: string;
+  tintColor: string;
+  accessibilityTitle: string;
+  setOnValueChange(listener?: (value: number) => void): void;
+}
+
+/** Native single-line text field with the keyboard and autofill options of the platform. */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioTextFieldView' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioTextFieldView' } })
+export declare class HanzioTextFieldView extends View {
+  public constructor();
+  value: string;
+  placeholder: string;
+  secure: boolean;
+  keyboardType: string;
+  contentType: string;
+  autoCapitalize: string;
+  autoCorrect: boolean;
+  returnKey: string;
+  disabled: boolean;
+  fontSize: number;
+  textColor: string;
+  accessibilityTitle: string;
+  setOnChangeText(listener?: (text: string) => void): void;
+  setOnSubmit(listener?: () => void): void;
+  focus(): void;
 }
 
 /** Hardware-tinted cached SF Symbol rendered in a single native view. */

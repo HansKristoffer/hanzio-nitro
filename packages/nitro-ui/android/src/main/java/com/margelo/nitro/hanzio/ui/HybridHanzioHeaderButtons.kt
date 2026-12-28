@@ -10,7 +10,6 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.view.Menu
 import android.view.View
-import android.view.ViewGroup
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toolbar
@@ -49,7 +48,7 @@ internal class HeaderButtonsView(context: Context) : View(context) {
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
-    toolbar = findToolbar()
+    toolbar = findHeaderToolbar()
     update()
   }
 
@@ -57,17 +56,6 @@ internal class HeaderButtonsView(context: Context) : View(context) {
     clear()
     toolbar = null
     super.onDetachedFromWindow()
-  }
-
-  private fun findToolbar(): Toolbar? {
-    var ancestor = parent
-    while (ancestor is ViewGroup) {
-      for (i in 0 until ancestor.childCount) {
-        (ancestor.getChildAt(i) as? Toolbar)?.let { return it }
-      }
-      ancestor = ancestor.parent
-    }
-    return null
   }
 
   private fun clear() {

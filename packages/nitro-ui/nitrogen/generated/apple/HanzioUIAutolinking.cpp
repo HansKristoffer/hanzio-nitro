@@ -12,6 +12,11 @@
 #include <HanzioUI/private/HybridHanzioContextMenuViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioMenuButtonSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioHeaderButtonsSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioHeaderBarSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioRefreshControlViewSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioSwitchViewSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioDatePickerViewSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioTextFieldViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioSymbolIconViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioSegmentedControlViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioActivityIndicatorViewSpecSwift.hpp>
@@ -27,6 +32,11 @@ namespace margelo::nitro::hanzio::ui {
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioContextMenuView", HybridHanzioContextMenuViewSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioMenuButton", HybridHanzioMenuButtonSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioHeaderButtons", HybridHanzioHeaderButtonsSpecSwift::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioHeaderBar", HybridHanzioHeaderBarSpecSwift::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioRefreshControlView", HybridHanzioRefreshControlViewSpecSwift::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSwitchView", HybridHanzioSwitchViewSpecSwift::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioDatePickerView", HybridHanzioDatePickerViewSpecSwift::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioTextFieldView", HybridHanzioTextFieldViewSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSymbolIconView", HybridHanzioSymbolIconViewSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSegmentedControlView", HybridHanzioSegmentedControlViewSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioActivityIndicatorView", HybridHanzioActivityIndicatorViewSpecSwift::Class::get());

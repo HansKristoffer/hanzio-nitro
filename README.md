@@ -12,7 +12,7 @@ Shared NitroUI native modules and `@nucss/core` utilities across mobile apps. Sm
 | [`@hanskristoffer/nitro-photos`](packages/nitro-photos) | Native single-image picker (`PHPickerViewController` on iOS) returning `{ uri, base64, width, height, mimeType }`, with `quality`, `maxDimension` and `includeBase64` options. | PhotosUI |
 | [`@hanskristoffer/nitro-apple-auth`](packages/nitro-apple-auth) | Native Sign in with Apple (`ASAuthorizationController` on iOS; `isAvailable() === false` on Android). | AuthenticationServices |
 | [`@hanskristoffer/nitro-widgets`](packages/nitro-widgets) | iOS WidgetKit App Group JSON bridge (off-main-thread deduplicated `setWidgetData`, `hasInstalledWidget`, `reloadWidgets`) and generic `ActivityKit` Live Activities (`startLiveActivity`, `updateLiveActivity`, `endLiveActivity`, `endAllLiveActivities`, `dismissEndedLiveActivities`, APNs push token & push-to-start listeners) with Unix-ms APNs-safe timestamps and a standalone `HanzioWidgetModels` SwiftPM target for Widget Extensions. | WidgetKit, ActivityKit |
-| [`@hanskristoffer/nitro-ui`](packages/nitro-ui) | Native OS UI controls & sheets: `<ModalScreen>` (`UISheetPresentationController` with fractional `detents`), `<ContextMenuView>`, `<MenuButton>`, `<HeaderButtons>`, `<SymbolIconView>` (cached SF Symbols + `preloadSymbols`), `<SwipeActionsView>`, `<SegmentedControlView>`, `<ActivityIndicatorView>`, `dismissKeyboard`, and full-screen pinch-zoom `presentImageViewer`. | UIKit |
+| [`@hanskristoffer/nitro-ui`](packages/nitro-ui) | Native OS UI controls & sheets: `<ModalScreen>` (`UISheetPresentationController` with fractional `detents`), `<ContextMenuView>`, `<MenuButton>`, `<HeaderButtons>`, `<HeaderBar>` (large title, subtitle and search field), `<SwitchView>`, `<DatePickerView>`, `<TextFieldView>`, `<RefreshControlView>`, `<SymbolIconView>` (cached SF Symbols + `preloadSymbols`), `<SwipeActionsView>`, `<SegmentedControlView>`, `<ActivityIndicatorView>`, `dismissKeyboard`, and full-screen pinch-zoom `presentImageViewer`. | UIKit |
 | [`@hanskristoffer/nitro-qr`](packages/nitro-qr) | Opt-in native QR/barcode scanner `<QrScannerView>` (`AVCaptureSession` running off main thread) + `getCameraPermissionStatus` / `requestCameraPermission` (kept separate because it requires `NSCameraUsageDescription`). | AVFoundation (Camera) |
 | [`@hanskristoffer/nitro-kit`](packages/nitro-kit) | Pure TypeScript + `@nucss/core` primitives: interactive `PanGestureRecognizer` `<Sheet>` + drag physics (`./sheet`), `<Pressable>`, `<RemoteImage>` with LRU `ImageLoader`, Better Auth cookie-jar plugin (`./auth`), MMKV/KV TanStack Query persister (`./query`), durable MMKV offline write queue with foreground + network auto-flush (`./queue`), cold/warm deep-link listener (`./deeplink`), Hermes-safe `fetchWithTimeout`/`abortAfter` (`./network`), `useAppForeground` (`./lifecycle`), and Rolldown `orpcHermesPlugin` / `workspaceAliasesPlugin` (`./bundler`). | None (JS/TS only) |
 | [`@hanskristoffer/nitro-ota`](packages/nitro-ota) | Self-hosted ECDSA P-256 (`ES256`) signed OTA updates for iOS & Android backed by static R2/S3 files: CLI-owned `<major>.<minor>` versioning, global `majors.json`, fast-forward `gitSha` ancestry checks, forced store upgrades (`minMajor`), foreground-watchdog & render-error crash rollback, content-addressed `sha256` storage, isolated `pr-<number>` preview signing key & dev switcher, `pr-report` sticky PR comments, and reusable GitHub Actions workflow templates. | CryptoKit, Foundation / `java.security` |
@@ -28,7 +28,7 @@ Every package builds for Android, but these parts only work on iOS. Photo and QR
 | `nitro-device` | Push tokens, notification taps, app shortcuts and the review prompt. `requestPushPermission` returns the current status without asking, and `openInAppBrowser` opens the browser app. |
 | `nitro-photos` | The picker. Check `isPhotoPickerAvailable()`. |
 | `nitro-qr` | The scanner. Check `isQrScannerAvailable()`. |
-| `nitro-ui` | `SymbolIconView`, the actions in `SwipeActionsView`, `presentImageViewer`, the `presentation`, `detents` and `showGrabber` of `ModalScreen`, the `systemImage` and `subtitle` of menu items, the `menuTitle` of `ContextMenuView`, and `placement`, `separate` and `prominent` of `HeaderButtons`. |
+| `nitro-ui` | `SymbolIconView`, the actions in `SwipeActionsView`, `presentImageViewer`, the `presentation`, `detents` and `showGrabber` of `ModalScreen`, the `systemImage` and `subtitle` of menu items, the `menuTitle` of `ContextMenuView`, `placement`, `separate` and `prominent` of `HeaderButtons`, `largeTitle` of `HeaderBar`, and `RefreshControlView`. |
 | `nitro-apple-auth`, `nitro-widgets` | Everything, since these are Apple features. Check `isAppleSignInAvailable()` and `isLiveActivitySupported()`. |
 
 ## Usage in a NitroUI app
@@ -170,6 +170,41 @@ import { HeaderButtons } from '@hanskristoffer/nitro-ui';
 On iOS 26 and later the system draws the glass and morphs it when you move between the screens. Older iOS versions and Android show normal header buttons.
 
 `androidIcon` is the `d` attribute of a 24×24 SVG, like the ones on [Google Fonts Icons](https://fonts.google.com/icons). Without an icon the button shows its title.
+
+### Large title, search and pull to refresh
+
+`<HeaderBar>` sets up the header of a `nitro-ui-navigation` stack. Render it once per screen, after the scroll view.
+
+```tsx
+import { HeaderBar, RefreshControlView } from '@hanskristoffer/nitro-ui';
+import { ScrollView } from 'nitro-ui-renderer';
+
+<ScrollView layout={{ flex: 1 }}>
+  <RefreshControlView refreshing={isRefreshing} onRefresh={refresh} />
+  {rows}
+</ScrollView>
+<HeaderBar largeTitle subtitle="9 units" searchPlaceholder="Search units" onSearchChange={setQuery} />
+```
+
+The title comes from the screen's `title` option. The subtitle needs iOS 26 or Android. With `largeTitle` the screen's scroll view or `List` starts below the header, so don't add padding for it.
+
+### Form controls
+
+`<SwitchView>`, `<DatePickerView>` and `<TextFieldView>` are the system's own controls. You keep the value:
+
+```tsx
+<TextFieldView
+  value={email}
+  onChangeText={setEmail}
+  onSubmit={() => passwordRef.current?.focus()}
+  keyboardType="email"
+  contentType="username" // lets the system offer saved passwords
+  returnKey="next"
+/>
+<TextFieldView ref={passwordRef} value={password} onChangeText={setPassword} secure contentType="password" />
+<SwitchView value={isOn} onValueChange={setIsOn} accessibilityLabel="Alerts" />
+<DatePickerView value={date} onValueChange={setDate} maximumDate={new Date()} />
+```
 
 ## Upgrading from 0.2 to 0.3
 

@@ -22,7 +22,7 @@ import com.margelo.nitro.renderer.ViewState
 private val warned = mutableSetOf<String>()
 
 /** Says once in the log why nothing shows, because a view can't report it. */
-private fun warnUnsupported(name: String, effect: String) {
+internal fun warnUnsupported(name: String, effect: String) {
   if (warned.add(name)) Log.w("HanzioUI", "$name is not supported on Android yet and $effect")
 }
 

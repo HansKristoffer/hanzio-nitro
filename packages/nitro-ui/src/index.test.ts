@@ -2,7 +2,9 @@ import { describe, expect, spyOn, test } from 'bun:test';
 import {
   ActivityIndicatorView,
   ContextMenuView,
+  DatePickerView,
   dismissKeyboard,
+  HeaderBar,
   HeaderButtons,
   MenuButton,
   ModalScreen,
@@ -11,9 +13,12 @@ import {
   normalizeSwipeActions,
   preloadSymbols,
   presentImageViewer,
+  RefreshControlView,
   SegmentedControlView,
   SwipeActionsView,
+  SwitchView,
   SymbolIconView,
+  TextFieldView,
 } from './index';
 
 describe('@hanskristoffer/nitro-ui', () => {
@@ -26,6 +31,11 @@ describe('@hanskristoffer/nitro-ui', () => {
     expect(typeof SegmentedControlView).toBe('function');
     expect(typeof ActivityIndicatorView).toBe('function');
     expect(typeof SwipeActionsView).toBe('function');
+    expect(HeaderBar({ largeTitle: true })).toBeNull();
+    expect(RefreshControlView({ refreshing: false, onRefresh: () => {} })).toBeNull();
+    expect(SwitchView({ value: true })).toBeNull();
+    expect(DatePickerView({ value: new Date(0) })).toBeNull();
+    expect(TextFieldView({ value: '' })).toBeNull();
   });
 
   test('normalizes menu items and swipe actions with safe defaults', () => {

@@ -14,6 +14,11 @@
 #include <NitroModules/SwiftResult.hpp>
 #include <HanzioUI/private/HybridHanzioMenuButtonSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioHeaderButtonsSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioHeaderBarSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioRefreshControlViewSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioSwitchViewSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioDatePickerViewSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioTextFieldViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioSymbolIconViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioSegmentedControlViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioActivityIndicatorViewSpecSwift.hpp>
@@ -185,6 +190,112 @@ namespace margelo::nitro::hanzio::ui::swift_bridge {
     });
   }
 
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderBarSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderBarSpec_(void* NON_NULL pointer) {
+    return std::make_shared<margelo::nitro::hanzio::ui::HybridHanzioHeaderBarSpecSwift>(::HanzioUI::HybridHanzioHeaderBarSpec_cxx::fromUnsafe(pointer));
+  }
+
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderBarSpec_(const std::shared_ptr<HybridObject>& value) {
+    auto wrapper = std::dynamic_pointer_cast<margelo::nitro::hanzio::ui::HybridHanzioHeaderBarSpecSwift>(value);
+    if (!wrapper) throw std::runtime_error("HybridHanzioHeaderBarSpec is not implemented in Swift");
+    return wrapper->getSwiftPart().toUnsafe();
+  }
+
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioHeaderBar_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderBarSpec_& value) {
+    return value;
+  }
+
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioRefreshControlViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioRefreshControlViewSpec_(void* NON_NULL pointer) {
+    return std::make_shared<margelo::nitro::hanzio::ui::HybridHanzioRefreshControlViewSpecSwift>(::HanzioUI::HybridHanzioRefreshControlViewSpec_cxx::fromUnsafe(pointer));
+  }
+
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioRefreshControlViewSpec_(const std::shared_ptr<HybridObject>& value) {
+    auto wrapper = std::dynamic_pointer_cast<margelo::nitro::hanzio::ui::HybridHanzioRefreshControlViewSpecSwift>(value);
+    if (!wrapper) throw std::runtime_error("HybridHanzioRefreshControlViewSpec is not implemented in Swift");
+    return wrapper->getSwiftPart().toUnsafe();
+  }
+
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioRefreshControlView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioRefreshControlViewSpec_& value) {
+    return value;
+  }
+
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSwitchViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSwitchViewSpec_(void* NON_NULL pointer) {
+    return std::make_shared<margelo::nitro::hanzio::ui::HybridHanzioSwitchViewSpecSwift>(::HanzioUI::HybridHanzioSwitchViewSpec_cxx::fromUnsafe(pointer));
+  }
+
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSwitchViewSpec_(const std::shared_ptr<HybridObject>& value) {
+    auto wrapper = std::dynamic_pointer_cast<margelo::nitro::hanzio::ui::HybridHanzioSwitchViewSpecSwift>(value);
+    if (!wrapper) throw std::runtime_error("HybridHanzioSwitchViewSpec is not implemented in Swift");
+    return wrapper->getSwiftPart().toUnsafe();
+  }
+
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioSwitchView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSwitchViewSpec_& value) {
+    return value;
+  }
+
+  Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag> callSync_Callback_void_bool(const Callback_void_bool& callback, bool param0) noexcept {
+    try {
+      callback.callSync(param0);
+      return Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>::withValue();
+    } catch (...) {
+      return Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>::withError(std::current_exception());
+    }
+  }
+
+  Callback_void_bool create_Callback_void_bool(std::function<Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>(bool param0)> closure) {
+    return Callback_void_bool::make([closure = std::move(closure)](bool param0) -> void {
+      auto __result = closure(param0);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    });
+  }
+
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioDatePickerViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioDatePickerViewSpec_(void* NON_NULL pointer) {
+    return std::make_shared<margelo::nitro::hanzio::ui::HybridHanzioDatePickerViewSpecSwift>(::HanzioUI::HybridHanzioDatePickerViewSpec_cxx::fromUnsafe(pointer));
+  }
+
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioDatePickerViewSpec_(const std::shared_ptr<HybridObject>& value) {
+    auto wrapper = std::dynamic_pointer_cast<margelo::nitro::hanzio::ui::HybridHanzioDatePickerViewSpecSwift>(value);
+    if (!wrapper) throw std::runtime_error("HybridHanzioDatePickerViewSpec is not implemented in Swift");
+    return wrapper->getSwiftPart().toUnsafe();
+  }
+
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioDatePickerView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioDatePickerViewSpec_& value) {
+    return value;
+  }
+
+  Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag> callSync_Callback_void_double(const Callback_void_double& callback, double param0) noexcept {
+    try {
+      callback.callSync(param0);
+      return Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>::withValue();
+    } catch (...) {
+      return Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>::withError(std::current_exception());
+    }
+  }
+
+  Callback_void_double create_Callback_void_double(std::function<Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>(double param0)> closure) {
+    return Callback_void_double::make([closure = std::move(closure)](double param0) -> void {
+      auto __result = closure(param0);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    });
+  }
+
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextFieldViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextFieldViewSpec_(void* NON_NULL pointer) {
+    return std::make_shared<margelo::nitro::hanzio::ui::HybridHanzioTextFieldViewSpecSwift>(::HanzioUI::HybridHanzioTextFieldViewSpec_cxx::fromUnsafe(pointer));
+  }
+
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextFieldViewSpec_(const std::shared_ptr<HybridObject>& value) {
+    auto wrapper = std::dynamic_pointer_cast<margelo::nitro::hanzio::ui::HybridHanzioTextFieldViewSpecSwift>(value);
+    if (!wrapper) throw std::runtime_error("HybridHanzioTextFieldViewSpec is not implemented in Swift");
+    return wrapper->getSwiftPart().toUnsafe();
+  }
+
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioTextFieldView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextFieldViewSpec_& value) {
+    return value;
+  }
+
   std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSymbolIconViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSymbolIconViewSpec_(void* NON_NULL pointer) {
     return std::make_shared<margelo::nitro::hanzio::ui::HybridHanzioSymbolIconViewSpecSwift>(::HanzioUI::HybridHanzioSymbolIconViewSpec_cxx::fromUnsafe(pointer));
   }
@@ -211,24 +322,6 @@ namespace margelo::nitro::hanzio::ui::swift_bridge {
 
   std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioSegmentedControlView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSegmentedControlViewSpec_& value) {
     return value;
-  }
-
-  Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag> callSync_Callback_void_double(const Callback_void_double& callback, double param0) noexcept {
-    try {
-      callback.callSync(param0);
-      return Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>::withValue();
-    } catch (...) {
-      return Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>::withError(std::current_exception());
-    }
-  }
-
-  Callback_void_double create_Callback_void_double(std::function<Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>(double param0)> closure) {
-    return Callback_void_double::make([closure = std::move(closure)](double param0) -> void {
-      auto __result = closure(param0);
-      if (__result.hasError()) [[unlikely]] {
-        std::rethrow_exception(__result.error());
-      }
-    });
   }
 
   std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioActivityIndicatorViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioActivityIndicatorViewSpec_(void* NON_NULL pointer) {

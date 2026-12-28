@@ -1,15 +1,28 @@
 import type { SharedViewProps } from 'nitro-ui-renderer';
 import type { ViewController } from 'nitro-ui-renderer/hybrids';
-import { useContext, useLayoutEffect, useMemo, useRef, type ComponentType, type ReactNode } from 'react';
+import {
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ComponentType,
+  type ReactNode,
+  type RefAttributes,
+} from 'react';
 import type {
   HanzioActivityIndicatorView,
   HanzioContextMenuView,
+  HanzioDatePickerView,
+  HanzioHeaderBar,
   HanzioHeaderButtons,
   HanzioMenuButton,
   HanzioModalScreen,
+  HanzioRefreshControlView,
   HanzioSegmentedControlView,
   HanzioSwipeActionsView,
+  HanzioSwitchView,
   HanzioSymbolIconView,
+  HanzioTextFieldView,
   HanzioUITools,
   HeaderButton,
   MenuItem,
@@ -20,12 +33,17 @@ import type {
 export type {
   HanzioActivityIndicatorView,
   HanzioContextMenuView,
+  HanzioDatePickerView,
+  HanzioHeaderBar,
   HanzioHeaderButtons,
   HanzioMenuButton,
   HanzioModalScreen,
+  HanzioRefreshControlView,
   HanzioSegmentedControlView,
   HanzioSwipeActionsView,
+  HanzioSwitchView,
   HanzioSymbolIconView,
+  HanzioTextFieldView,
   HanzioUITools,
   HeaderButton,
   MenuItem,
@@ -165,6 +183,80 @@ export interface HeaderButtonsProps {
   tintColor?: string;
 }
 
+export interface HeaderBarProps {
+  /**
+   * iOS: shows the title large until the content scrolls. Defaults to `false`, which keeps the
+   * title small even when the screen below it has a large one.
+   */
+  largeTitle?: boolean;
+  /** A line under the title. Shown on iOS 26+ and Android. */
+  subtitle?: string;
+  /** Adds the platform's search field to the header, with this placeholder. */
+  searchPlaceholder?: string;
+  /** Called with the text on every change, and with `''` when the search is cancelled. */
+  onSearchChange?: (text: string) => void;
+}
+
+export interface RefreshControlViewProps {
+  /** Keep this `true` until the refresh is done. */
+  refreshing: boolean;
+  onRefresh: () => void;
+  /** CSS color of the spinner. Defaults to the system's. */
+  tintColor?: string;
+}
+
+export interface SwitchViewProps extends SharedViewProps {
+  value: boolean;
+  onValueChange?: (value: boolean) => void;
+  disabled?: boolean;
+  /** CSS color of the track while on. Defaults to the system's. */
+  tintColor?: string;
+  accessibilityLabel?: string;
+}
+
+export interface DatePickerViewProps extends SharedViewProps {
+  value: Date;
+  onValueChange?: (value: Date) => void;
+  minimumDate?: Date;
+  maximumDate?: Date;
+  /** `compact` is a button that opens a calendar, `inline` is the calendar itself. Defaults to `compact`. */
+  display?: 'compact' | 'inline';
+  /** CSS color of the selected day. Defaults to the system's. */
+  tintColor?: string;
+  accessibilityLabel?: string;
+}
+
+export interface TextFieldViewProps extends SharedViewProps, RefAttributes<HanzioTextFieldView> {
+  value: string;
+  onChangeText?: (text: string) => void;
+  /** The return key was pressed. Without it, return closes the keyboard. */
+  onSubmit?: () => void;
+  placeholder?: string;
+  /** Hides the text, like a password. */
+  secure?: boolean;
+  keyboardType?: 'default' | 'email' | 'number' | 'decimal' | 'phone' | 'url';
+  /** What the field asks for, so the system can fill it in, for example from a password manager. */
+  contentType?:
+    | 'username'
+    | 'email'
+    | 'password'
+    | 'newPassword'
+    | 'oneTimeCode'
+    | 'name'
+    | 'organization'
+    | 'phone';
+  /** Defaults to `sentences`. */
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  autoCorrect?: boolean;
+  returnKey?: 'default' | 'next' | 'go' | 'done' | 'send' | 'search';
+  disabled?: boolean;
+  /** Defaults to `17`. */
+  fontSize?: number;
+  /** CSS color. Defaults to the system's text color. */
+  textColor?: string;
+  accessibilityLabel?: string;
+}
+
 export interface SymbolIconViewProps extends SharedViewProps {
   name: string;
   size?: number;
@@ -220,6 +312,20 @@ interface InternalHeaderButtonsHostProps extends SharedViewProps {
   onSelect: (id: string, itemId: string) => void;
 }
 
+interface InternalHeaderBarHostProps extends SharedViewProps, HeaderBarProps {
+  viewController: ViewController | undefined;
+}
+
+interface InternalDatePickerHostProps extends SharedViewProps {
+  value: number;
+  minimumValue: number | undefined;
+  maximumValue: number | undefined;
+  display?: string;
+  tintColor?: string;
+  accessibilityLabel?: string;
+  onValueChange: (value: number) => void;
+}
+
 interface InternalSwipeHostProps extends SharedViewProps {
   actions: SwipeAction[];
   actionsBackground?: string;
@@ -239,6 +345,14 @@ declare module 'nitro-ui-renderer' {
     HanzioSegmentedControlView: { view: HanzioSegmentedControlView; props: SegmentedControlViewProps };
     HanzioActivityIndicatorView: { view: HanzioActivityIndicatorView; props: ActivityIndicatorViewProps };
     HanzioSwipeActionsView: { view: HanzioSwipeActionsView; props: InternalSwipeHostProps };
+    HanzioHeaderBar: { view: HanzioHeaderBar; props: InternalHeaderBarHostProps };
+    HanzioRefreshControlView: {
+      view: HanzioRefreshControlView;
+      props: RefreshControlViewProps & SharedViewProps;
+    };
+    HanzioSwitchView: { view: HanzioSwitchView; props: SwitchViewProps };
+    HanzioDatePickerView: { view: HanzioDatePickerView; props: InternalDatePickerHostProps };
+    HanzioTextFieldView: { view: HanzioTextFieldView; props: TextFieldViewProps };
   }
 }
 
@@ -251,6 +365,11 @@ let SymbolIconHost: ComponentType<SymbolIconViewProps> | null = null;
 let SegmentedControlHost: ComponentType<SegmentedControlViewProps> | null = null;
 let ActivityIndicatorHost: ComponentType<ActivityIndicatorViewProps> | null = null;
 let SwipeActionsHost: ComponentType<InternalSwipeHostProps> | null = null;
+let HeaderBarHost: ComponentType<InternalHeaderBarHostProps> | null = null;
+let RefreshControlHost: ComponentType<RefreshControlViewProps & SharedViewProps> | null = null;
+let SwitchHost: ComponentType<SwitchViewProps> | null = null;
+let DatePickerHost: ComponentType<InternalDatePickerHostProps> | null = null;
+let TextFieldHost: ComponentType<TextFieldViewProps> | null = null;
 let cachedTools: HanzioUITools | null | undefined;
 
 function ensureHosts(): boolean {
@@ -427,6 +546,144 @@ function ensureHosts(): boolean {
     },
   }) as unknown as ComponentType<InternalSwipeHostProps>;
 
+  const { HanzioHeaderBar: NativeHeaderBar } = require('#nitro/HanzioHeaderBar') as {
+    HanzioHeaderBar: new () => HanzioHeaderBar;
+  };
+  HeaderBarHost = registerView('HanzioHeaderBar', () => new NativeHeaderBar(), {
+    ...viewPropsSetters,
+    viewController: (view, v) => {
+      view.viewController = v;
+    },
+    largeTitle: (view, v) => {
+      view.largeTitle = Boolean(v);
+    },
+    subtitle: (view, v) => {
+      view.subtitle = v ?? '';
+    },
+    searchPlaceholder: (view, v) => {
+      view.searchPlaceholder = v ?? '';
+    },
+    onSearchChange: (view, cb) => {
+      view.setOnSearchChange(cb);
+    },
+  }) as unknown as ComponentType<InternalHeaderBarHostProps>;
+
+  const { HanzioRefreshControlView: NativeRefreshControl } =
+    require('#nitro/HanzioRefreshControlView') as {
+      HanzioRefreshControlView: new () => HanzioRefreshControlView;
+    };
+  RefreshControlHost = registerView('HanzioRefreshControlView', () => new NativeRefreshControl(), {
+    ...viewPropsSetters,
+    refreshing: (view, v) => {
+      view.refreshing = Boolean(v);
+    },
+    tintColor: (view, v) => {
+      view.tintColor = v ?? '';
+    },
+    onRefresh: (view, cb) => {
+      view.setOnRefresh(cb);
+    },
+  }) as unknown as ComponentType<RefreshControlViewProps & SharedViewProps>;
+
+  const { HanzioSwitchView: NativeSwitch } = require('#nitro/HanzioSwitchView') as {
+    HanzioSwitchView: new () => HanzioSwitchView;
+  };
+  SwitchHost = registerView('HanzioSwitchView', () => new NativeSwitch(), {
+    ...viewPropsSetters,
+    value: (view, v) => {
+      view.value = Boolean(v);
+    },
+    disabled: (view, v) => {
+      view.disabled = Boolean(v);
+    },
+    tintColor: (view, v) => {
+      view.tintColor = v ?? '';
+    },
+    accessibilityLabel: (view, v) => {
+      view.accessibilityTitle = v ?? '';
+    },
+    onValueChange: (view, cb) => {
+      view.setOnValueChange(cb);
+    },
+  }) as unknown as ComponentType<SwitchViewProps>;
+
+  const { HanzioDatePickerView: NativeDatePicker } = require('#nitro/HanzioDatePickerView') as {
+    HanzioDatePickerView: new () => HanzioDatePickerView;
+  };
+  DatePickerHost = registerView('HanzioDatePickerView', () => new NativeDatePicker(), {
+    ...viewPropsSetters,
+    minimumValue: (view, v) => {
+      view.minimumValue = v;
+    },
+    maximumValue: (view, v) => {
+      view.maximumValue = v;
+    },
+    value: (view, v) => {
+      view.value = v ?? 0;
+    },
+    display: (view, v) => {
+      view.display = v ?? 'compact';
+    },
+    tintColor: (view, v) => {
+      view.tintColor = v ?? '';
+    },
+    accessibilityLabel: (view, v) => {
+      view.accessibilityTitle = v ?? '';
+    },
+    onValueChange: (view, cb) => {
+      view.setOnValueChange(cb);
+    },
+  }) as unknown as ComponentType<InternalDatePickerHostProps>;
+
+  const { HanzioTextFieldView: NativeTextField } = require('#nitro/HanzioTextFieldView') as {
+    HanzioTextFieldView: new () => HanzioTextFieldView;
+  };
+  TextFieldHost = registerView('HanzioTextFieldView', () => new NativeTextField(), {
+    ...viewPropsSetters,
+    value: (view, v) => {
+      view.value = v ?? '';
+    },
+    placeholder: (view, v) => {
+      view.placeholder = v ?? '';
+    },
+    secure: (view, v) => {
+      view.secure = Boolean(v);
+    },
+    keyboardType: (view, v) => {
+      view.keyboardType = v ?? '';
+    },
+    contentType: (view, v) => {
+      view.contentType = v ?? '';
+    },
+    autoCapitalize: (view, v) => {
+      view.autoCapitalize = v ?? '';
+    },
+    autoCorrect: (view, v) => {
+      view.autoCorrect = v ?? true;
+    },
+    returnKey: (view, v) => {
+      view.returnKey = v ?? '';
+    },
+    disabled: (view, v) => {
+      view.disabled = Boolean(v);
+    },
+    fontSize: (view, v) => {
+      view.fontSize = v ?? 17;
+    },
+    textColor: (view, v) => {
+      view.textColor = v ?? '';
+    },
+    accessibilityLabel: (view, v) => {
+      view.accessibilityTitle = v ?? '';
+    },
+    onChangeText: (view, cb) => {
+      view.setOnChangeText(cb);
+    },
+    onSubmit: (view, cb) => {
+      view.setOnSubmit(cb);
+    },
+  }) as unknown as ComponentType<TextFieldViewProps>;
+
   return true;
 }
 
@@ -503,6 +760,76 @@ export function HeaderButtons({ buttons, tintColor = '' }: HeaderButtonsProps) {
       layout={{ position: 'absolute', width: 0, height: 0 }}
     />
   );
+}
+
+/**
+ * A large title, a subtitle and a search field in the native header of the screen this is rendered
+ * in, so it needs a stack from `nitro-ui-navigation` with its header shown. Render it once per
+ * screen, after the scroll view: UIKit only shrinks a large title for a scroll view that comes first.
+ */
+export function HeaderBar(props: HeaderBarProps) {
+  if (!ensureHosts() || !HeaderBarHost) return null;
+
+  const { ViewControllerContext } =
+    require('nitro-ui-renderer') as typeof import('nitro-ui-renderer');
+  const viewController = useContext(ViewControllerContext) ?? undefined;
+
+  return (
+    <HeaderBarHost
+      {...props}
+      viewController={viewController}
+      layout={{ position: 'absolute', width: 0, height: 0 }}
+    />
+  );
+}
+
+/**
+ * iOS: pull to refresh for a `ScrollView`. Render it inside one. `List` has its own `refreshControl`,
+ * and Android needs another way to refresh for now.
+ */
+export function RefreshControlView(props: RefreshControlViewProps) {
+  if (!ensureHosts() || !RefreshControlHost) return null;
+  return (
+    <RefreshControlHost {...props} layout={{ position: 'absolute', width: 0, height: 0 }} />
+  );
+}
+
+/** The platform's on/off switch, at the trailing edge of its box. */
+export function SwitchView({ layout, ...rest }: SwitchViewProps) {
+  if (!ensureHosts() || !SwitchHost) return null;
+  return <SwitchHost {...rest} layout={{ width: 64, height: 32, ...layout }} />;
+}
+
+/** The platform's date picker. It picks a day and keeps the time of day of `value`. */
+export function DatePickerView({
+  value,
+  minimumDate,
+  maximumDate,
+  onValueChange,
+  layout,
+  ...rest
+}: DatePickerViewProps) {
+  if (!ensureHosts() || !DatePickerHost) return null;
+  const size = rest.display === 'inline' ? { height: 340 } : { width: 160, height: 36 };
+  return (
+    <DatePickerHost
+      {...rest}
+      value={value.getTime()}
+      minimumValue={minimumDate?.getTime()}
+      maximumValue={maximumDate?.getTime()}
+      onValueChange={(next) => onValueChange?.(new Date(next))}
+      layout={{ ...size, ...layout }}
+    />
+  );
+}
+
+/**
+ * The platform's single-line text field, with its secure entry, keyboards and autofill. Draws no
+ * border or background. Call `focus()` on its ref to move to it.
+ */
+export function TextFieldView({ layout, ...rest }: TextFieldViewProps) {
+  if (!ensureHosts() || !TextFieldHost) return null;
+  return <TextFieldHost {...rest} layout={{ height: 44, ...layout }} />;
 }
 
 export function SymbolIconView(props: SymbolIconViewProps) {
