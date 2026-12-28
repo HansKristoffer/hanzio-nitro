@@ -1,14 +1,17 @@
 import type { SharedViewProps } from 'nitro-ui-renderer';
-import type { ComponentType, ReactNode } from 'react';
+import type { ViewController } from 'nitro-ui-renderer/hybrids';
+import { useContext, useLayoutEffect, useMemo, useRef, type ComponentType, type ReactNode } from 'react';
 import type {
   HanzioActivityIndicatorView,
   HanzioContextMenuView,
+  HanzioHeaderButtons,
   HanzioMenuButton,
   HanzioModalScreen,
   HanzioSegmentedControlView,
   HanzioSwipeActionsView,
   HanzioSymbolIconView,
   HanzioUITools,
+  HeaderButton,
   MenuItem,
   SwipeAction,
   SymbolPreload,
@@ -17,12 +20,14 @@ import type {
 export type {
   HanzioActivityIndicatorView,
   HanzioContextMenuView,
+  HanzioHeaderButtons,
   HanzioMenuButton,
   HanzioModalScreen,
   HanzioSegmentedControlView,
   HanzioSwipeActionsView,
   HanzioSymbolIconView,
   HanzioUITools,
+  HeaderButton,
   MenuItem,
   SwipeAction,
   SymbolPreload,
@@ -49,6 +54,32 @@ export interface SwipeActionInput {
   iconColor?: string;
 }
 
+export interface HeaderButtonInput {
+  /**
+   * Unique in this header. Give buttons on two screens the same id when they are the same button,
+   * so iOS 26 keeps it in place during the transition.
+   */
+  id: string;
+  /** Read by screen readers, and shown when there is no icon. */
+  title: string;
+  /** SF Symbol for iOS. */
+  systemImage?: string;
+  /** SVG path data on a 24×24 grid for Android, such as a Material icon's `d` attribute. */
+  androidIcon?: string;
+  /** `'left'` puts it beside the back button on iOS. Android keeps every button on the right. */
+  placement?: 'left' | 'right';
+  /** iOS 26+: gives the button its own piece of glass. Neighbours share one by default. */
+  separate?: boolean;
+  /** iOS: emphasizes the main action. */
+  prominent?: boolean;
+  disabled?: boolean;
+  onPress?: () => void;
+  /** Opens a native menu when tapped, in place of `onPress`. */
+  menu?: MenuItemInput[];
+  /** Called with the id of the chosen `menu` item. */
+  onSelect?: (itemId: string) => void;
+}
+
 export function normalizeMenuItems(items: MenuItemInput[]): MenuItem[] {
   return items.map((item) => ({
     id: item.id,
@@ -61,6 +92,30 @@ export function normalizeMenuItems(items: MenuItemInput[]): MenuItem[] {
     disabled: Boolean(item.disabled),
     on: Boolean(item.on),
   }));
+}
+
+export function normalizeHeaderButtons(buttons: HeaderButtonInput[]): HeaderButton[] {
+  const seen = new Set<string>();
+  const result: HeaderButton[] = [];
+  for (const button of buttons) {
+    if (seen.has(button.id)) {
+      console.warn(`HeaderButtons: skipped a second button with the id "${button.id}"`);
+      continue;
+    }
+    seen.add(button.id);
+    result.push({
+      id: button.id,
+      title: button.title,
+      systemImage: button.systemImage ?? '',
+      androidIcon: button.androidIcon ?? '',
+      leading: button.placement === 'left',
+      separate: Boolean(button.separate),
+      prominent: Boolean(button.prominent),
+      disabled: Boolean(button.disabled),
+      menu: normalizeMenuItems(button.menu ?? []),
+    });
+  }
+  return result;
 }
 
 export function normalizeSwipeActions(actions: SwipeActionInput[]): SwipeAction[] {
@@ -101,6 +156,13 @@ export interface MenuButtonProps extends SharedViewProps {
   opensOnLongPress?: boolean;
   onSelect?: (id: string) => void;
   onPress?: () => void;
+}
+
+export interface HeaderButtonsProps {
+  /** From left to right. */
+  buttons: HeaderButtonInput[];
+  /** CSS color of the icons. Defaults to the header's own color. */
+  tintColor?: string;
 }
 
 export interface SymbolIconViewProps extends SharedViewProps {
@@ -150,6 +212,14 @@ interface InternalMenuButtonHostProps extends SharedViewProps {
   onPress?: () => void;
 }
 
+interface InternalHeaderButtonsHostProps extends SharedViewProps {
+  viewController: ViewController | undefined;
+  buttons: HeaderButton[];
+  tintColor: string;
+  onPress: (id: string) => void;
+  onSelect: (id: string, itemId: string) => void;
+}
+
 interface InternalSwipeHostProps extends SharedViewProps {
   actions: SwipeAction[];
   actionsBackground?: string;
@@ -164,6 +234,7 @@ declare module 'nitro-ui-renderer' {
     HanzioModalScreen: { view: HanzioModalScreen; props: ModalScreenProps };
     HanzioContextMenuView: { view: HanzioContextMenuView; props: InternalMenuHostProps };
     HanzioMenuButton: { view: HanzioMenuButton; props: InternalMenuButtonHostProps };
+    HanzioHeaderButtons: { view: HanzioHeaderButtons; props: InternalHeaderButtonsHostProps };
     HanzioSymbolIconView: { view: HanzioSymbolIconView; props: SymbolIconViewProps };
     HanzioSegmentedControlView: { view: HanzioSegmentedControlView; props: SegmentedControlViewProps };
     HanzioActivityIndicatorView: { view: HanzioActivityIndicatorView; props: ActivityIndicatorViewProps };
@@ -175,6 +246,7 @@ let hostsInitialized = false;
 let ModalScreenHost: ComponentType<ModalScreenProps> | null = null;
 let ContextMenuHost: ComponentType<InternalMenuHostProps> | null = null;
 let MenuButtonHost: ComponentType<InternalMenuButtonHostProps> | null = null;
+let HeaderButtonsHost: ComponentType<InternalHeaderButtonsHostProps> | null = null;
 let SymbolIconHost: ComponentType<SymbolIconViewProps> | null = null;
 let SegmentedControlHost: ComponentType<SegmentedControlViewProps> | null = null;
 let ActivityIndicatorHost: ComponentType<ActivityIndicatorViewProps> | null = null;
@@ -245,6 +317,28 @@ function ensureHosts(): boolean {
       view.setOnPress(cb);
     },
   }) as unknown as ComponentType<InternalMenuButtonHostProps>;
+
+  const { HanzioHeaderButtons: NativeHeaderButtons } = require('#nitro/HanzioHeaderButtons') as {
+    HanzioHeaderButtons: new () => HanzioHeaderButtons;
+  };
+  HeaderButtonsHost = registerView('HanzioHeaderButtons', () => new NativeHeaderButtons(), {
+    ...viewPropsSetters,
+    viewController: (view, v) => {
+      view.viewController = v;
+    },
+    buttons: (view, v) => {
+      view.buttons = v ?? [];
+    },
+    tintColor: (view, v) => {
+      view.tintColor = v ?? '';
+    },
+    onPress: (view, cb) => {
+      view.setOnPress(cb);
+    },
+    onSelect: (view, cb) => {
+      view.setOnSelect(cb);
+    },
+  }) as unknown as ComponentType<InternalHeaderButtonsHostProps>;
 
   const { HanzioSymbolIconView: NativeSymbol } = require('#nitro/HanzioSymbolIconView') as {
     HanzioSymbolIconView: new () => HanzioSymbolIconView;
@@ -367,6 +461,48 @@ export function ContextMenuView({ items, ...rest }: ContextMenuViewProps) {
 export function MenuButton({ items, ...rest }: MenuButtonProps) {
   if (!ensureHosts() || !MenuButtonHost) return null;
   return <MenuButtonHost items={normalizeMenuItems(items)} {...rest} />;
+}
+
+/**
+ * Buttons in the native header of the screen this is rendered in, so it needs a stack from
+ * `nitro-ui-navigation` with its header shown. Render it once per screen, anywhere inside it.
+ *
+ * On iOS 26+ the system draws the glass, and morphs it into the next screen's buttons.
+ */
+export function HeaderButtons({ buttons, tintColor = '' }: HeaderButtonsProps) {
+  if (!ensureHosts() || !HeaderButtonsHost) return null;
+
+  const { ViewControllerContext } =
+    require('nitro-ui-renderer') as typeof import('nitro-ui-renderer');
+  const viewController = useContext(ViewControllerContext) ?? undefined;
+
+  const latest = useRef(buttons);
+  useLayoutEffect(() => {
+    latest.current = buttons;
+  });
+  const callbacks = useMemo(() => {
+    const find = (id: string) => latest.current.find((button) => button.id === id);
+    return {
+      onPress: (id: string) => find(id)?.onPress?.(),
+      onSelect: (id: string, itemId: string) => find(id)?.onSelect?.(itemId),
+    };
+  }, []);
+
+  // Callers build the array inline, so only touch the native header when its content changed.
+  const normalized = normalizeHeaderButtons(buttons);
+  const key = JSON.stringify(normalized);
+  const stable = useMemo(() => normalized, [key]);
+
+  return (
+    <HeaderButtonsHost
+      viewController={viewController}
+      buttons={stable}
+      tintColor={tintColor}
+      onPress={callbacks.onPress}
+      onSelect={callbacks.onSelect}
+      layout={{ position: 'absolute', width: 0, height: 0 }}
+    />
+  );
 }
 
 export function SymbolIconView(props: SymbolIconViewProps) {

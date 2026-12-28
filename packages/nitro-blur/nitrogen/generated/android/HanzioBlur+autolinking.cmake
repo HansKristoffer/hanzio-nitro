@@ -13,6 +13,7 @@ target_include_directories(HanzioBlur PRIVATE
 )
 target_sources(HanzioBlur PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/HanzioBlurOnLoad.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridHanzioBlurToolsSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridHanzioBlurViewSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridHanzioLiquidGlassContainerSpec.cpp"

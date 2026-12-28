@@ -47,6 +47,10 @@ namespace HanzioUI { class HybridHanzioContextMenuViewSpec_cxx; }
 namespace HanzioUI { class MenuItem; }
 // Forward declaration of `HybridHanzioMenuButtonSpec_cxx` to properly resolve imports.
 namespace HanzioUI { class HybridHanzioMenuButtonSpec_cxx; }
+// Forward declaration of `HybridHanzioHeaderButtonsSpec_cxx` to properly resolve imports.
+namespace HanzioUI { class HybridHanzioHeaderButtonsSpec_cxx; }
+// Forward declaration of `HeaderButton` to properly resolve imports.
+namespace HanzioUI { class HeaderButton; }
 // Forward declaration of `HybridHanzioSymbolIconViewSpec_cxx` to properly resolve imports.
 namespace HanzioUI { class HybridHanzioSymbolIconViewSpec_cxx; }
 // Forward declaration of `HybridHanzioSegmentedControlViewSpec_cxx` to properly resolve imports.
@@ -78,6 +82,8 @@ namespace margelo::nitro::renderer { class HybridViewControllerSpecSwift; }
 namespace margelo::nitro::hanzio::ui { class HybridHanzioContextMenuViewSpecSwift; }
 // Forward declaration of `HybridHanzioMenuButtonSpecSwift` to properly resolve imports.
 namespace margelo::nitro::hanzio::ui { class HybridHanzioMenuButtonSpecSwift; }
+// Forward declaration of `HybridHanzioHeaderButtonsSpecSwift` to properly resolve imports.
+namespace margelo::nitro::hanzio::ui { class HybridHanzioHeaderButtonsSpecSwift; }
 // Forward declaration of `HybridHanzioSymbolIconViewSpecSwift` to properly resolve imports.
 namespace margelo::nitro::hanzio::ui { class HybridHanzioSymbolIconViewSpecSwift; }
 // Forward declaration of `HybridHanzioSegmentedControlViewSpecSwift` to properly resolve imports.
@@ -155,6 +161,19 @@ namespace margelo::nitro::hanzio::ui::swift_bridge {
   std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioMenuButtonSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioMenuButtonSpec_(void* NON_NULL pointer);
   void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioMenuButtonSpec_(const std::shared_ptr<HybridObject>& value);
   std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioMenuButton_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioMenuButtonSpec_& value);
+  using std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderButtonsSpec_ = std::shared_ptr<margelo::nitro::hanzio::ui::HybridHanzioHeaderButtonsSpecSwift>;
+  using std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderButtonsSpec_ = std::weak_ptr<margelo::nitro::hanzio::ui::HybridHanzioHeaderButtonsSpecSwift>;
+  inline std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderButtonsSpec_ weakify_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderButtonsSpec_(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderButtonsSpec_& value) {
+    return value;
+  }
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderButtonsSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderButtonsSpec_(void* NON_NULL pointer);
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderButtonsSpec_(const std::shared_ptr<HybridObject>& value);
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioHeaderButtons_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderButtonsSpec_& value);
+  using Callback_void_swift__String_swift__String = Callback<void(const swift::String&, const swift::String&)>;
+  Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag> callSync_Callback_void_swift__String_swift__String(const Callback_void_swift__String_swift__String& callback, const void* NON_NULL param0, const void* NON_NULL param1) noexcept;
+  Promise<void> callAsync_Callback_void_swift__String_swift__String(const Callback_void_swift__String_swift__String& callback, const void* NON_NULL param0, const void* NON_NULL param1);
+  void callAndForget_Callback_void_swift__String_swift__String(const Callback_void_swift__String_swift__String& callback, const void* NON_NULL param0, const void* NON_NULL param1);
+  Callback_void_swift__String_swift__String create_Callback_void_swift__String_swift__String(std::function<Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>(const void* NON_NULL param0, const void* NON_NULL param1)> closure);
   using std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSymbolIconViewSpec_ = std::shared_ptr<margelo::nitro::hanzio::ui::HybridHanzioSymbolIconViewSpecSwift>;
   using std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioSymbolIconViewSpec_ = std::weak_ptr<margelo::nitro::hanzio::ui::HybridHanzioSymbolIconViewSpecSwift>;
   inline std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioSymbolIconViewSpec_ weakify_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSymbolIconViewSpec_(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSymbolIconViewSpec_& value) {

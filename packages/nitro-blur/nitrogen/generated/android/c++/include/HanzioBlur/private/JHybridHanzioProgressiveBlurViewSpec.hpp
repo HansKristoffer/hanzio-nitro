@@ -73,6 +73,8 @@ namespace margelo::nitro::hanzio::blur {
     void setBlurType(const jni::local_ref<jni::JString>& blurType);
     jdouble getBlurAmount();
     void setBlurAmount(jdouble blurAmount);
+    jni::local_ref<JOptional<jni::JDouble>> getBlurRadius();
+    void setBlurRadius(const jni::local_ref<JOptional<jni::JDouble>>& blurRadius);
     jni::local_ref<jni::JString> getDirection();
     void setDirection(const jni::local_ref<jni::JString>& direction);
     jdouble getStartOffset();
@@ -83,6 +85,8 @@ namespace margelo::nitro::hanzio::blur {
     void setReducedTransparencyFallbackColor(jdouble reducedTransparencyFallbackColor);
     jni::local_ref<JOptional<jni::JDouble>> getOverlayColor();
     void setOverlayColor(const jni::local_ref<JOptional<jni::JDouble>>& overlayColor);
+    jboolean getFadeOverlay();
+    void setFadeOverlay(jboolean fadeOverlay);
     jdouble getMaterialTint();
     void setMaterialTint(jdouble materialTint);
     jdouble getMaterialSaturation();

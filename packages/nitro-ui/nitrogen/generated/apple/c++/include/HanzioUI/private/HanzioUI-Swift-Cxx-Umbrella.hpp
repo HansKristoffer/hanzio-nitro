@@ -15,6 +15,7 @@
 #pragma redefine_extname $sSo7margeloO5nitroO0031CallbackVoid_dCJJcaCjargEexqtbgVMa _nitro_HanzioUI_metadata_Callback_void
 #pragma redefine_extname $sSo7margeloO5nitroO0039CallbackCDoubleVoid_kiFBgaBoaFagChHsicgVMa _nitro_HanzioUI_metadata_Callback_void_double
 #pragma redefine_extname $sSo7margeloO5nitroO0071Callback__cxxLRef__cxxConstswiftStringVoid_ixBFqaCEaaBfgEqqbBJclakEjadgVMa _nitro_HanzioUI_metadata_Callback_void_swift__String
+#pragma redefine_extname $sSo7margeloO5nitroO00113Callback__cxxLRef__cxxConstswiftString__cxxLRef__cxxConstswiftStringVoid_srDAEaEaaJFcaDlgFrkeubGaADilakxkJmaJaadgVMa _nitro_HanzioUI_metadata_Callback_void_swift__String_swift__String
 #pragma clang diagnostic pop
 // Private C++ implementation includes. Never import this umbrella from Swift.
 // Include Swift defined types. They define swift::Optional and swift::Array,
@@ -56,6 +57,8 @@
 #include <HanzioUI/private/HybridHanzioContextMenuViewSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/MenuItem-Swift.hpp>
 #include <HanzioUI/private/HybridHanzioMenuButtonSpec_cxx-Swift.hpp>
+#include <HanzioUI/private/HybridHanzioHeaderButtonsSpec_cxx-Swift.hpp>
+#include <HanzioUI/private/HeaderButton-Swift.hpp>
 #include <HanzioUI/private/HybridHanzioSymbolIconViewSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/HybridHanzioSegmentedControlViewSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/HybridHanzioActivityIndicatorViewSpec_cxx-Swift.hpp>

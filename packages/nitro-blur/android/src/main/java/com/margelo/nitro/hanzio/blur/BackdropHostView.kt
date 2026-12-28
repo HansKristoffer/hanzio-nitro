@@ -122,6 +122,7 @@ internal abstract class BackdropHostView(context: Context) : NitroViewGroup(cont
   private var softwareCanvas: Canvas? = null
 
   private var backdropDirty = true
+  private var isCapturingOwnBackdrop = false
   private var attachedRoot: View? = null
 
   init {
@@ -209,8 +210,9 @@ internal abstract class BackdropHostView(context: Context) : NitroViewGroup(cont
   }
 
   override fun draw(canvas: Canvas) {
-    // Skip drawing ourselves while capturing the backdrop behind any BackdropHostView.
-    if (captureDepth > 0) return
+    // Never draw into our own backdrop. Another host may draw us into its backdrop, so that a
+    // glass button on top of a blur shows the blur and not the sharp content under it.
+    if (isCapturingOwnBackdrop) return
 
     if (width > 0 && height > 0 && hasActiveEffect()) {
       val clipSave = canvas.save()
@@ -328,6 +330,7 @@ internal abstract class BackdropHostView(context: Context) : NitroViewGroup(cont
 
     val save = target.save()
     captureDepth += 1
+    isCapturingOwnBackdrop = true
     try {
       if (scale > 1) {
         target.scale(1f / scale, 1f / scale)
@@ -338,6 +341,7 @@ internal abstract class BackdropHostView(context: Context) : NitroViewGroup(cont
       // Defensive guard: never crash host drawing if a sibling view rejects offscreen capture.
     } finally {
       captureDepth -= 1
+      isCapturingOwnBackdrop = false
       target.restoreToCount(save)
     }
   }

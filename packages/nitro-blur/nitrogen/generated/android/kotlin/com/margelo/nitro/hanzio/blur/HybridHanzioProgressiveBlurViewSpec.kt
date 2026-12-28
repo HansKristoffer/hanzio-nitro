@@ -44,6 +44,12 @@ abstract class HybridHanzioProgressiveBlurViewSpec: com.margelo.nitro.renderer.H
   @get:Keep
   @set:DoNotStrip
   @set:Keep
+  abstract var blurRadius: Double?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
   abstract var direction: String
 
   @get:DoNotStrip
@@ -69,6 +75,12 @@ abstract class HybridHanzioProgressiveBlurViewSpec: com.margelo.nitro.renderer.H
   @set:DoNotStrip
   @set:Keep
   abstract var overlayColor: Double?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var fadeOverlay: Boolean
 
   @get:DoNotStrip
   @get:Keep

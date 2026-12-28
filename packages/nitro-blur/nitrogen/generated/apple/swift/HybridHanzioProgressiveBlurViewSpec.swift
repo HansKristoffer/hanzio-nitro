@@ -16,11 +16,13 @@ public protocol HybridHanzioProgressiveBlurViewSpec_protocol: HybridHanzioProgre
   // Properties
   var blurType: String { get set }
   var blurAmount: Double { get set }
+  var blurRadius: Double? { get set }
   var direction: String { get set }
   var startOffset: Double { get set }
   var downsampleFactor: Double { get set }
   var reducedTransparencyFallbackColor: Double { get set }
   var overlayColor: Double? { get set }
+  var fadeOverlay: Bool { get set }
   var materialTint: Double { get set }
   var materialSaturation: Double { get set }
   var materialRadius: Double { get set }

@@ -84,7 +84,10 @@ namespace margelo::nitro::hanzio::blur {
     void setMaterialSaturation(double materialSaturation);
     double getMaterialRadius();
     void setMaterialRadius(double materialRadius);
+    swift::String getAccessibilityTitle();
+    void setAccessibilityTitle(const swift::String& accessibilityTitle);
     // Methods
+    void setOnPress(const swift::Optional<Callback<void()>>& listener);
     // Constructor
     static ::HanzioBlur::HybridHanzioLiquidGlassViewSpec_cxx constructor();
 

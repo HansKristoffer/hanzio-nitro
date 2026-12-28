@@ -9,11 +9,14 @@ import BlurViewDefault, {
   colorToRgba,
   defaultFallbackBlurForGlass,
   getBlurCapabilities,
+  glassButtonCornerRadius,
   isLiquidGlassAvailable,
   isReduceTransparencyEnabled,
+  LiquidGlassButton,
   LiquidGlassContainer,
   LiquidGlassView,
   materialFor,
+  normalizeBlurRadius,
   normalizeDirection,
   optionalColorToRgba,
   parseColorToRgba,
@@ -36,6 +39,7 @@ describe('@hanskristoffer/nitro-blur', () => {
     expect(typeof ProgressiveBlurView).toBe('function');
     expect(typeof VibrancyView).toBe('function');
     expect(typeof LiquidGlassView).toBe('function');
+    expect(typeof LiquidGlassButton).toBe('function');
     expect(typeof LiquidGlassContainer).toBe('function');
     expect(BlurView({})).toBeNull();
     expect(ProgressiveBlurView({})).toBeNull();
@@ -149,6 +153,16 @@ describe('@hanskristoffer/nitro-blur', () => {
     expect(clampBlurAmount(-10, 10)).toBe(0);
     expect(clampBlurAmount(250, 10)).toBe(100);
     expect(clampBlurAmount(Number.NaN, 15)).toBe(15);
+
+    // undefined means "use blurAmount", so a bad value must not become 0 and remove the blur.
+    expect(normalizeBlurRadius(undefined)).toBeUndefined();
+    expect(normalizeBlurRadius(Number.NaN)).toBeUndefined();
+    expect(normalizeBlurRadius(-4)).toBe(0);
+    expect(normalizeBlurRadius(40)).toBe(40);
+
+    expect(glassButtonCornerRadius(undefined, 44)).toBe(22);
+    expect(glassButtonCornerRadius(56, 44)).toBe(28);
+    expect(glassButtonCornerRadius('50%', 44)).toBe(22);
 
     expect(clampStartOffset(-0.5)).toBe(0);
     expect(clampStartOffset(1.8)).toBe(1);

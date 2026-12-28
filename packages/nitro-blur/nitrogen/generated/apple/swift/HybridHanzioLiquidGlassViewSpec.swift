@@ -28,9 +28,10 @@ public protocol HybridHanzioLiquidGlassViewSpec_protocol: HybridHanzioLiquidGlas
   var materialTint: Double { get set }
   var materialSaturation: Double { get set }
   var materialRadius: Double { get set }
+  var accessibilityTitle: String { get set }
 
   // Methods
-
+  func setOnPress(listener: (any Callback<(), Void>)?) throws -> Void
 
   // Static Properties
 

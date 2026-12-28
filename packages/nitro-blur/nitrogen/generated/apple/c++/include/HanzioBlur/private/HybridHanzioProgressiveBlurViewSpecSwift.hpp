@@ -60,6 +60,8 @@ namespace margelo::nitro::hanzio::blur {
     void setBlurType(const swift::String& blurType);
     double getBlurAmount();
     void setBlurAmount(double blurAmount);
+    swift::Optional<double> getBlurRadius();
+    void setBlurRadius(const swift::Optional<double>& blurRadius);
     swift::String getDirection();
     void setDirection(const swift::String& direction);
     double getStartOffset();
@@ -70,6 +72,8 @@ namespace margelo::nitro::hanzio::blur {
     void setReducedTransparencyFallbackColor(double reducedTransparencyFallbackColor);
     swift::Optional<double> getOverlayColor();
     void setOverlayColor(const swift::Optional<double>& overlayColor);
+    bool getFadeOverlay();
+    void setFadeOverlay(bool fadeOverlay);
     double getMaterialTint();
     void setMaterialTint(double materialTint);
     double getMaterialSaturation();

@@ -29,6 +29,20 @@
         "language": "swift"
       }
     },
+    "HanzioHeaderButtons": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioHeaderButtons"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioHeaderButtons"
+        },
+        "language": "swift"
+      }
+    },
     "HanzioMenuButton": {
       "android": {
         "implementation": {

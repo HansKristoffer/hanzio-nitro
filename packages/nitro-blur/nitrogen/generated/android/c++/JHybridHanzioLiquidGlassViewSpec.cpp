@@ -12,6 +12,8 @@
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
+#include <HanzioBlur/private/JCallback_void.hpp>
+#include <NitroModules/JNIConverter+Callback.hpp>
 #include <memory>
 #include <NitroModules/JNIConverter+HybridObject.hpp>
 
@@ -41,6 +43,8 @@ namespace margelo::nitro::hanzio::blur {
       clazz.registerHybridProperty("materialTint", &JHybridHanzioLiquidGlassViewSpec::getMaterialTint, &JHybridHanzioLiquidGlassViewSpec::setMaterialTint);
       clazz.registerHybridProperty("materialSaturation", &JHybridHanzioLiquidGlassViewSpec::getMaterialSaturation, &JHybridHanzioLiquidGlassViewSpec::setMaterialSaturation);
       clazz.registerHybridProperty("materialRadius", &JHybridHanzioLiquidGlassViewSpec::getMaterialRadius, &JHybridHanzioLiquidGlassViewSpec::setMaterialRadius);
+      clazz.registerHybridProperty("accessibilityTitle", &JHybridHanzioLiquidGlassViewSpec::getAccessibilityTitle, &JHybridHanzioLiquidGlassViewSpec::setAccessibilityTitle);
+      clazz.registerHybridMethod("setOnPress", &JHybridHanzioLiquidGlassViewSpec::setOnPress);
       clazz.registerHybridConstructor(&JHybridHanzioLiquidGlassViewSpec::constructor);
     });
     return hybridClass;
@@ -206,8 +210,20 @@ namespace margelo::nitro::hanzio::blur {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jdouble /* materialRadius */)>("setMaterialRadius");
     __method(_javaPart, CxxPart::getClass(), materialRadius);
   }
+  jni::local_ref<jni::JString> JHybridHanzioLiquidGlassViewSpec::getAccessibilityTitle() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<jni::JString>()>("getAccessibilityTitle");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioLiquidGlassViewSpec::setAccessibilityTitle(const jni::local_ref<jni::JString>& accessibilityTitle) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* accessibilityTitle */)>("setAccessibilityTitle");
+    __method(_javaPart, CxxPart::getClass(), accessibilityTitle);
+  }
 
   // Methods
-
+  void JHybridHanzioLiquidGlassViewSpec::setOnPress(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::blur::JCallback_void::JavaPart>>>& listener) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::blur::JCallback_void::JavaPart>>> /* listener */)>("setOnPress");
+    __method(_javaPart, CxxPart::getClass(), listener);
+  }
 
 } // namespace margelo::nitro::hanzio::blur

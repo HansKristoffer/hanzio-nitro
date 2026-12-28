@@ -6,7 +6,14 @@
 ///
 
 #pragma once
-
+// TODO: Remove once react-nitro's minimum Xcode includes https://github.com/swiftlang/swift/pull/93293.
+// Works around https://github.com/swiftlang/swift/issues/93289: HanzioBlur-Swift.h calls hidden
+// Swift metadata accessors, so call the exported functions in HanzioBlur+ForeignTypeMetadata.swift
+// instead. Must precede every -Swift.h include.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdollar-in-identifier-extension"
+#pragma redefine_extname $sSo7margeloO5nitroO0031CallbackVoid_dCJJcaCjargEexqtbgVMa _nitro_HanzioBlur_metadata_Callback_void
+#pragma clang diagnostic pop
 // Private C++ implementation includes. Never import this umbrella from Swift.
 // Include Swift defined types. They define swift::Optional and swift::Array,
 // which the C++ helpers below only forward-declare for Swift's importer.

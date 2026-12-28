@@ -12,6 +12,7 @@
 #include <HanzioBlur/private/JHybridHanzioProgressiveBlurViewSpec.hpp>
 #include <HanzioBlur/private/JHybridHanzioVibrancyViewSpec.hpp>
 #include <HanzioBlur/private/JHybridHanzioLiquidGlassViewSpec.hpp>
+#include <HanzioBlur/private/JCallback_void.hpp>
 #include <HanzioBlur/private/JHybridHanzioLiquidGlassContainerSpec.hpp>
 
 namespace margelo::nitro::hanzio::blur {
@@ -21,6 +22,7 @@ namespace margelo::nitro::hanzio::blur {
     margelo::nitro::hanzio::blur::JHybridHanzioProgressiveBlurViewSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::blur::JHybridHanzioVibrancyViewSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::blur::JHybridHanzioLiquidGlassViewSpec::CxxPart::registerNatives();
+    margelo::nitro::hanzio::blur::JCallback_void::registerNatives();
     margelo::nitro::hanzio::blur::JHybridHanzioLiquidGlassContainerSpec::CxxPart::registerNatives();
 
     HybridClassRegistry::registerHybridClass("hanzio.blur.HanzioBlurTools", JHybridHanzioBlurToolsSpec::Class::get());

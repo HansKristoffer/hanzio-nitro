@@ -67,6 +67,7 @@ namespace margelo::nitro::hanzio::blur { class HybridHanzioProgressiveBlurViewSp
 namespace margelo::nitro::hanzio::blur { class HybridHanzioVibrancyViewSpecSwift; }
 // Forward declaration of `HybridHanzioLiquidGlassViewSpecSwift` to properly resolve imports.
 namespace margelo::nitro::hanzio::blur { class HybridHanzioLiquidGlassViewSpecSwift; }
+#include <NitroModules/Promise.hpp>
 // Forward declaration of `HybridHanzioLiquidGlassContainerSpecSwift` to properly resolve imports.
 namespace margelo::nitro::hanzio::blur { class HybridHanzioLiquidGlassContainerSpecSwift; }
 
@@ -136,6 +137,10 @@ namespace margelo::nitro::hanzio::blur::swift_bridge {
   std__shared_ptr_margelo__nitro__hanzio__blur__HybridHanzioLiquidGlassViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__blur__HybridHanzioLiquidGlassViewSpec_(void* NON_NULL pointer);
   void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__blur__HybridHanzioLiquidGlassViewSpec_(const std::shared_ptr<HybridObject>& value);
   std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioLiquidGlassView_to_View(const std__shared_ptr_margelo__nitro__hanzio__blur__HybridHanzioLiquidGlassViewSpec_& value);
+  using Promise_void = Promise<void>;
+  using Callback_void = Callback<void()>;
+  Result<void, margelo::nitro::hanzio::blur::swift_bridge::ResultTag> callSync_Callback_void(const Callback_void& callback) noexcept;
+  Callback_void create_Callback_void(std::function<Result<void, margelo::nitro::hanzio::blur::swift_bridge::ResultTag>()> closure);
   using std__shared_ptr_margelo__nitro__hanzio__blur__HybridHanzioLiquidGlassContainerSpec_ = std::shared_ptr<margelo::nitro::hanzio::blur::HybridHanzioLiquidGlassContainerSpecSwift>;
   using std__weak_ptr_margelo__nitro__hanzio__blur__HybridHanzioLiquidGlassContainerSpec_ = std::weak_ptr<margelo::nitro::hanzio::blur::HybridHanzioLiquidGlassContainerSpecSwift>;
   inline std__weak_ptr_margelo__nitro__hanzio__blur__HybridHanzioLiquidGlassContainerSpec_ weakify_std__shared_ptr_margelo__nitro__hanzio__blur__HybridHanzioLiquidGlassContainerSpec_(const std__shared_ptr_margelo__nitro__hanzio__blur__HybridHanzioLiquidGlassContainerSpec_& value) {

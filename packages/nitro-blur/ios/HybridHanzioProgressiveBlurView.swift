@@ -20,6 +20,9 @@ final class HybridHanzioProgressiveBlurView: HybridHanzioProgressiveBlurViewSpec
     didSet { view.blurAmount = blurAmount }
   }
 
+  // UIKit's blur materials have a fixed radius, so only Android can use this.
+  var blurRadius: Double? = nil
+
   var direction: String = "blurredTopClearBottom" {
     didSet { view.direction = direction }
   }
@@ -36,6 +39,10 @@ final class HybridHanzioProgressiveBlurView: HybridHanzioProgressiveBlurViewSpec
 
   var overlayColor: Double? = nil {
     didSet { view.overlayColor = overlayColor.map { hanzioBlurColor(rgba: $0) } }
+  }
+
+  var fadeOverlay: Bool = false {
+    didSet { view.fadeOverlay = fadeOverlay }
   }
 
   var materialTint: Double = 0.0 {
@@ -79,6 +86,7 @@ final class HanzioProgressiveBlurHostView: UIView {
   private let fallbackView = UIView()
   private let fallbackMask = CAGradientLayer()
   private let overlayView = UIView()
+  private let overlayMask = CAGradientLayer()
   let contentContainer = UIView()
   private var reduceTransparencyObserver: NSObjectProtocol?
 
@@ -111,6 +119,10 @@ final class HanzioProgressiveBlurHostView: UIView {
       overlayView.backgroundColor = overlayColor ?? .clear
       overlayView.isHidden = overlayColor == nil
     }
+  }
+
+  var fadeOverlay: Bool = false {
+    didSet { overlayView.layer.mask = fadeOverlay ? overlayMask : nil }
   }
 
   var materialTint: UIColor = .clear {
@@ -192,6 +204,7 @@ final class HanzioProgressiveBlurHostView: UIView {
     fallbackView.frame = localBounds
     fallbackMask.frame = localBounds
     overlayView.frame = localBounds
+    overlayMask.frame = localBounds
     contentContainer.frame = bounds
     CATransaction.commit()
   }
@@ -243,6 +256,7 @@ final class HanzioProgressiveBlurHostView: UIView {
     }
     configureGradientMask(tintMask, direction: direction, startOffset: offset, bandThreshold: 0.0)
     configureGradientMask(fallbackMask, direction: direction, startOffset: offset, bandThreshold: 0.0)
+    configureGradientMask(overlayMask, direction: direction, startOffset: offset, bandThreshold: 0.0)
     CATransaction.commit()
   }
 

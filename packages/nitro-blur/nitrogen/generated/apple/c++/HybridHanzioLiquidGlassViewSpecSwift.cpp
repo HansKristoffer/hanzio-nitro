@@ -130,7 +130,22 @@ namespace margelo::nitro::hanzio::blur {
     return _swiftPart.setMaterialRadius(materialRadius);
   }
 
+  swift::String HybridHanzioLiquidGlassViewSpecSwift::getAccessibilityTitle() {
+    return _swiftPart.getAccessibilityTitle();
+  }
+
+  void HybridHanzioLiquidGlassViewSpecSwift::setAccessibilityTitle(const swift::String& accessibilityTitle) {
+    return _swiftPart.setAccessibilityTitle(accessibilityTitle);
+  }
+
   // Methods
+
+  void HybridHanzioLiquidGlassViewSpecSwift::setOnPress(const swift::Optional<Callback<void()>>& listener) {
+    auto __result = _swiftPart.setOnPress(listener);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
 
   // Constructor
 
@@ -158,6 +173,8 @@ namespace margelo::nitro::hanzio::blur {
       clazz.registerHybridProperty("materialTint", &HybridHanzioLiquidGlassViewSpecSwift::getMaterialTint, &HybridHanzioLiquidGlassViewSpecSwift::setMaterialTint);
       clazz.registerHybridProperty("materialSaturation", &HybridHanzioLiquidGlassViewSpecSwift::getMaterialSaturation, &HybridHanzioLiquidGlassViewSpecSwift::setMaterialSaturation);
       clazz.registerHybridProperty("materialRadius", &HybridHanzioLiquidGlassViewSpecSwift::getMaterialRadius, &HybridHanzioLiquidGlassViewSpecSwift::setMaterialRadius);
+      clazz.registerHybridProperty("accessibilityTitle", &HybridHanzioLiquidGlassViewSpecSwift::getAccessibilityTitle, &HybridHanzioLiquidGlassViewSpecSwift::setAccessibilityTitle);
+      clazz.registerHybridMethod("setOnPress", &HybridHanzioLiquidGlassViewSpecSwift::setOnPress);
       clazz.registerHybridConstructor(&HybridHanzioLiquidGlassViewSpecSwift::constructor);
     });
     return hybridClass;

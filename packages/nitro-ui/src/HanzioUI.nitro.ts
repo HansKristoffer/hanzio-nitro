@@ -4,6 +4,7 @@ import type { View, ViewController } from 'nitro-ui-renderer/hybrids';
 export * from '#nitro/HanzioModalScreen';
 export * from '#nitro/HanzioContextMenuView';
 export * from '#nitro/HanzioMenuButton';
+export * from '#nitro/HanzioHeaderButtons';
 export * from '#nitro/HanzioSymbolIconView';
 export * from '#nitro/HanzioSegmentedControlView';
 export * from '#nitro/HanzioActivityIndicatorView';
@@ -20,6 +21,18 @@ export interface MenuItem {
   readonly destructive: boolean;
   readonly disabled: boolean;
   readonly on: boolean;
+}
+
+export interface HeaderButton {
+  readonly id: string;
+  readonly title: string;
+  readonly systemImage: string;
+  readonly androidIcon: string;
+  readonly leading: boolean;
+  readonly separate: boolean;
+  readonly prominent: boolean;
+  readonly disabled: boolean;
+  readonly menu: MenuItem[];
 }
 
 export interface SwipeAction {
@@ -73,6 +86,22 @@ export declare class HanzioMenuButton extends View {
   opensOnLongPress: boolean;
   setOnSelect(listener?: (id: string) => void): void;
   setOnPress(listener?: () => void): void;
+}
+
+/**
+ * Puts buttons in the native header of the screen it is rendered in (`UIBarButtonItem` on iOS,
+ * `Toolbar` menu items on Android). Draws nothing itself.
+ */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioHeaderButtons' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioHeaderButtons' } })
+export declare class HanzioHeaderButtons extends View {
+  public constructor();
+  /** The screen's controller. iOS needs it to have the buttons ready before the screen is pushed. */
+  viewController: ViewController | undefined;
+  buttons: HeaderButton[];
+  tintColor: string;
+  setOnPress(listener?: (id: string) => void): void;
+  setOnSelect(listener?: (id: string, itemId: string) => void): void;
 }
 
 /** Hardware-tinted cached SF Symbol rendered in a single native view. */

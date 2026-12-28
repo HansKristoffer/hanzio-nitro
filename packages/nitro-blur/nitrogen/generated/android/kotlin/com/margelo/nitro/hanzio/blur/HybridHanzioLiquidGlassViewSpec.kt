@@ -11,6 +11,7 @@ import androidx.annotation.Keep
 import com.facebook.jni.HybridData
 import com.facebook.proguard.annotations.DoNotStrip
 import dalvik.annotation.optimization.FastNative
+import com.margelo.nitro.core.Callback
 import com.margelo.nitro.hanzio.blur.HybridHanzioLiquidGlassView
 import com.margelo.nitro.renderer.HybridViewSpec
 import com.margelo.nitro.core.HybridObject
@@ -112,8 +113,16 @@ abstract class HybridHanzioLiquidGlassViewSpec: com.margelo.nitro.renderer.Hybri
   @set:Keep
   abstract var materialRadius: Double
 
-  // Methods
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var accessibilityTitle: String
 
+  // Methods
+  @DoNotStrip
+  @Keep
+  abstract fun setOnPress(listener: Callback<() -> Unit>?): Unit
 
   // Default implementation of `HybridObject.toString()`
   override fun toString(): String {

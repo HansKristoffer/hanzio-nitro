@@ -11,6 +11,7 @@
 #include <HanzioBlur/private/HybridHanzioProgressiveBlurViewSpecSwift.hpp>
 #include <HanzioBlur/private/HybridHanzioVibrancyViewSpecSwift.hpp>
 #include <HanzioBlur/private/HybridHanzioLiquidGlassViewSpecSwift.hpp>
+#include <NitroModules/Callback.hpp>
 #include <HanzioBlur/private/HybridHanzioLiquidGlassContainerSpecSwift.hpp>
 
 namespace margelo::nitro::hanzio::blur::swift_bridge {
@@ -102,6 +103,24 @@ namespace margelo::nitro::hanzio::blur::swift_bridge {
 
   std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioLiquidGlassView_to_View(const std__shared_ptr_margelo__nitro__hanzio__blur__HybridHanzioLiquidGlassViewSpec_& value) {
     return value;
+  }
+
+  Result<void, margelo::nitro::hanzio::blur::swift_bridge::ResultTag> callSync_Callback_void(const Callback_void& callback) noexcept {
+    try {
+      callback.callSync();
+      return Result<void, margelo::nitro::hanzio::blur::swift_bridge::ResultTag>::withValue();
+    } catch (...) {
+      return Result<void, margelo::nitro::hanzio::blur::swift_bridge::ResultTag>::withError(std::current_exception());
+    }
+  }
+
+  Callback_void create_Callback_void(std::function<Result<void, margelo::nitro::hanzio::blur::swift_bridge::ResultTag>()> closure) {
+    return Callback_void::make([closure = std::move(closure)]() -> void {
+      auto __result = closure();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    });
   }
 
   std__shared_ptr_margelo__nitro__hanzio__blur__HybridHanzioLiquidGlassContainerSpec_ create_std__shared_ptr_margelo__nitro__hanzio__blur__HybridHanzioLiquidGlassContainerSpec_(void* NON_NULL pointer) {

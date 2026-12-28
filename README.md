@@ -12,12 +12,12 @@ Shared NitroUI native modules and `@nucss/core` utilities across mobile apps. Sm
 | [`@hanskristoffer/nitro-photos`](packages/nitro-photos) | Native single-image picker (`PHPickerViewController` on iOS) returning `{ uri, base64, width, height, mimeType }`, with `quality`, `maxDimension` and `includeBase64` options. | PhotosUI |
 | [`@hanskristoffer/nitro-apple-auth`](packages/nitro-apple-auth) | Native Sign in with Apple (`ASAuthorizationController` on iOS; `isAvailable() === false` on Android). | AuthenticationServices |
 | [`@hanskristoffer/nitro-widgets`](packages/nitro-widgets) | iOS WidgetKit App Group JSON bridge (off-main-thread deduplicated `setWidgetData`, `hasInstalledWidget`, `reloadWidgets`) and generic `ActivityKit` Live Activities (`startLiveActivity`, `updateLiveActivity`, `endLiveActivity`, `endAllLiveActivities`, `dismissEndedLiveActivities`, APNs push token & push-to-start listeners) with Unix-ms APNs-safe timestamps and a standalone `HanzioWidgetModels` SwiftPM target for Widget Extensions. | WidgetKit, ActivityKit |
-| [`@hanskristoffer/nitro-ui`](packages/nitro-ui) | Native OS UI controls & sheets: `<ModalScreen>` (`UISheetPresentationController` with fractional `detents`), `<ContextMenuView>`, `<MenuButton>`, `<SymbolIconView>` (cached SF Symbols + `preloadSymbols`), `<SwipeActionsView>`, `<SegmentedControlView>`, `<ActivityIndicatorView>`, `dismissKeyboard`, and full-screen pinch-zoom `presentImageViewer`. | UIKit |
+| [`@hanskristoffer/nitro-ui`](packages/nitro-ui) | Native OS UI controls & sheets: `<ModalScreen>` (`UISheetPresentationController` with fractional `detents`), `<ContextMenuView>`, `<MenuButton>`, `<HeaderButtons>`, `<SymbolIconView>` (cached SF Symbols + `preloadSymbols`), `<SwipeActionsView>`, `<SegmentedControlView>`, `<ActivityIndicatorView>`, `dismissKeyboard`, and full-screen pinch-zoom `presentImageViewer`. | UIKit |
 | [`@hanskristoffer/nitro-qr`](packages/nitro-qr) | Opt-in native QR/barcode scanner `<QrScannerView>` (`AVCaptureSession` running off main thread) + `getCameraPermissionStatus` / `requestCameraPermission` (kept separate because it requires `NSCameraUsageDescription`). | AVFoundation (Camera) |
 | [`@hanskristoffer/nitro-kit`](packages/nitro-kit) | Pure TypeScript + `@nucss/core` primitives: interactive `PanGestureRecognizer` `<Sheet>` + drag physics (`./sheet`), `<Pressable>`, `<RemoteImage>` with LRU `ImageLoader`, Better Auth cookie-jar plugin (`./auth`), MMKV/KV TanStack Query persister (`./query`), durable MMKV offline write queue with foreground + network auto-flush (`./queue`), cold/warm deep-link listener (`./deeplink`), Hermes-safe `fetchWithTimeout`/`abortAfter` (`./network`), `useAppForeground` (`./lifecycle`), and Rolldown `orpcHermesPlugin` / `workspaceAliasesPlugin` (`./bundler`). | None (JS/TS only) |
 | [`@hanskristoffer/nitro-ota`](packages/nitro-ota) | Self-hosted ECDSA P-256 (`ES256`) signed OTA updates for iOS & Android backed by static R2/S3 files: CLI-owned `<major>.<minor>` versioning, global `majors.json`, fast-forward `gitSha` ancestry checks, forced store upgrades (`minMajor`), foreground-watchdog & render-error crash rollback, content-addressed `sha256` storage, isolated `pr-<number>` preview signing key & dev switcher, `pr-report` sticky PR comments, and reusable GitHub Actions workflow templates. | CryptoKit, Foundation / `java.security` |
 | [`@hanskristoffer/nitro-sync`](packages/nitro-sync) | Local-first sync engine for NitroUI: synchronous MMKV reads on frame 1, typed 1-hop navigation prefetch graph (`needs` / `next` / `pauseAllReads`), event-driven refresh triggers, idle-aware screen polling with per-device jitter, anti-flicker optimistic overlays, `useResource` React hooks, drop-in TanStack Query adapter (`./tanstack`), and native off-thread HTTP (`HanzioSync`) with `ETag` + SHA-256 byte-hash skip so unchanged responses never cross JSI into Hermes. | CryptoKit, Foundation / `java.net.HttpURLConnection`, `java.security` |
-| [`@hanskristoffer/nitro-blur`](packages/nitro-blur) | Cross-platform native blur, progressive blur, vibrancy, and Liquid Glass: `<BlurView>`, `<ProgressiveBlurView>` (100% public stepped masked blur bands on iOS & Android), `<VibrancyView>`, `<LiquidGlassView>` (iOS 26+ `UIGlassEffect`, Android 13+ AGSL `RuntimeShader` lens, automatic frosted blur fallback on older OS), `<LiquidGlassContainer>` (`UIGlassContainerEffect` merging on iOS 26+), calibrated iOS material presets (`materialFor`), and `isLiquidGlassAvailable()`. | UIKit, QuartzCore / `android.graphics.RenderEffect`, `RuntimeShader` (AGSL) |
+| [`@hanskristoffer/nitro-blur`](packages/nitro-blur) | Cross-platform native blur, progressive blur, vibrancy, and Liquid Glass: `<BlurView>`, `<ProgressiveBlurView>` (100% public stepped masked blur bands on iOS & Android), `<VibrancyView>`, `<LiquidGlassView>` (iOS 26+ `UIGlassEffect`, Android 13+ AGSL `RuntimeShader` lens, automatic frosted blur fallback on older OS), `<LiquidGlassButton>`, `<LiquidGlassContainer>` (`UIGlassContainerEffect` merging on iOS 26+), calibrated iOS material presets (`materialFor`), and `isLiquidGlassAvailable()`. | UIKit, QuartzCore / `android.graphics.RenderEffect`, `RuntimeShader` (AGSL) |
 
 ### What Android doesn't have yet
 
@@ -28,7 +28,7 @@ Every package builds for Android, but these parts only work on iOS. Photo and QR
 | `nitro-device` | Push tokens, notification taps, app shortcuts and the review prompt. `requestPushPermission` returns the current status without asking, and `openInAppBrowser` opens the browser app. |
 | `nitro-photos` | The picker. Check `isPhotoPickerAvailable()`. |
 | `nitro-qr` | The scanner. Check `isQrScannerAvailable()`. |
-| `nitro-ui` | `SymbolIconView`, the actions in `SwipeActionsView`, `presentImageViewer`, and the `presentation`, `detents` and `showGrabber` of `ModalScreen`. |
+| `nitro-ui` | `SymbolIconView`, the actions in `SwipeActionsView`, `presentImageViewer`, the `presentation`, `detents` and `showGrabber` of `ModalScreen`, the `systemImage` and `subtitle` of menu items, the `menuTitle` of `ContextMenuView`, and `placement`, `separate` and `prominent` of `HeaderButtons`. |
 | `nitro-apple-auth`, `nitro-widgets` | Everything, since these are Apple features. Check `isAppleSignInAvailable()` and `isLiveActivitySupported()`. |
 
 ## Usage in a NitroUI app
@@ -87,6 +87,72 @@ override func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
 ### Testing in Bun (without native binaries)
 
 Every package guards native Nitro module loading behind `'NitroModulesProxy' in globalThis` (`isNitroRuntimeAvailable()`), so unit tests run directly with `bun test` without mocking `nitro-core`. `@hanskristoffer/nitro-device` also exports `setDeviceAdapter` / `resetDeviceAdapter` for deterministic test overrides.
+
+### Fading blur with glass buttons
+
+Views blur what is drawn before them, so the order matters: content first, then the blur, then the buttons.
+
+```tsx
+import { LiquidGlassButton, ProgressiveBlurView } from '@hanskristoffer/nitro-blur';
+import { View } from 'nitro-ui-renderer';
+
+<View layout={{ flex: 1 }}>
+  <PhotoGrid />
+  <ProgressiveBlurView
+    direction="blurredTopAndBottomClearCenter"
+    blurAmount={100}
+    blurRadius={40} // Android only, iOS uses blurAmount
+    overlayColor="#101010bd"
+    fadeOverlay
+    isUserInteractionEnabled={false} // lets touches reach the grid
+    layout={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
+  />
+  <LiquidGlassButton
+    accessibilityLabel="Filter"
+    onPress={openFilter}
+    layout={{ position: 'absolute', top: 60, right: 20 }}
+  >
+    <FilterIcon />
+  </LiquidGlassButton>
+</View>
+```
+
+The button is Apple's Liquid Glass on iOS 26 and later, our own glass shader on Android 13 and later, and a frosted blur on older versions.
+
+### Header buttons that morph between screens
+
+`<HeaderButtons>` puts native buttons in the header of a `nitro-ui-navigation` stack. Render it once per screen.
+
+```tsx
+import { HeaderButtons } from '@hanskristoffer/nitro-ui';
+
+// Home: two buttons, each with its own glass
+<HeaderButtons
+  buttons={[
+    { id: 'search', title: 'Search', systemImage: 'magnifyingglass', androidIcon: SEARCH_PATH, separate: true, onPress: openSearch },
+    { id: 'settings', title: 'Settings', systemImage: 'gearshape', androidIcon: SETTINGS_PATH, separate: true, onPress: openSettings },
+  ]}
+/>
+
+// Thread: two buttons that share one piece of glass
+<HeaderButtons
+  buttons={[
+    { id: 'terminal', title: 'Terminal', systemImage: 'terminal', androidIcon: TERMINAL_PATH, onPress: openTerminal },
+    {
+      id: 'more',
+      title: 'More',
+      systemImage: 'ellipsis',
+      androidIcon: MORE_PATH,
+      menu: [{ id: 'rename', title: 'Rename' }, { id: 'delete', title: 'Delete', destructive: true }],
+      onSelect: (itemId) => runAction(itemId),
+    },
+  ]}
+/>
+```
+
+On iOS 26 and later the system draws the glass and morphs it when you move between the screens. Older iOS versions and Android show normal header buttons.
+
+`androidIcon` is the `d` attribute of a 24×24 SVG, like the ones on [Google Fonts Icons](https://fonts.google.com/icons). Without an icon the button shows its title.
 
 ## Upgrading from 0.2 to 0.3
 
