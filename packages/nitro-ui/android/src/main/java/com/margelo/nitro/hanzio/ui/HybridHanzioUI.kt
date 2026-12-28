@@ -26,7 +26,7 @@ private fun warnUnsupported(name: String, effect: String) {
   if (warned.add(name)) Log.w("HanzioUI", "$name is not supported on Android yet and $effect")
 }
 
-private fun parseColorOrNull(raw: String): Int? {
+internal fun parseColorOrNull(raw: String): Int? {
   if (raw.isBlank()) return null
   return try {
     Color.parseColor(raw.trim())

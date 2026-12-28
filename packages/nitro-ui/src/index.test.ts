@@ -1,10 +1,12 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import {
   ActivityIndicatorView,
   ContextMenuView,
   dismissKeyboard,
+  HeaderButtons,
   MenuButton,
   ModalScreen,
+  normalizeHeaderButtons,
   normalizeMenuItems,
   normalizeSwipeActions,
   preloadSymbols,
@@ -19,6 +21,7 @@ describe('@hanskristoffer/nitro-ui', () => {
     expect(typeof ModalScreen).toBe('function');
     expect(typeof ContextMenuView).toBe('function');
     expect(typeof MenuButton).toBe('function');
+    expect(HeaderButtons({ buttons: [] })).toBeNull();
     expect(typeof SymbolIconView).toBe('function');
     expect(typeof SegmentedControlView).toBe('function');
     expect(typeof ActivityIndicatorView).toBe('function');
@@ -50,6 +53,23 @@ describe('@hanskristoffer/nitro-ui', () => {
         iconColor: '#ffffff',
       },
     ]);
+  });
+
+  test('header buttons keep their order and drop a repeated id', () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    const buttons = normalizeHeaderButtons([
+      { id: 'back-home', title: 'Home', placement: 'left' },
+      { id: 'more', title: 'More', separate: true, menu: [{ id: 'del', title: 'Delete' }] },
+      { id: 'more', title: 'Again' },
+    ]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+
+    expect(buttons.map((b) => [b.id, b.title, b.leading, b.separate])).toEqual([
+      ['back-home', 'Home', true, false],
+      ['more', 'More', false, true],
+    ]);
+    expect(buttons[1]?.menu.map((item) => item.id)).toEqual(['del']);
   });
 
   test('utility helpers no-op cleanly outside native host', () => {

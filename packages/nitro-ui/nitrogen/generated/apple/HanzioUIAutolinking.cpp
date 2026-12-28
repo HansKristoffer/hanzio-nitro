@@ -11,6 +11,7 @@
 #include <HanzioUI/private/HybridHanzioModalScreenSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioContextMenuViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioMenuButtonSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioHeaderButtonsSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioSymbolIconViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioSegmentedControlViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioActivityIndicatorViewSpecSwift.hpp>
@@ -25,6 +26,7 @@ namespace margelo::nitro::hanzio::ui {
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioModalScreen", HybridHanzioModalScreenSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioContextMenuView", HybridHanzioContextMenuViewSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioMenuButton", HybridHanzioMenuButtonSpecSwift::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioHeaderButtons", HybridHanzioHeaderButtonsSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSymbolIconView", HybridHanzioSymbolIconViewSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSegmentedControlView", HybridHanzioSegmentedControlViewSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioActivityIndicatorView", HybridHanzioActivityIndicatorViewSpecSwift::Class::get());

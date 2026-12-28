@@ -121,7 +121,8 @@ final class MenuButtonHostView: UIButton {
     showsMenuAsPrimaryAction = true
     menu = UIMenu(children: [
       UIDeferredMenuElement.uncached { [weak self] completion in
-        completion(self?.makeMenuSections() ?? [])
+        guard let self else { return completion([]) }
+        completion(hanzioMenuSections(self.items) { [weak self] id in self?.onSelect?.callAndForget(id) })
       }
     ])
     addAction(UIAction { [weak self] _ in self?.onPress?.callAndForget(()) }, for: .primaryActionTriggered)
@@ -131,24 +132,23 @@ final class MenuButtonHostView: UIButton {
     fatalError("init(coder:) has not been implemented")
   }
 
-  private func makeMenuSections() -> [UIMenuElement] {
-    var groups: [String] = []
-    for item in items where !groups.contains(item.group) {
-      groups.append(item.group)
-    }
-    if groups.count <= 1 {
-      return hanzioMenuElements(items) { [weak self] id in self?.onSelect?.callAndForget(id) }
-    }
-    return groups.map { group in
-      let groupItems = items.filter { $0.group == group }
-      return UIMenu(
-        title: group,
-        options: .displayInline,
-        children: hanzioMenuElements(groupItems) { [weak self] id in
-          self?.onSelect?.callAndForget(id)
-        }
-      )
-    }
+}
+
+/// Builds the menu elements with each `group` as its own titled section.
+func hanzioMenuSections(_ items: [MenuItem], select: @escaping (String) -> Void) -> [UIMenuElement] {
+  var groups: [String] = []
+  for item in items where !groups.contains(item.group) {
+    groups.append(item.group)
+  }
+  if groups.count <= 1 {
+    return hanzioMenuElements(items, select: select)
+  }
+  return groups.map { group in
+    UIMenu(
+      title: group,
+      options: .displayInline,
+      children: hanzioMenuElements(items.filter { $0.group == group }, select: select)
+    )
   }
 }
 

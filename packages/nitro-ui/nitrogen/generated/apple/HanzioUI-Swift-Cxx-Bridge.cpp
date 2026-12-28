@@ -13,6 +13,7 @@
 #include <NitroModules/JSIConverter+SwiftString.hpp>
 #include <NitroModules/SwiftResult.hpp>
 #include <HanzioUI/private/HybridHanzioMenuButtonSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioHeaderButtonsSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioSymbolIconViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioSegmentedControlViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioActivityIndicatorViewSpecSwift.hpp>
@@ -138,6 +139,50 @@ namespace margelo::nitro::hanzio::ui::swift_bridge {
 
   std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioMenuButton_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioMenuButtonSpec_& value) {
     return value;
+  }
+
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderButtonsSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderButtonsSpec_(void* NON_NULL pointer) {
+    return std::make_shared<margelo::nitro::hanzio::ui::HybridHanzioHeaderButtonsSpecSwift>(::HanzioUI::HybridHanzioHeaderButtonsSpec_cxx::fromUnsafe(pointer));
+  }
+
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderButtonsSpec_(const std::shared_ptr<HybridObject>& value) {
+    auto wrapper = std::dynamic_pointer_cast<margelo::nitro::hanzio::ui::HybridHanzioHeaderButtonsSpecSwift>(value);
+    if (!wrapper) throw std::runtime_error("HybridHanzioHeaderButtonsSpec is not implemented in Swift");
+    return wrapper->getSwiftPart().toUnsafe();
+  }
+
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioHeaderButtons_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioHeaderButtonsSpec_& value) {
+    return value;
+  }
+
+  Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag> callSync_Callback_void_swift__String_swift__String(const Callback_void_swift__String_swift__String& callback, const void* NON_NULL param0, const void* NON_NULL param1) noexcept {
+    try {
+      callback.callSync(NitroModules::copySwiftValue<swift::String>(param0), NitroModules::copySwiftValue<swift::String>(param1));
+      return Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>::withValue();
+    } catch (...) {
+      return Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>::withError(std::current_exception());
+    }
+  }
+
+  Promise<void> callAsync_Callback_void_swift__String_swift__String(const Callback_void_swift__String_swift__String& callback, const void* NON_NULL param0, const void* NON_NULL param1) {
+    return callback.callAsync(NitroModules::copySwiftValue<swift::String>(param0), NitroModules::copySwiftValue<swift::String>(param1));
+  }
+
+  void callAndForget_Callback_void_swift__String_swift__String(const Callback_void_swift__String_swift__String& callback, const void* NON_NULL param0, const void* NON_NULL param1) {
+    callback.callAndForget(NitroModules::copySwiftValue<swift::String>(param0), NitroModules::copySwiftValue<swift::String>(param1));
+  }
+
+  Callback_void_swift__String_swift__String create_Callback_void_swift__String_swift__String(std::function<Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>(const void* NON_NULL param0, const void* NON_NULL param1)> closure) {
+    return Callback_void_swift__String_swift__String::make([closure = std::move(closure)](const swift::String& param0, const swift::String& param1) -> void {
+      auto __result = borrowSwiftValue(param0, [&](const void* param0) {
+        return borrowSwiftValue(param1, [&](const void* param1) {
+          return closure(param0, param1);
+        });
+      });
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    });
   }
 
   std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSymbolIconViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSymbolIconViewSpec_(void* NON_NULL pointer) {
