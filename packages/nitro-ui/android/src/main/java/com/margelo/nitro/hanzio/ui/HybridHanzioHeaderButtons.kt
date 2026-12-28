@@ -113,7 +113,7 @@ internal class HeaderButtonsView(context: Context) : View(context) {
 }
 
 /** Draws SVG path data from a 24x24 grid. */
-private class PathIcon(private val path: Path, private val size: Int, color: Int) : Drawable() {
+internal class PathIcon(private val path: Path, private val size: Int, color: Int) : Drawable() {
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
 
   override fun getIntrinsicWidth() = size

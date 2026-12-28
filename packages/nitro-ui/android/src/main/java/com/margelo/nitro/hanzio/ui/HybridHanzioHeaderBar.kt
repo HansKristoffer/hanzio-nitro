@@ -1,6 +1,7 @@
 package com.margelo.nitro.hanzio.ui
 
 import android.content.Context
+import android.graphics.Color
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -14,6 +15,10 @@ import com.margelo.nitro.renderer.HybridViewControllerSpec
 import com.margelo.nitro.renderer.NativeView
 import com.margelo.nitro.renderer.ViewOperations
 import com.margelo.nitro.renderer.ViewState
+
+/** Material Symbols "search", on a 24x24 grid. */
+private const val SEARCH_PATH =
+  "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
 
 /** The toolbar that `nitro-ui-navigation` puts above the screen this view is in. */
 internal fun View.findHeaderToolbar(): Toolbar? {
@@ -76,7 +81,10 @@ internal class HeaderBarView(context: Context) : View(context) {
       }
     })
     val item = toolbar.menu.add(Menu.NONE, generateViewId(), Menu.NONE, "")
-    item.setIcon(android.R.drawable.ic_menu_search)
+    // Android's own `ic_menu_search` is from 2010, and keeps its grey in dark mode.
+    val size = (24 * resources.displayMetrics.density).toInt()
+    val color = themeColor(toolbar, android.R.attr.textColorPrimary, Color.BLACK)
+    item.icon = PathIcon.parse(SEARCH_PATH, size, color)
     item.actionView = search
     item.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS or MenuItem.SHOW_AS_ACTION_COLLAPSE_ACTION_VIEW)
     searchItem = item
