@@ -8,14 +8,11 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
-import android.os.Build
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
 import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupMenu
+import android.widget.TextView
 import android.widget.Toolbar
 import androidx.core.graphics.PathParser
 import com.margelo.nitro.core.Callback
@@ -31,27 +28,29 @@ internal class HeaderButtonsView(context: Context) : View(context) {
   var buttons: Array<HeaderButton> = emptyArray()
     set(value) {
       field = value
-      rebuild()
+      update()
     }
 
   var tint: Int? = null
     set(value) {
       if (field == value) return
       field = value
-      rebuild()
+      update()
     }
 
   var onPress: Callback<(id: String) -> Unit>? = null
   var onSelect: Callback<(id: String, itemId: String) -> Unit>? = null
 
   private var toolbar: Toolbar? = null
-  private var itemIds: List<Int> = emptyList()
+  private var entries: List<Entry> = emptyList()
   private var popup: PopupMenu? = null
+
+  private class Entry(val id: String, val viewId: Int)
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
     toolbar = findToolbar()
-    rebuild()
+    update()
   }
 
   override fun onDetachedFromWindow() {
@@ -74,72 +73,53 @@ internal class HeaderButtonsView(context: Context) : View(context) {
   private fun clear() {
     popup?.dismiss()
     popup = null
-    itemIds.forEach { toolbar?.menu?.removeItem(it) }
-    itemIds = emptyList()
+    entries.forEach { toolbar?.menu?.removeItem(it.viewId) }
+    entries = emptyList()
   }
 
-  private fun rebuild() {
+  /** Keeps the entries that are there, so a change doesn't close an open menu. */
+  private fun update() {
     val toolbar = toolbar ?: return
-    clear()
-    val color = tint ?: defaultColor(toolbar.context)
     // The left side belongs to the back button, so "left" buttons only come first.
     val ordered = buttons.sortedByDescending { it.leading }
-    itemIds = ordered.map { button -> addButton(toolbar, button, color) }
+    if (ordered.map { it.id } != entries.map { it.id }) {
+      clear()
+      entries = ordered.map { addEntry(toolbar, it.id) }
+    }
+    val color = tint ?: themeColor(toolbar, android.R.attr.textColorPrimary, Color.BLACK)
+    ordered.zip(entries) { button, entry -> style(toolbar, entry, button, color) }
   }
 
-  private fun addButton(toolbar: Toolbar, button: HeaderButton, color: Int): Int {
-    val id = generateViewId()
+  private fun addEntry(toolbar: Toolbar, id: String): Entry {
+    val entry = Entry(id, generateViewId())
+    val item = toolbar.menu.add(Menu.NONE, entry.viewId, Menu.NONE, "")
+    item.setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
+    item.setOnMenuItemClickListener {
+      press(toolbar, entry)
+      true
+    }
+    return entry
+  }
+
+  private fun style(toolbar: Toolbar, entry: Entry, button: HeaderButton, color: Int) {
+    val item = toolbar.menu.findItem(entry.viewId) ?: return
     val shown = if (button.disabled) (color and 0x00FFFFFF) or (0x61 shl 24) else color
-    val icon = PathIcon.parse(button.androidIcon, (24 * resources.displayMetrics.density).toInt(), shown)
-    val title = SpannableString(button.title)
-    title.setSpan(ForegroundColorSpan(shown), 0, title.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
-    val entry = toolbar.menu.add(Menu.NONE, id, Menu.NONE, title)
-    entry.icon = icon
-    entry.isEnabled = !button.disabled
-    entry.setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
-    entry.setOnMenuItemClickListener {
-      if (button.menu.isEmpty()) onPress?.callOnUI(button.id) else showMenu(toolbar.findViewById(id) ?: toolbar, button)
-      true
-    }
-    return id
+    item.icon = PathIcon.parse(button.androidIcon, (24 * resources.displayMetrics.density).toInt(), shown)
+    item.title = coloredText(button.title, shown)
+    item.isEnabled = !button.disabled
+    // The platform theme still writes these in capitals, which Android itself stopped doing.
+    toolbar.findViewById<TextView>(entry.viewId)?.isAllCaps = false
   }
 
-  private fun showMenu(anchor: View, button: HeaderButton) {
+  private fun press(toolbar: Toolbar, entry: Entry) {
+    val button = buttons.find { it.id == entry.id } ?: return
+    if (button.menu.isEmpty()) {
+      onPress?.callOnUI(button.id)
+      return
+    }
     popup?.dismiss()
-    val popup = PopupMenu(anchor.context, anchor)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) popup.menu.setGroupDividerEnabled(true)
-    val groups = button.menu.map { it.group }.distinct()
-    for (item in button.menu.filter { it.parent.isEmpty() }) {
-      val group = groups.indexOf(item.group)
-      val children = button.menu.filter { it.parent == item.id && item.id.isNotEmpty() }
-      if (children.isEmpty()) {
-        addItem(popup.menu, group, button, item)
-      } else {
-        val submenu = popup.menu.addSubMenu(group, Menu.NONE, Menu.NONE, item.title)
-        children.forEach { addItem(submenu, Menu.NONE, button, it) }
-      }
-    }
-    popup.show()
-    this.popup = popup
-  }
-
-  private fun addItem(menu: Menu, group: Int, button: HeaderButton, item: MenuItem) {
-    val entry = menu.add(group, Menu.NONE, Menu.NONE, item.title)
-    entry.isEnabled = !item.disabled
-    entry.isCheckable = item.on
-    entry.isChecked = item.on
-    entry.setOnMenuItemClickListener {
-      onSelect?.callOnUI(button.id, item.id)
-      true
-    }
-  }
-
-  private fun defaultColor(context: Context): Int {
-    val attributes = context.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
-    return try {
-      attributes.getColor(0, Color.BLACK)
-    } finally {
-      attributes.recycle()
+    popup = showNativeMenu(toolbar.findViewById(entry.viewId) ?: toolbar, button.menu) { itemId ->
+      onSelect?.callOnUI(button.id, itemId)
     }
   }
 }

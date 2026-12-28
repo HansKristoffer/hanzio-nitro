@@ -28,7 +28,7 @@ Every package builds for Android, but these parts only work on iOS. Photo and QR
 | `nitro-device` | Push tokens, notification taps, app shortcuts and the review prompt. `requestPushPermission` returns the current status without asking, and `openInAppBrowser` opens the browser app. |
 | `nitro-photos` | The picker. Check `isPhotoPickerAvailable()`. |
 | `nitro-qr` | The scanner. Check `isQrScannerAvailable()`. |
-| `nitro-ui` | `SymbolIconView`, the actions in `SwipeActionsView`, `presentImageViewer`, the `presentation`, `detents` and `showGrabber` of `ModalScreen`, and `placement`, `separate` and `prominent` of `HeaderButtons`. |
+| `nitro-ui` | `SymbolIconView`, the actions in `SwipeActionsView`, `presentImageViewer`, the `presentation`, `detents` and `showGrabber` of `ModalScreen`, the `systemImage` and `subtitle` of menu items, the `menuTitle` of `ContextMenuView`, and `placement`, `separate` and `prominent` of `HeaderButtons`. |
 | `nitro-apple-auth`, `nitro-widgets` | Everything, since these are Apple features. Check `isAppleSignInAvailable()` and `isLiveActivitySupported()`. |
 
 ## Usage in a NitroUI app

@@ -5,9 +5,9 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.TextView
 import com.margelo.nitro.core.Callback
@@ -78,16 +78,7 @@ class HybridHanzioContextMenuView private constructor(
     nativeState.bind(this)
     container.setOnLongClickListener {
       if (items.isEmpty()) return@setOnLongClickListener false
-      val popup = PopupMenu(container.context, container)
-      items.forEachIndexed { idx, item ->
-        val entry = popup.menu.add(0, idx, idx, item.title)
-        entry.isEnabled = !item.disabled
-      }
-      popup.setOnMenuItemClickListener { menuItem ->
-        items.getOrNull(menuItem.itemId)?.let { onSelect?.callOnUI(it.id) }
-        true
-      }
-      popup.show()
+      showNativeMenu(container, items) { onSelect?.callOnUI(it) }
       true
     }
   }
@@ -120,16 +111,7 @@ class HybridHanzioMenuButton private constructor(
 
   private fun showMenu() {
     if (items.isEmpty()) return
-    val popup = PopupMenu(button.context, button)
-    items.forEachIndexed { idx, item ->
-      val entry = popup.menu.add(0, idx, idx, item.title)
-      entry.isEnabled = !item.disabled
-    }
-    popup.setOnMenuItemClickListener { menuItem ->
-      items.getOrNull(menuItem.itemId)?.let { onSelect?.callOnUI(it.id) }
-      true
-    }
-    popup.show()
+    showNativeMenu(button, items) { onSelect?.callOnUI(it) }
   }
 
   init {
@@ -157,7 +139,10 @@ class HybridHanzioMenuButton private constructor(
 
   companion object : HybridHanzioMenuButtonSpec.Companion {
     override fun constructor(): HybridHanzioMenuButton {
-      val view = View(AndroidHost.context)
+      val view = object : View(AndroidHost.context) {
+        // So TalkBack says it's a button.
+        override fun getAccessibilityClassName(): CharSequence = Button::class.java.name
+      }
       return HybridHanzioMenuButton(view, ViewState(view))
     }
   }
