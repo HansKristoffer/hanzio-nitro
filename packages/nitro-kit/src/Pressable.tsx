@@ -1,4 +1,4 @@
-import type { ViewProps } from '@nucss/core';
+import type { ViewProps } from '@nucss/nitro-ui';
 import type { ViewRef } from 'nitro-ui-renderer';
 import { useEffect, useMemo, useRef, type Ref } from 'react';
 import { cn, isNitroRuntimeAvailable } from './runtime';
@@ -19,7 +19,7 @@ export interface PressableProps extends Omit<ViewProps, 'gestureRecognizers'> {
 }
 
 /**
- * Native gesture-backed Pressable for NitroUI + `@nucss/core`.
+ * Native gesture-backed Pressable for NitroUI + `@nucss/nitro-ui`.
  * Attaches UIKit/Android `TapGestureRecognizer` and `LongPressGestureRecognizer`
  * directly to the native view so tap feedback requires zero React re-renders.
  */
@@ -84,7 +84,7 @@ export function Pressable({
 
   if (!isNitroRuntimeAvailable()) return null;
 
-  const { View } = require('@nucss/core') as typeof import('@nucss/core');
+  const { View } = require('@nucss/nitro-ui') as typeof import('@nucss/nitro-ui');
 
   return (
     <View

@@ -1,7 +1,7 @@
 {
   "name": "@hanskristoffer/nitro-kit",
   "version": "0.4.0",
-  "description": "Reusable NitroUI + @nucss/core primitives: interactive PanGestureRecognizer Sheet, native Pressable, cached RemoteImage, MMKV KV store, offline write queue, deep-link listener, Hermes-safe fetch timeout, TanStack Query persister, Better Auth cookie-jar plugin, and Rolldown hermesc bundler plugins.",
+  "description": "Reusable NitroUI + @nucss/nitro-ui primitives: interactive PanGestureRecognizer Sheet, native Pressable, cached RemoteImage, MMKV KV store, offline write queue, deep-link listener, Hermes-safe fetch timeout, TanStack Query persister, Better Auth cookie-jar plugin, and Rolldown hermesc bundler plugins.",
   "type": "module",
   "license": "MIT",
   "author": "Kristoffer Hansen",
@@ -33,14 +33,14 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@nucss/core": ">=0.1.0",
+    "@nucss/nitro-ui": ">=0.4.0",
     "nitro-mmkv": ">=0.4.0",
     "nitro-ui-renderer": ">=0.4.0",
     "react": ">=19.0.0",
     "rolldown": ">=1.0.0-rc.1"
   },
   "peerDependenciesMeta": {
-    "@nucss/core": {
+    "@nucss/nitro-ui": {
       "optional": true
     },
     "nitro-mmkv": {

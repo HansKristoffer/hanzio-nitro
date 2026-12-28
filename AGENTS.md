@@ -1,6 +1,6 @@
 # hanzio-nitro
 
-Shared NitroUI native modules and `@nucss/core` utilities. Thin layer over NitroUI (`nitro-core`, `nitro-ui-renderer`, `@nucss/core`).
+Shared NitroUI native modules and `@nucss/nitro-ui` utilities. Thin layer over NitroUI (`nitro-core`, `nitro-ui-renderer`, `@nucss/nitro-ui`).
 
 ## Rules
 

@@ -15,12 +15,12 @@
     "check:ios": "bun scripts/native-check.ts ios"
   },
   "devDependencies": {
-    "@nucss/core": "0.1.0",
+    "@nucss/nitro-ui": "0.6.0",
     "@types/bun": "1.4.1",
     "@types/react": "19.3.0",
     "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
-    "nitro-mmkv": "0.4.0",
-    "nitro-ui-renderer": "0.4.0",
+    "nitro-mmkv": "0.7.0",
+    "nitro-ui-renderer": "0.7.0",
     "nitrogen": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
     "react": "19.3.0",
     "rolldown": "1.0.0-rc.14",

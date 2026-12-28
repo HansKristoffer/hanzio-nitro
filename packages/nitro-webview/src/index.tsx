@@ -1,4 +1,4 @@
-import type { ViewProps } from '@nucss/core';
+import type { ViewProps } from '@nucss/nitro-ui';
 import type { SharedViewProps } from 'nitro-ui-renderer';
 import type { ComponentType } from 'react';
 import type { HanzioWebView } from './HanzioWebView.nitro';
@@ -127,7 +127,7 @@ export function WebView({
   const Host = getWebViewHost();
   if (!Host) return null;
 
-  const { View } = require('@nucss/core') as typeof import('@nucss/core');
+  const { View } = require('@nucss/nitro-ui') as typeof import('@nucss/nitro-ui');
 
   return (
     <View className={className} layout={layout ?? { flex: 1 }}>

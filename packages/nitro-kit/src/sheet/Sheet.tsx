@@ -1,4 +1,4 @@
-import type { ScrollEvent } from '@nucss/core';
+import type { ScrollEvent } from '@nucss/nitro-ui';
 import type { ViewRef } from 'nitro-ui-renderer';
 import type { ScrollView as NativeScrollView } from 'nitro-ui-renderer/hybrids';
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
@@ -61,7 +61,7 @@ function NativeSheet({
   onDismissHaptic,
   onSnapBackHaptic,
 }: SheetProps) {
-  const { ScrollView, View } = require('@nucss/core') as typeof import('@nucss/core');
+  const { ScrollView, View } = require('@nucss/nitro-ui') as typeof import('@nucss/nitro-ui');
   const {
     AnimationCurve,
     GestureRecognizerState,

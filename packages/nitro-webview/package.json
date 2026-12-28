@@ -33,7 +33,7 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@nucss/core": ">=0.1.0",
+    "@nucss/nitro-ui": ">=0.4.0",
     "nitro-core": ">=1.0.0-alpha.nightly.137",
     "nitro-ui-renderer": ">=0.4.0",
     "react": ">=19.0.0"
