@@ -1,0 +1,6 @@
+{
+  "name": "HanzioPlayground",
+  "layoutEngine": "@nucss/nitro-ui/layout",
+  "bundler": { "plugins": ["@nucss/tailwind/bundler"] },
+  "modules": ["node_modules/@nucss/nitro-ui", "../packages/nitro-device", "../packages/nitro-ui"]
+}

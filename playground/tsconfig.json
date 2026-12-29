@@ -1,0 +1,5 @@
+{
+  "extends": "nitro-ui-cli/tsconfig.json",
+  "compilerOptions": { "types": ["bun"], "noUncheckedIndexedAccess": true },
+  "include": ["src"]
+}

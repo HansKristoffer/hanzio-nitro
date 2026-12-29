@@ -1,0 +1,11 @@
+@import '@nucss/tailwind';
+@source '../../packages/nitro-kit/src';
+@source not inline("sticky");
+
+@theme {
+  --color-paper: #f1f3f8;
+  --color-ink: #162243;
+  --color-subtle: #586581;
+  --color-accent: #384cca;
+  --color-wash: #e6eaff;
+}

@@ -2,6 +2,12 @@
 
 Shared NitroUI native modules and `@nucss/nitro-ui` utilities across mobile apps. Small, opt-in packages — zero domain code, zero app themes — so each app links only the Apple/Android frameworks it uses and can drop individual packages as official NitroUI modules ship.
 
+## Local development
+
+Run `bun install --frozen-lockfile` and `bun run playground` for the interactive catalog.
+See [Playground and local linking](playground/README.md) to build the app or test
+source edits in a consumer without publishing a version.
+
 ## Packages
 
 | Package | What it provides | Native frameworks |
