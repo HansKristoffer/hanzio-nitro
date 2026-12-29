@@ -21,11 +21,33 @@ internal class SecureStore(context: Context) {
   /** A Keystore call takes milliseconds, and apps read their session on every request. */
   private val cache = HashMap<String, String>()
 
+  /** Cached AndroidKeyStore key so subsequent reads/writes skip Binder IPC. */
+  private var cachedKey: Key? = null
+
   /** Set once every try failed, so the next reads don't wait for the key again. */
   private var storedKeyFails = false
 
   init {
-    encryptPlainText()
+    if (!prefs.getBoolean(MIGRATED_KEY, false)) {
+      encryptPlainText()
+    }
+  }
+
+  /** Pre-decrypts stored items off the UI thread so the first JS read hits memory. */
+  @Synchronized
+  fun warm() {
+    for ((name, value) in prefs.all) {
+      if (name == MIGRATED_KEY || cache.containsKey(name) || value !is String) continue
+      if (!value.startsWith(PREFIX)) {
+        cache[name] = value
+      } else {
+        try {
+          cache[name] = decrypt(name, value)
+        } catch (error: Exception) {
+          Log.w(TAG, "Could not warm secure storage entry", error)
+        }
+      }
+    }
   }
 
   @Synchronized
@@ -47,7 +69,9 @@ internal class SecureStore(context: Context) {
   @Synchronized
   fun set(name: String, value: String) {
     val encrypted = encrypt(name, value)
-    check(prefs.edit().putString(name, encrypted).commit()) { "Could not write to secure storage" }
+    check(prefs.edit().putString(name, encrypted).putBoolean(MIGRATED_KEY, true).commit()) {
+      "Could not write to secure storage"
+    }
     cache[name] = value
   }
 
@@ -60,8 +84,10 @@ internal class SecureStore(context: Context) {
   private fun encryptPlainText() {
     try {
       for ((name, value) in prefs.all) {
+        if (name == MIGRATED_KEY) continue
         if (value is String && !value.startsWith(PREFIX)) set(name, value)
       }
+      prefs.edit().putBoolean(MIGRATED_KEY, true).apply()
     } catch (error: Exception) {
       // Losing the session would be worse. The next app start tries again.
       Log.w(TAG, "Could not encrypt existing secure storage", error)
@@ -72,7 +98,11 @@ internal class SecureStore(context: Context) {
     // Without a working key this makes a new one, so unlike a read it always tries properly.
     storedKeyFails = false
     val cipher = startWithStoredKey { init(Cipher.ENCRYPT_MODE, it) }
-      ?: Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, createKey()) }
+      ?: Cipher.getInstance(TRANSFORMATION).apply {
+        val fresh = createKey()
+        cachedKey = fresh
+        init(Cipher.ENCRYPT_MODE, fresh)
+      }
     // Ties the value to its name, so stored values can't be swapped.
     cipher.updateAAD(name.toByteArray())
     val sealed = cipher.iv + cipher.doFinal(value.toByteArray())
@@ -93,12 +123,22 @@ internal class SecureStore(context: Context) {
    * So as long as there are values, this tries a few times, each time over a new connection.
    */
   private fun startWithStoredKey(start: Cipher.(Key) -> Unit): Cipher? {
+    cachedKey?.let { key ->
+      try {
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { start(key) }
+        storedKeyFails = false
+        return cipher
+      } catch (_: Exception) {
+        cachedKey = null
+      }
+    }
     val hasValues = prefs.all.values.any { it is String && it.startsWith(PREFIX) }
     repeat(if (hasValues && !storedKeyFails) KEY_ATTEMPTS else 1) { attempt ->
       if (attempt > 0) Thread.sleep(KEY_RETRY_MS)
       try {
         val key = KeyStore.getInstance(KEYSTORE).apply { load(null) }.getKey(KEY_ALIAS, null)
         if (key != null) {
+          cachedKey = key
           val cipher = Cipher.getInstance(TRANSFORMATION).apply { start(key) }
           storedKeyFails = false
           return cipher
@@ -129,6 +169,7 @@ internal class SecureStore(context: Context) {
     const val KEY_ALIAS = "hanzio-nitro-device.secure"
     const val TRANSFORMATION = "AES/GCM/NoPadding"
     const val PREFIX = "hanzio:v1:"
+    const val MIGRATED_KEY = "hanzio:v1:migrated"
     const val IV_BYTES = 12
     const val TAG_BITS = 128
     const val KEY_ATTEMPTS = 4

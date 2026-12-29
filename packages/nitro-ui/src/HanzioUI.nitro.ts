@@ -23,6 +23,7 @@ export interface MenuItem {
   readonly systemImage: string;
   readonly parent: string;
   readonly group: string;
+  readonly section: string;
   readonly destructive: boolean;
   readonly disabled: boolean;
   readonly on: boolean;

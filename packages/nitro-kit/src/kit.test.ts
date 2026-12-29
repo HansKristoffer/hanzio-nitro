@@ -108,6 +108,13 @@ describe('@hanskristoffer/nitro-kit/auth cookie jar', () => {
 
     const jar3 = mergeSetCookie('myapp.session_token=; Path=/', jar1, now + 10_000);
     expect(formatCookieHeader(jar3, now + 10_000)).toBe('');
+
+    // Repeated reads of the same jar reuse the cached header and still invalidate on expiry.
+    const jar4 = mergeSetCookie('myapp.a=1; Max-Age=30, myapp.b=2; Max-Age=90', undefined, now);
+    expect(formatCookieHeader(jar4, now + 5_000)).toBe('myapp.a=1; myapp.b=2');
+    expect(formatCookieHeader(jar4, now + 10_000)).toBe('myapp.a=1; myapp.b=2');
+    expect(formatCookieHeader(jar4, now + 45_000)).toBe('myapp.b=2');
+    expect(formatCookieHeader(jar4, now + 100_000)).toBe('');
   });
 
   test('ignores an expiry it cannot read instead of failing to save the cookie', () => {

@@ -37,6 +37,9 @@ data class MenuItem(
   val group: String,
   @DoNotStrip
   @Keep
+  val section: String,
+  @DoNotStrip
+  @Keep
   val destructive: Boolean,
   @DoNotStrip
   @Keep
@@ -54,6 +57,7 @@ data class MenuItem(
       && this.systemImage == other.systemImage
       && this.parent == other.parent
       && this.group == other.group
+      && this.section == other.section
       && this.destructive == other.destructive
       && this.disabled == other.disabled
       && this.on == other.on
@@ -66,6 +70,7 @@ data class MenuItem(
     result = 31 * result + this.systemImage.hashCode()
     result = 31 * result + this.parent.hashCode()
     result = 31 * result + this.group.hashCode()
+    result = 31 * result + this.section.hashCode()
     result = 31 * result + this.destructive.hashCode()
     result = 31 * result + this.disabled.hashCode()
     result = 31 * result + this.on.hashCode()
@@ -80,8 +85,8 @@ data class MenuItem(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(id: String, title: String, subtitle: String, systemImage: String, parent: String, group: String, destructive: Boolean, disabled: Boolean, on: Boolean): MenuItem {
-      return MenuItem(id, title, subtitle, systemImage, parent, group, destructive, disabled, on)
+    private fun fromCpp(id: String, title: String, subtitle: String, systemImage: String, parent: String, group: String, section: String, destructive: Boolean, disabled: Boolean, on: Boolean): MenuItem {
+      return MenuItem(id, title, subtitle, systemImage, parent, group, section, destructive, disabled, on)
     }
   }
 }

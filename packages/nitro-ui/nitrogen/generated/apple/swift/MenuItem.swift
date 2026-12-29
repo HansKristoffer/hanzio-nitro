@@ -16,25 +16,27 @@ public struct MenuItem: Equatable, Hashable, Sendable {
   public let systemImage: String
   public let parent: String
   public let group: String
+  public let section: String
   public let destructive: Bool
   public let disabled: Bool
   public let on: Bool
 
-  public init(id: String, title: String, subtitle: String, systemImage: String, parent: String, group: String, destructive: Bool, disabled: Bool, on: Bool) {
+  public init(id: String, title: String, subtitle: String, systemImage: String, parent: String, group: String, section: String, destructive: Bool, disabled: Bool, on: Bool) {
     self.id = id
     self.title = title
     self.subtitle = subtitle
     self.systemImage = systemImage
     self.parent = parent
     self.group = group
+    self.section = section
     self.destructive = destructive
     self.disabled = disabled
     self.on = on
   }
 
   @_spi(NitroCxx)
-  public static func init_cxx(_ id: String, _ title: String, _ subtitle: String, _ systemImage: String, _ parent: String, _ group: String, _ destructive: Bool, _ disabled: Bool, _ on: Bool) -> Self {
-    return Self(id: id, title: title, subtitle: subtitle, systemImage: systemImage, parent: parent, group: group, destructive: destructive, disabled: disabled, on: on)
+  public static func init_cxx(_ id: String, _ title: String, _ subtitle: String, _ systemImage: String, _ parent: String, _ group: String, _ section: String, _ destructive: Bool, _ disabled: Bool, _ on: Bool) -> Self {
+    return Self(id: id, title: title, subtitle: subtitle, systemImage: systemImage, parent: parent, group: group, section: section, destructive: destructive, disabled: disabled, on: on)
   }
 
   @_spi(NitroCxx)
@@ -65,6 +67,11 @@ public struct MenuItem: Equatable, Hashable, Sendable {
   @_spi(NitroCxx)
   public borrowing func getGroup_cxx() -> String {
     return self.group
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getSection_cxx() -> String {
+    return self.section
   }
 
   @_spi(NitroCxx)

@@ -46,9 +46,9 @@ internal fun showNativeMenu(anchor: View, items: Array<MenuItem>, onSelect: (id:
     }
   }
 
-  val groups = items.map { it.group }.distinct()
+  val groups = items.map { it.group to it.section }.distinct()
   for (item in items.filter { it.parent.isEmpty() }) {
-    val group = groups.indexOf(item.group)
+    val group = groups.indexOf(item.group to item.section)
     val children = items.filter { it.parent == item.id && item.id.isNotEmpty() }
     if (children.isEmpty()) {
       add(popup.menu, group, item)

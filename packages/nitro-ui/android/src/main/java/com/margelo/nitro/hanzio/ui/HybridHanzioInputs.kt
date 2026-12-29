@@ -306,7 +306,11 @@ class HybridHanzioTextFieldView private constructor(
   override var textColor: String = ""
     set(value) {
       field = value
-      parseColorOrNull(value)?.let { this.field.setTextColor(it) }
+      parseColorOrNull(value)?.let { color ->
+        this.field.setTextColor(color)
+        // Update placeholder tint alongside text color so dark/light switches don't need a remount.
+        this.field.setHintTextColor((color and 0x00FFFFFF) or (0x73 shl 24))
+      }
     }
 
   override var accessibilityTitle: String = ""

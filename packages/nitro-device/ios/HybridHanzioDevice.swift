@@ -155,19 +155,28 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
   private var networkPathCallback: (any Callback<(NetworkPath), Void>)?
   private var lifecycleObservers: [NSObjectProtocol] = []
 
-  private let pathMonitor = NWPathMonitor()
+  private var pathMonitor: NWPathMonitor? = nil
   private let pathQueue = DispatchQueue(label: "com.hanzio.nitro.network-path", qos: .utility)
   private let pathLock = NSLock()
   private var latestNetworkPath = NetworkPath(status: "unknown", kind: "none")
 
+  private lazy var selectionGenerator = UISelectionFeedbackGenerator()
+  private lazy var notificationGenerator = UINotificationFeedbackGenerator()
+  private lazy var lightImpactGenerator = UIImpactFeedbackGenerator(style: .light)
+  private lazy var mediumImpactGenerator = UIImpactFeedbackGenerator(style: .medium)
+  private lazy var heavyImpactGenerator = UIImpactFeedbackGenerator(style: .heavy)
+
   override init() throws {
     try super.init()
     installLifecycleObservers()
-    installNetworkMonitor()
   }
 
   deinit {
-    pathMonitor.cancel()
+    pathLock.lock()
+    let monitor = pathMonitor
+    pathMonitor = nil
+    pathLock.unlock()
+    monitor?.cancel()
     for observer in lifecycleObservers {
       NotificationCenter.default.removeObserver(observer)
     }
@@ -196,8 +205,16 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
     lifecycleObservers = [activeObs, backgroundObs]
   }
 
-  private func installNetworkMonitor() {
-    pathMonitor.pathUpdateHandler = { [weak self] nwPath in
+  private func ensureNetworkMonitor() {
+    pathLock.lock()
+    if pathMonitor != nil {
+      pathLock.unlock()
+      return
+    }
+    let monitor = NWPathMonitor()
+    pathMonitor = monitor
+    pathLock.unlock()
+    monitor.pathUpdateHandler = { [weak self] nwPath in
       guard let self else { return }
       let next = Self.mapNetworkPath(nwPath)
       self.pathLock.lock()
@@ -205,7 +222,7 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
       self.pathLock.unlock()
       self.networkPathCallback?.callAndForget(next)
     }
-    pathMonitor.start(queue: pathQueue)
+    monitor.start(queue: pathQueue)
   }
 
   private static func mapNetworkPath(_ path: NWPath) -> NetworkPath {
@@ -345,25 +362,31 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
 
   // MARK: - Haptics
 
-  func impact(style: String) throws {
-    let feedbackStyle: UIImpactFeedbackGenerator.FeedbackStyle
-    switch style {
-    case "light": feedbackStyle = .light
-    case "heavy": feedbackStyle = .heavy
-    default: feedbackStyle = .medium
+  private func runOnMain(_ work: @escaping () -> Void) {
+    if Thread.isMainThread {
+      work()
+    } else {
+      DispatchQueue.main.async(execute: work)
     }
-    DispatchQueue.main.async {
-      let generator = UIImpactFeedbackGenerator(style: feedbackStyle)
-      generator.prepare()
+  }
+
+  func impact(style: String) throws {
+    runOnMain {
+      let generator: UIImpactFeedbackGenerator
+      switch style {
+      case "light": generator = self.lightImpactGenerator
+      case "heavy": generator = self.heavyImpactGenerator
+      default: generator = self.mediumImpactGenerator
+      }
       generator.impactOccurred()
+      generator.prepare()
     }
   }
 
   func selection() throws {
-    DispatchQueue.main.async {
-      let generator = UISelectionFeedbackGenerator()
-      generator.prepare()
-      generator.selectionChanged()
+    runOnMain {
+      self.selectionGenerator.selectionChanged()
+      self.selectionGenerator.prepare()
     }
   }
 
@@ -374,10 +397,9 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
     case "error": feedbackType = .error
     default: feedbackType = .success
     }
-    DispatchQueue.main.async {
-      let generator = UINotificationFeedbackGenerator()
-      generator.prepare()
-      generator.notificationOccurred(feedbackType)
+    runOnMain {
+      self.notificationGenerator.notificationOccurred(feedbackType)
+      self.notificationGenerator.prepare()
     }
   }
 
@@ -598,6 +620,7 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
   // MARK: - Network Reachability
 
   func getNetworkPath() throws -> NetworkPath {
+    ensureNetworkMonitor()
     pathLock.lock()
     defer { pathLock.unlock() }
     return latestNetworkPath
@@ -605,6 +628,9 @@ final class HybridHanzioDevice: HybridHanzioDeviceSpec {
 
   func setNetworkPathListener(callback: (any Callback<(NetworkPath), Void>)?) throws {
     networkPathCallback = callback
+    if callback != nil {
+      ensureNetworkMonitor()
+    }
   }
 
   // MARK: - App, Device & Diagnostics
