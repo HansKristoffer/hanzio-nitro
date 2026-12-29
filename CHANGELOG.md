@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.6.0...v0.7.0) (2026-12-29)
+
+
+### Features
+
+* **ui,kit:** add native BarChartView, glass Toast, render warmup, and polish ([#24](https://github.com/HansKristoffer/hanzio-nitro/issues/24)) ([b3bc074](https://github.com/HansKristoffer/hanzio-nitro/commit/b3bc0746307af67d18a319fe3f882d567ce2f53f))
+
 ## [0.6.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.5.0...v0.6.0) (2026-12-29)
 
 
