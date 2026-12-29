@@ -78,7 +78,7 @@ final class HanzioToastView: UIVisualEffectView {
     }
 
     if reduceMotion {
-      UIView.animate(withDuration: 0.16, options: [.allowUserInteraction]) {
+      UIView.animate(withDuration: 0.16, delay: 0, options: [.allowUserInteraction]) {
         toast.alpha = 1
       }
     } else {
