@@ -27,6 +27,7 @@ export interface FetchResponseLike {
 export interface FetchInitLike {
   method?: string;
   headers?: Record<string, string>;
+  body?: string;
   signal?: SyncAbortSignal;
 }
 
@@ -112,6 +113,13 @@ function bytesToHex(bytes: Uint8Array): string {
   return out;
 }
 
+function normalizeHttpMethod(method?: string): 'GET' | 'POST' {
+  if (!method) return 'GET';
+  const upper = method.toUpperCase();
+  if (upper === 'GET' || upper === 'POST') return upper;
+  throw new Error(`HanzioSync only supports GET and POST methods, received '${method}'`);
+}
+
 function validateHeaders(headers: Record<string, string>): void {
   for (const [k, v] of Object.entries(headers)) {
     if (!k || /[\r\n\0]/.test(k) || /[\r\n\0]/.test(v)) {
@@ -193,6 +201,7 @@ export function createFetchTransport(fetchImpl?: FetchLike): SyncTransport {
       throw new Error('No fetch implementation available for nitro-sync transport.');
     }
 
+    const method = normalizeHttpMethod(req.method);
     const headers: Record<string, string> = { ...(req.headers ?? {}) };
     validateHeaders(headers);
 
@@ -217,8 +226,9 @@ export function createFetchTransport(fetchImpl?: FetchLike): SyncTransport {
 
     try {
       const response = await doFetch(req.url, {
-        method: 'GET',
+        method,
         headers,
+        ...(method === 'POST' && req.body !== undefined ? { body: req.body } : {}),
         signal: controller.signal,
       });
 
@@ -334,16 +344,20 @@ export function getNativeSyncTransport(): SyncTransport | null {
     const mod = require('#nitro/HanzioSync') as { HanzioSync: new () => HanzioSyncNative };
     const native = new mod.HanzioSync();
     cachedNativeTransport = {
-      fetchIfChanged: (req) =>
-        native.fetchIfChanged({
+      fetchIfChanged: (req) => {
+        const method = normalizeHttpMethod(req.method);
+        return native.fetchIfChanged({
           requestId: req.requestId,
           group: req.group,
           url: req.url,
+          method,
+          body: method === 'POST' ? (req.body ?? '') : '',
           headersJson: req.headers ? JSON.stringify(req.headers) : '{}',
           timeoutMs: clampTimeoutMs(req.timeoutMs),
           knownHash: req.knownHash ?? '',
           knownEtag: req.knownEtag ?? '',
-        }),
+        });
+      },
       cancel: (requestId) => native.cancel(requestId),
       cancelGroup: (group) => native.cancelGroup(group),
       warmOrigin: (origin) => native.warmOrigin(origin),

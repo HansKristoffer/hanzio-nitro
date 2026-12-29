@@ -22,10 +22,10 @@ namespace margelo::nitro::hanzio::sync {
   struct JSyncFetchRequest final : public jni::JavaClass<JSyncFetchRequest> {
     static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/hanzio/sync/SyncFetchRequest;";
 
-    static jni::local_ref<JSyncFetchRequest> create(jni::alias_ref<jni::JString> requestId, jni::alias_ref<jni::JString> group, jni::alias_ref<jni::JString> url, jni::alias_ref<jni::JString> headersJson, jdouble timeoutMs, jni::alias_ref<jni::JString> knownHash, jni::alias_ref<jni::JString> knownEtag) {
+    static jni::local_ref<JSyncFetchRequest> create(jni::alias_ref<jni::JString> requestId, jni::alias_ref<jni::JString> group, jni::alias_ref<jni::JString> url, jni::alias_ref<jni::JString> method, jni::alias_ref<jni::JString> body, jni::alias_ref<jni::JString> headersJson, jdouble timeoutMs, jni::alias_ref<jni::JString> knownHash, jni::alias_ref<jni::JString> knownEtag) {
       static const auto clazz = javaClassStatic();
-      static const auto create = clazz->getStaticMethod<JSyncFetchRequest(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jdouble, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>)>("fromCpp");
-      return create(clazz, requestId, group, url, headersJson, timeoutMs, knownHash, knownEtag);
+      static const auto create = clazz->getStaticMethod<JSyncFetchRequest(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jdouble, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>)>("fromCpp");
+      return create(clazz, requestId, group, url, method, body, headersJson, timeoutMs, knownHash, knownEtag);
     }
 
     jni::local_ref<jni::JString> getRequestId() const {
@@ -40,6 +40,16 @@ namespace margelo::nitro::hanzio::sync {
 
     jni::local_ref<jni::JString> getUrl() const {
       static const auto field = javaClassStatic()->getField<jni::JString>("url");
+      return getFieldValue(field);
+    }
+
+    jni::local_ref<jni::JString> getMethod() const {
+      static const auto field = javaClassStatic()->getField<jni::JString>("method");
+      return getFieldValue(field);
+    }
+
+    jni::local_ref<jni::JString> getBody() const {
+      static const auto field = javaClassStatic()->getField<jni::JString>("body");
       return getFieldValue(field);
     }
 

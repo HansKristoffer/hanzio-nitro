@@ -13,15 +13,19 @@ public struct SyncFetchRequest: Equatable, Hashable, Sendable {
   public let requestId: String
   public let group: String
   public let url: String
+  public let method: String
+  public let body: String
   public let headersJson: String
   public let timeoutMs: Double
   public let knownHash: String
   public let knownEtag: String
 
-  public init(requestId: String, group: String, url: String, headersJson: String, timeoutMs: Double, knownHash: String, knownEtag: String) {
+  public init(requestId: String, group: String, url: String, method: String, body: String, headersJson: String, timeoutMs: Double, knownHash: String, knownEtag: String) {
     self.requestId = requestId
     self.group = group
     self.url = url
+    self.method = method
+    self.body = body
     self.headersJson = headersJson
     self.timeoutMs = timeoutMs
     self.knownHash = knownHash
@@ -29,8 +33,8 @@ public struct SyncFetchRequest: Equatable, Hashable, Sendable {
   }
 
   @_spi(NitroCxx)
-  public static func init_cxx(_ requestId: String, _ group: String, _ url: String, _ headersJson: String, _ timeoutMs: Double, _ knownHash: String, _ knownEtag: String) -> Self {
-    return Self(requestId: requestId, group: group, url: url, headersJson: headersJson, timeoutMs: timeoutMs, knownHash: knownHash, knownEtag: knownEtag)
+  public static func init_cxx(_ requestId: String, _ group: String, _ url: String, _ method: String, _ body: String, _ headersJson: String, _ timeoutMs: Double, _ knownHash: String, _ knownEtag: String) -> Self {
+    return Self(requestId: requestId, group: group, url: url, method: method, body: body, headersJson: headersJson, timeoutMs: timeoutMs, knownHash: knownHash, knownEtag: knownEtag)
   }
 
   @_spi(NitroCxx)
@@ -46,6 +50,16 @@ public struct SyncFetchRequest: Equatable, Hashable, Sendable {
   @_spi(NitroCxx)
   public borrowing func getUrl_cxx() -> String {
     return self.url
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getMethod_cxx() -> String {
+    return self.method
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getBody_cxx() -> String {
+    return self.body
   }
 
   @_spi(NitroCxx)

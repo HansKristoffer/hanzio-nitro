@@ -28,6 +28,12 @@ data class SyncFetchRequest(
   val url: String,
   @DoNotStrip
   @Keep
+  val method: String,
+  @DoNotStrip
+  @Keep
+  val body: String,
+  @DoNotStrip
+  @Keep
   val headersJson: String,
   @DoNotStrip
   @Keep
@@ -45,6 +51,8 @@ data class SyncFetchRequest(
     return this.requestId == other.requestId
       && this.group == other.group
       && this.url == other.url
+      && this.method == other.method
+      && this.body == other.body
       && this.headersJson == other.headersJson
       && this.timeoutMs.toBits() == other.timeoutMs.toBits()
       && this.knownHash == other.knownHash
@@ -55,6 +63,8 @@ data class SyncFetchRequest(
     var result = this.requestId.hashCode()
     result = 31 * result + this.group.hashCode()
     result = 31 * result + this.url.hashCode()
+    result = 31 * result + this.method.hashCode()
+    result = 31 * result + this.body.hashCode()
     result = 31 * result + this.headersJson.hashCode()
     result = 31 * result + this.timeoutMs.hashCode()
     result = 31 * result + this.knownHash.hashCode()
@@ -70,8 +80,8 @@ data class SyncFetchRequest(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(requestId: String, group: String, url: String, headersJson: String, timeoutMs: Double, knownHash: String, knownEtag: String): SyncFetchRequest {
-      return SyncFetchRequest(requestId, group, url, headersJson, timeoutMs, knownHash, knownEtag)
+    private fun fromCpp(requestId: String, group: String, url: String, method: String, body: String, headersJson: String, timeoutMs: Double, knownHash: String, knownEtag: String): SyncFetchRequest {
+      return SyncFetchRequest(requestId, group, url, method, body, headersJson, timeoutMs, knownHash, knownEtag)
     }
   }
 }

@@ -356,8 +356,10 @@ final class HybridHanzioSync: HybridHanzioSyncSpec {
       throw RuntimeError("HanzioSync only supports http/https URLs: \(request.url)")
     }
 
+    let method = try Self.normalizeMethod(request.method)
     let parsedHeaders = try Self.parseHeaders(request.headersJson)
     let timeoutMs = Self.clampTimeoutMs(request.timeoutMs)
+    let requestBodyData: Data? = method == "POST" ? request.body.data(using: .utf8) : nil
 
     // Register synchronously BEFORE spawning async work so same-tick cancel()/cancelGroup() never races.
     let active = ActiveRequest(request: request, startedAt: startedAt)
@@ -365,7 +367,8 @@ final class HybridHanzioSync: HybridHanzioSyncSpec {
 
     return .async { [session, delegate, deadlineQueue] in
       var urlRequest = URLRequest(url: url)
-      urlRequest.httpMethod = "GET"
+      urlRequest.httpMethod = method
+      urlRequest.httpBody = requestBodyData
       urlRequest.cachePolicy = .reloadIgnoringLocalCacheData
       urlRequest.timeoutInterval = timeoutMs / 1000.0
 
@@ -452,6 +455,15 @@ final class HybridHanzioSync: HybridHanzioSyncSpec {
     req.cachePolicy = .reloadIgnoringLocalCacheData
     req.timeoutInterval = 5
     session.dataTask(with: req).resume()
+  }
+
+  private static func normalizeMethod(_ raw: String) throws -> String {
+    if raw.isEmpty { return "GET" }
+    let upper = raw.uppercased()
+    guard upper == "GET" || upper == "POST" else {
+      throw RuntimeError("HanzioSync only supports GET and POST methods, received '\(raw)'")
+    }
+    return upper
   }
 
   private static func clampTimeoutMs(_ raw: Double) -> Double {

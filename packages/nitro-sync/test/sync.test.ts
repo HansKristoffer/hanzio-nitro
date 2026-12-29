@@ -896,6 +896,78 @@ describe('@hanskristoffer/nitro-sync', () => {
     expect(backing.getAllKeys()).toEqual([]);
   });
 
+  test('supports POST requests with JSON body, async request builders, and SHA-256 unchanged skip', async () => {
+    const calls: Array<{ url: string; method?: string; body?: string; auth?: string }> = [];
+    const transport = createFetchTransport(async (url, init) => {
+      calls.push({
+        url,
+        method: init?.method,
+        body: init?.body,
+        auth: init?.headers?.authorization,
+      });
+      return {
+        status: 200,
+        headers: { get: () => null },
+        text: async () => JSON.stringify({ items: ['Chicken', 'Risotto'] }),
+      };
+    });
+
+    let parseCount = 0;
+    const engine = createSyncEngine({
+      id: 'test.post.sync',
+      transport,
+      resources: {
+        catalog: defineResource<{ items: string[] }, { date: string }>({
+          key: (p) => `catalog:${p.date}`,
+          minIntervalMs: 0,
+          request: async (p) => ({
+            url: 'https://api.example.com/internal/catalog/load',
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              authorization: 'Bearer fresh-token',
+            },
+            body: JSON.stringify({ date: p.date }),
+          }),
+          parse: (raw) => {
+            parseCount += 1;
+            return JSON.parse(raw) as { items: string[] };
+          },
+        }),
+      },
+    });
+
+    await engine.refresh('catalog', { date: '2026-12-29' });
+    expect(calls).toEqual([
+      {
+        url: 'https://api.example.com/internal/catalog/load',
+        method: 'POST',
+        body: '{"date":"2026-12-29"}',
+        auth: 'Bearer fresh-token',
+      },
+    ]);
+    const firstState = engine.get('catalog', { date: '2026-12-29' });
+    expect(firstState.data).toEqual({ items: ['Chicken', 'Risotto'] });
+    expect(firstState.meta.hash.length).toBeGreaterThan(0);
+    expect(parseCount).toBe(1);
+
+    // Background repeat POST with identical response bytes skips re-parsing and notifications via SHA-256 match.
+    const revBefore = firstState.meta.revision;
+    await engine.refresh('catalog', { date: '2026-12-29' }, { force: true, priority: 'low' });
+    expect(parseCount).toBe(1);
+    expect(engine.get('catalog', { date: '2026-12-29' }).meta.revision).toBe(revBefore);
+
+    // Rejects unsupported HTTP methods.
+    await expect(
+      transport.fetchIfChanged({
+        requestId: 'bad-method',
+        group: 'g',
+        url: 'https://api.example.com/item',
+        method: 'DELETE' as 'GET',
+      }),
+    ).rejects.toThrow(/only supports GET and POST/);
+  });
+
   test('deterministicJitterFactor spreads distinct device IDs evenly within [-1, 1]', () => {
     const a = deterministicJitterFactor('till-001', 'collect');
     const b = deterministicJitterFactor('till-002', 'collect');
