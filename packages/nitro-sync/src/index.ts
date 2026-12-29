@@ -63,6 +63,7 @@ export type {
   SyncEngineOptions,
   SyncFetchRequest,
   SyncFetchResult,
+  SyncHttpMethod,
   SyncRequestDescriptor,
   SyncStatus,
   SyncTransport,

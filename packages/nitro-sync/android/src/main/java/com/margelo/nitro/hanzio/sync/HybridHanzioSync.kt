@@ -49,6 +49,8 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
       throw IllegalArgumentException("HanzioSync only supports http/https URLs: ${request.url}")
     }
 
+    val initialMethod = normalizeMethod(request.method)
+    val initialBodyBytes = if (initialMethod == "POST") request.body.toByteArray(Charsets.UTF_8) else null
     val headers = parseHeaders(request.headersJson)
     val timeoutMs = clampTimeoutMs(request.timeoutMs)
 
@@ -69,6 +71,8 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
         }
 
         var currentUrl = initialUrl
+        var currentMethod = initialMethod
+        var currentBodyBytes = initialBodyBytes
         var currentHeaders = headers
         var redirectCount = 0
 
@@ -79,11 +83,15 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
           }
 
           val connection = (currentUrl.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
+            requestMethod = currentMethod
             instanceFollowRedirects = false
             useCaches = false
             connectTimeout = remainingMs
             readTimeout = remainingMs
+            if (currentMethod == "POST" && currentBodyBytes != null) {
+              doOutput = true
+              setFixedLengthStreamingMode(currentBodyBytes.size)
+            }
           }
           conn = connection
           active.conn = connection
@@ -97,6 +105,19 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
           }
           if (!hasIfNoneMatch && request.knownEtag.isNotEmpty()) {
             connection.setRequestProperty("If-None-Match", request.knownEtag)
+          }
+
+          if (active.cancelled.get()) {
+            return@parallel cancelledResult(request, elapsedMs(startedNs))
+          }
+
+          if (currentMethod == "POST" && currentBodyBytes != null) {
+            connection.outputStream.use { out ->
+              if (currentBodyBytes.isNotEmpty()) {
+                out.write(currentBodyBytes)
+              }
+              out.flush()
+            }
           }
 
           if (active.cancelled.get()) {
@@ -126,6 +147,15 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
             if (!isSameOrigin(currentUrl, nextUrl)) {
               currentHeaders = currentHeaders.filterNot { (k, _) ->
                 SENSITIVE_HEADERS.contains(k.lowercase())
+              }
+            }
+            // Match RFC 9110: 301/302/303 convert POST -> GET and drop the body; 307/308 preserve both.
+            if (currentMethod == "POST" && (status == 301 || status == 302 || status == 303)) {
+              currentMethod = "GET"
+              currentBodyBytes = null
+              currentHeaders = currentHeaders.filterNot { (k, _) ->
+                k.equals("content-type", ignoreCase = true) ||
+                  k.equals("content-length", ignoreCase = true)
               }
             }
             currentUrl = nextUrl
@@ -424,6 +454,15 @@ class HybridHanzioSync : HybridHanzioSyncSpec() {
     }
 
     override fun constructor(): HybridHanzioSync = HybridHanzioSync()
+
+    private fun normalizeMethod(raw: String): String {
+      if (raw.isEmpty()) return "GET"
+      val upper = raw.uppercase()
+      if (upper != "GET" && upper != "POST") {
+        throw IllegalArgumentException("HanzioSync only supports GET and POST methods, received '$raw'")
+      }
+      return upper
+    }
 
     private fun clampTimeoutMs(raw: Double): Int {
       if (!raw.isFinite()) return 15_000

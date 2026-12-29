@@ -76,8 +76,8 @@ export interface TanStackHttpQueryDefinition<
   partition?: ResourcePartition;
   /** Optional date tag extractor for `'daily'` pruning. */
   dailyKey?: (params: TParams) => string;
-  /** HTTP request descriptor — runs natively off-thread in `HanzioSync` with ETag + SHA-256 skip. */
-  request: (params: TParams) => SyncRequestDescriptor;
+  /** HTTP request descriptor (sync or async) — runs natively off-thread in `HanzioSync` with ETag + SHA-256 skip. */
+  request: (params: TParams) => SyncRequestDescriptor | Promise<SyncRequestDescriptor>;
   /** Parses UTF-8 response body (defaults to `JSON.parse`). Never called when bytes are unchanged. */
   parse?: (rawBody: string, params: TParams) => TData;
   /** Runs after fresh data is committed (e.g. image preloading). */

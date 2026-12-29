@@ -9,6 +9,10 @@ export interface SyncFetchRequest {
   group: string;
   /** Absolute `http:` or `https:` URL. */
   url: string;
+  /** HTTP method (`'GET'` or `'POST'`; empty string defaults to `'GET'`). */
+  method: string;
+  /** UTF-8 request body for `'POST'` requests, or `''` for `'GET'`. */
+  body: string;
   /** JSON-encoded `Record<string, string>` of request headers (or `'{}'`). */
   headersJson: string;
   /** Request timeout in milliseconds. */

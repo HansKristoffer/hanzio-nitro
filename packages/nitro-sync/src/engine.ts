@@ -32,6 +32,7 @@ import type {
   ResourceRefOptions,
   ResourceState,
   SyncEngineOptions,
+  SyncRequestDescriptor,
   SyncStatus,
   TriggerMap,
 } from './types';
@@ -590,11 +591,20 @@ export function createSyncEngine<
           partition === 'daily' ? (def.dailyKey?.(params) ?? todayIsoDate(now())) : undefined;
 
         if (def.request) {
-          const desc = def.request(params);
+          const descOrPromise = def.request(params);
+          const desc =
+            typeof (descOrPromise as PromiseLike<SyncRequestDescriptor>).then === 'function'
+              ? await descOrPromise
+              : (descOrPromise as SyncRequestDescriptor);
+          if (isObsolete(false)) {
+            return;
+          }
           const result = await transport.fetchIfChanged({
             requestId,
             group,
             url: desc.url,
+            method: desc.method,
+            body: desc.body,
             headers: desc.headers,
             timeoutMs: desc.timeoutMs,
             knownHash: entry.record?.hash,

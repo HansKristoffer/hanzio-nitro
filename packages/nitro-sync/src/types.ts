@@ -15,10 +15,16 @@ export type ParamsArgs<TParams> = [TParams] extends [void]
     ? [params?: TParams]
     : [params: TParams];
 
+export type SyncHttpMethod = 'GET' | 'POST';
+
 export interface SyncRequestDescriptor {
   /** Absolute `http:` or `https:` URL. */
   url: string;
-  /** Optional request headers (auth token, Accept, etc.). */
+  /** HTTP method (defaults to `'GET'`). `'POST'` enables native off-thread SHA-256 skip for RPC/GraphQL/BFF queries. */
+  method?: SyncHttpMethod | undefined;
+  /** Optional UTF-8 request body for `'POST'` requests. */
+  body?: string | undefined;
+  /** Optional request headers (auth token, Accept, Content-Type, etc.). */
   headers?: Record<string, string> | undefined;
   /** Request timeout in milliseconds (default 15_000). */
   timeoutMs?: number | undefined;
@@ -45,8 +51,8 @@ export interface HttpResourceDefinition<TData, TParams = void> {
   partition?: ResourcePartition | undefined;
   /** Optional date tag extractor for `'daily'` pruning (defaults to `new Date().toISOString().slice(0, 10)`). */
   dailyKey?: ((params: TParams) => string) | undefined;
-  /** HTTP request descriptor — executes off-thread in native `HanzioSync` with ETag + SHA-256 skip. */
-  request: (params: TParams) => SyncRequestDescriptor;
+  /** HTTP request descriptor (sync or async, e.g. to resolve a fresh Bearer token) — executes off-thread in native `HanzioSync` with ETag + SHA-256 skip. */
+  request: (params: TParams) => SyncRequestDescriptor | Promise<SyncRequestDescriptor>;
   /** Parses UTF-8 body into `TData` (defaults to `JSON.parse`). Never called when bytes are unchanged. */
   parse?: ((rawBody: string, params: TParams) => TData) | undefined;
   /** Runs after fresh data is committed (e.g. warming product images into disk cache). */
@@ -142,6 +148,8 @@ export interface SyncFetchRequest {
   requestId: string;
   group: string;
   url: string;
+  method: string;
+  body: string;
   headersJson: string;
   timeoutMs: number;
   knownHash: string;
@@ -169,6 +177,8 @@ export interface SyncTransportRequest {
   requestId: string;
   group: string;
   url: string;
+  method?: SyncHttpMethod | undefined;
+  body?: string | undefined;
   headers?: Record<string, string> | undefined;
   timeoutMs?: number | undefined;
   knownHash?: string | undefined;
