@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.7.0...v0.8.0) (2026-12-29)
+
+
+### Features
+
+* **ota:** updater hooks, init/doctor CLI, reusable workflows, rolledBackReason, parallel fetches & OTA assets ([#26](https://github.com/HansKristoffer/hanzio-nitro/issues/26)) ([af3b724](https://github.com/HansKristoffer/hanzio-nitro/commit/af3b724577858aa5cb6a153f7cba20a5b831c6d1))
+
 ## [0.7.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.6.0...v0.7.0) (2026-12-29)
 
 
