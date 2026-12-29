@@ -5,6 +5,23 @@ import { cn, isNitroRuntimeAvailable } from './runtime';
 
 type GestureRecognizerItem = NonNullable<ViewProps['gestureRecognizers']>[number];
 
+let cachedNucssView: typeof import('@nucss/nitro-ui').View | undefined;
+let cachedRenderer: typeof import('nitro-ui-renderer') | undefined;
+
+function getNucssView() {
+  if (!cachedNucssView) {
+    cachedNucssView = (require('@nucss/nitro-ui') as typeof import('@nucss/nitro-ui')).View;
+  }
+  return cachedNucssView;
+}
+
+function getRenderer() {
+  if (!cachedRenderer) {
+    cachedRenderer = require('nitro-ui-renderer') as typeof import('nitro-ui-renderer');
+  }
+  return cachedRenderer;
+}
+
 export interface PressableProps extends Omit<ViewProps, 'gestureRecognizers'> {
   ref?: Ref<ViewRef>;
   onPress?: () => void;
@@ -34,6 +51,7 @@ export function Pressable({
   disabledClassName = 'opacity-50',
   className,
   accessibilityLabel,
+  role = 'button',
   children,
   ...rest
 }: PressableProps) {
@@ -59,7 +77,7 @@ export function Pressable({
       GestureRecognizerState,
       LongPressGestureRecognizer,
       TapGestureRecognizer,
-    } = require('nitro-ui-renderer') as typeof import('nitro-ui-renderer');
+    } = getRenderer();
 
     const list: GestureRecognizerItem[] = [];
     if (hasTap) {
@@ -84,11 +102,12 @@ export function Pressable({
 
   if (!isNitroRuntimeAvailable()) return null;
 
-  const { View } = require('@nucss/nitro-ui') as typeof import('@nucss/nitro-ui');
+  const View = getNucssView();
 
   return (
     <View
       ref={ref}
+      role={role}
       className={cn(
         !effectiveDisabled && activeClassName,
         effectiveDisabled && disabledClassName,

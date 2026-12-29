@@ -38,12 +38,22 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
   private val secureRandom = SecureRandom()
   private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
-  private fun vibrate(durationMs: Long, amplitude: Int) {
-    val ctx = currentActivity ?: appContext ?: return
-    if (ctx.checkSelfPermission(Manifest.permission.VIBRATE) != PackageManager.PERMISSION_GRANTED) {
-      Log.w("HanzioDevice", "Haptics need android.permission.VIBRATE in the app's AndroidManifest.xml")
-      return
+  private var cachedVibrator: Vibrator? = null
+  private var vibratePermissionChecked = false
+  private var hasVibratePermission = false
+
+  private fun getVibrator(): Vibrator? {
+    val ctx = currentActivity ?: appContext ?: return null
+    if (!vibratePermissionChecked) {
+      hasVibratePermission =
+        ctx.checkSelfPermission(Manifest.permission.VIBRATE) == PackageManager.PERMISSION_GRANTED
+      vibratePermissionChecked = true
+      if (!hasVibratePermission) {
+        Log.w("HanzioDevice", "Haptics need android.permission.VIBRATE in the app's AndroidManifest.xml")
+      }
     }
+    if (!hasVibratePermission) return null
+    cachedVibrator?.let { return it }
     val vibrator =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val manager = ctx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
@@ -51,8 +61,16 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
       } else {
         @Suppress("DEPRECATION")
         ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-      } ?: return
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      }
+    cachedVibrator = vibrator
+    return vibrator
+  }
+
+  private fun vibrate(durationMs: Long, amplitude: Int, predefinedEffect: Int? = null) {
+    val vibrator = getVibrator() ?: return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && predefinedEffect != null) {
+      vibrator.vibrate(VibrationEffect.createPredefined(predefinedEffect))
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       vibrator.vibrate(VibrationEffect.createOneShot(durationMs, amplitude))
     } else {
       @Suppress("DEPRECATION")
@@ -87,27 +105,27 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
   }
 
   override fun impact(style: String) {
-    val (ms, amp) =
+    val (ms, amp, effect) =
       when (style) {
-        "light" -> 12L to 80
-        "heavy" -> 28L to 220
-        else -> 18L to 140
+        "light" -> Triple(12L, 80, VibrationEffect.EFFECT_CLICK)
+        "heavy" -> Triple(28L, 220, VibrationEffect.EFFECT_HEAVY_CLICK)
+        else -> Triple(18L, 140, VibrationEffect.EFFECT_CLICK)
       }
-    mainHandler.post { vibrate(ms, amp) }
+    mainHandler.post { vibrate(ms, amp, effect) }
   }
 
   override fun selection() {
-    mainHandler.post { vibrate(8L, 60) }
+    mainHandler.post { vibrate(8L, 60, VibrationEffect.EFFECT_TICK) }
   }
 
   override fun notification(kind: String) {
-    val (ms, amp) =
+    val (ms, amp, effect) =
       when (kind) {
-        "error" -> 35L to 240
-        "warning" -> 22L to 160
-        else -> 16L to 130
+        "error" -> Triple(35L, 240, VibrationEffect.EFFECT_DOUBLE_CLICK)
+        "warning" -> Triple(22L, 160, VibrationEffect.EFFECT_HEAVY_CLICK)
+        else -> Triple(16L, 130, VibrationEffect.EFFECT_CLICK)
       }
-    mainHandler.post { vibrate(ms, amp) }
+    mainHandler.post { vibrate(ms, amp, effect) }
   }
 
   override fun copyToClipboard(text: String) {
@@ -372,6 +390,24 @@ class HybridHanzioDevice : HybridHanzioDeviceSpec() {
     /** One for the whole process, because it caches what it has decrypted. */
     private val secureStore by lazy {
       SecureStore(checkNotNull(appContext) { "HanzioDevice was used before an Activity started" })
+    }
+
+    @Volatile private var secureStoreWarmed = false
+
+    /** Starts Keystore + SharedPreferences decryption off the UI thread during Activity init. */
+    fun warmSecureStoreAsync() {
+      if (secureStoreWarmed || appContext == null) return
+      secureStoreWarmed = true
+      Thread(
+        {
+          try {
+            secureStore.warm()
+          } catch (error: Throwable) {
+            Log.w("HanzioDevice", "Background secure store warm failed", error)
+          }
+        },
+        "hanzio-secure-warm",
+      ).start()
     }
 
     val currentActivity: Activity?

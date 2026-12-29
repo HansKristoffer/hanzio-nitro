@@ -132,16 +132,35 @@ export function mergeSetCookie(header: string, prevRaw: string | undefined, now 
   return JSON.stringify(jar);
 }
 
+let cachedCookieRaw: string | undefined;
+let cachedCookieHeader = '';
+let cachedCookieAt = 0;
+let cachedCookieEarliestExpiry = Infinity;
+
 export function formatCookieHeader(raw: string | undefined, now = Date.now()): string {
+  if (!raw) return '';
+  if (raw === cachedCookieRaw && now >= cachedCookieAt && now < cachedCookieEarliestExpiry) {
+    return cachedCookieHeader;
+  }
   const jar = parseCookieJar(raw);
   const pairs: string[] = [];
+  let earliestExpiry = Infinity;
 
   for (const [name, entry] of Object.entries(jar)) {
-    if (entry.expires && new Date(entry.expires).getTime() <= now) continue;
+    if (entry.expires) {
+      const exp = new Date(entry.expires).getTime();
+      if (exp <= now) continue;
+      if (exp < earliestExpiry) earliestExpiry = exp;
+    }
     pairs.push(`${name}=${entry.value}`);
   }
 
-  return pairs.join('; ');
+  const header = pairs.join('; ');
+  cachedCookieRaw = raw;
+  cachedCookieHeader = header;
+  cachedCookieAt = now;
+  cachedCookieEarliestExpiry = earliestExpiry;
+  return header;
 }
 
 function hasPrefixedCookies(setCookieHeader: string, cookiePrefix: string): boolean {

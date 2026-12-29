@@ -51,7 +51,7 @@ final class ContextMenuHostView: UIView, UIContextMenuInteractionDelegate {
       guard let self else { return nil }
       return UIMenu(
         title: self.menuTitle,
-        children: hanzioMenuElements(self.items) { [weak self] id in
+        children: hanzioMenuSections(self.items) { [weak self] id in
           self?.onSelect?.callAndForget(id)
         }
       )
@@ -134,20 +134,32 @@ final class MenuButtonHostView: UIButton {
 
 }
 
-/// Builds the menu elements with each `group` as its own titled section.
+private struct MenuSectionKey: Equatable {
+  let group: String
+  let section: String
+}
+
+/// Builds menu elements grouped by `(group, section)`. A non-empty `group` renders as a titled
+/// inline section; a non-empty `section` with an empty `group` renders as an untitled divider.
 func hanzioMenuSections(_ items: [MenuItem], select: @escaping (String) -> Void) -> [UIMenuElement] {
-  var groups: [String] = []
-  for item in items where !groups.contains(item.group) {
-    groups.append(item.group)
+  var keys: [MenuSectionKey] = []
+  for item in items {
+    let key = MenuSectionKey(group: item.group, section: item.section)
+    if !keys.contains(key) {
+      keys.append(key)
+    }
   }
-  if groups.count <= 1 {
+  if keys.count <= 1, let only = keys.first, only.group.isEmpty {
     return hanzioMenuElements(items, select: select)
   }
-  return groups.map { group in
+  return keys.map { key in
     UIMenu(
-      title: group,
+      title: key.group,
       options: .displayInline,
-      children: hanzioMenuElements(items.filter { $0.group == group }, select: select)
+      children: hanzioMenuElements(
+        items.filter { $0.group == key.group && $0.section == key.section },
+        select: select
+      )
     )
   }
 }

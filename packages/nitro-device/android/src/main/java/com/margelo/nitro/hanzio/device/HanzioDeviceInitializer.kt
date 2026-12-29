@@ -15,6 +15,7 @@ object HanzioDeviceInitializer : NitroActivityInitializer {
 
   override fun onCreate(activity: NitroActivity) {
     HybridHanzioDevice.attachActivity(activity)
+    HybridHanzioDevice.warmSecureStoreAsync()
     activity.addOnNewIntentListener { HybridHanzioDevice.receiveLink(it) }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
       // Older versions never call onActivityPostCreated.

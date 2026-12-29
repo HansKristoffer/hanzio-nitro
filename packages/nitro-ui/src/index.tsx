@@ -57,7 +57,10 @@ export interface MenuItemInput {
   subtitle?: string;
   systemImage?: string;
   parent?: string;
+  /** Titled section heading on iOS; divider group on Android. */
   group?: string;
+  /** Untitled divider section on both iOS and Android (no heading shown). */
+  section?: string;
   destructive?: boolean;
   disabled?: boolean;
   on?: boolean;
@@ -108,6 +111,7 @@ export function normalizeMenuItems(items: MenuItemInput[]): MenuItem[] {
     systemImage: item.systemImage ?? '',
     parent: item.parent ?? '',
     group: item.group ?? '',
+    section: item.section ?? '',
     destructive: Boolean(item.destructive),
     disabled: Boolean(item.disabled),
     on: Boolean(item.on),
@@ -359,7 +363,7 @@ declare module 'nitro-ui-renderer' {
   }
 }
 
-let hostsInitialized = false;
+let cachedRenderer: typeof import('nitro-ui-renderer') | undefined;
 let ModalScreenHost: ComponentType<ModalScreenProps> | null = null;
 let ContextMenuHost: ComponentType<InternalMenuHostProps> | null = null;
 let MenuButtonHost: ComponentType<InternalMenuButtonHostProps> | null = null;
@@ -375,14 +379,17 @@ let DatePickerHost: ComponentType<InternalDatePickerHostProps> | null = null;
 let TextFieldHost: ComponentType<TextFieldViewProps> | null = null;
 let cachedTools: HanzioUITools | null | undefined;
 
-function ensureHosts(): boolean {
-  if (hostsInitialized) return ModalScreenHost !== null;
-  hostsInitialized = true;
-  if (!isNitroRuntime()) return false;
+function getRenderer(): typeof import('nitro-ui-renderer') {
+  if (!cachedRenderer) {
+    cachedRenderer = require('nitro-ui-renderer') as typeof import('nitro-ui-renderer');
+  }
+  return cachedRenderer;
+}
 
-  const { registerView, viewPropsSetters } =
-    require('nitro-ui-renderer') as typeof import('nitro-ui-renderer');
-
+function getModalScreenHost(): ComponentType<ModalScreenProps> | null {
+  if (ModalScreenHost) return ModalScreenHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
   const { HanzioModalScreen: NativeModal } = require('#nitro/HanzioModalScreen') as {
     HanzioModalScreen: new () => HanzioModalScreen;
   };
@@ -401,7 +408,13 @@ function ensureHosts(): boolean {
       view.setOnDismiss(cb);
     },
   }) as unknown as ComponentType<ModalScreenProps>;
+  return ModalScreenHost;
+}
 
+function getContextMenuHost(): ComponentType<InternalMenuHostProps> | null {
+  if (ContextMenuHost) return ContextMenuHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
   const { HanzioContextMenuView: NativeContextMenu } = require('#nitro/HanzioContextMenuView') as {
     HanzioContextMenuView: new () => HanzioContextMenuView;
   };
@@ -417,7 +430,13 @@ function ensureHosts(): boolean {
       view.setOnSelect(cb);
     },
   }) as unknown as ComponentType<InternalMenuHostProps>;
+  return ContextMenuHost;
+}
 
+function getMenuButtonHost(): ComponentType<InternalMenuButtonHostProps> | null {
+  if (MenuButtonHost) return MenuButtonHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
   const { HanzioMenuButton: NativeMenuButton } = require('#nitro/HanzioMenuButton') as {
     HanzioMenuButton: new () => HanzioMenuButton;
   };
@@ -439,7 +458,13 @@ function ensureHosts(): boolean {
       view.setOnPress(cb);
     },
   }) as unknown as ComponentType<InternalMenuButtonHostProps>;
+  return MenuButtonHost;
+}
 
+function getHeaderButtonsHost(): ComponentType<InternalHeaderButtonsHostProps> | null {
+  if (HeaderButtonsHost) return HeaderButtonsHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
   const { HanzioHeaderButtons: NativeHeaderButtons } = require('#nitro/HanzioHeaderButtons') as {
     HanzioHeaderButtons: new () => HanzioHeaderButtons;
   };
@@ -461,7 +486,13 @@ function ensureHosts(): boolean {
       view.setOnSelect(cb);
     },
   }) as unknown as ComponentType<InternalHeaderButtonsHostProps>;
+  return HeaderButtonsHost;
+}
 
+function getSymbolIconHost(): ComponentType<SymbolIconViewProps> | null {
+  if (SymbolIconHost) return SymbolIconHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
   const { HanzioSymbolIconView: NativeSymbol } = require('#nitro/HanzioSymbolIconView') as {
     HanzioSymbolIconView: new () => HanzioSymbolIconView;
   };
@@ -477,7 +508,13 @@ function ensureHosts(): boolean {
       view.color = v ?? '';
     },
   }) as unknown as ComponentType<SymbolIconViewProps>;
+  return SymbolIconHost;
+}
 
+function getSegmentedControlHost(): ComponentType<SegmentedControlViewProps> | null {
+  if (SegmentedControlHost) return SegmentedControlHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
   const { HanzioSegmentedControlView: NativeSegmented } =
     require('#nitro/HanzioSegmentedControlView') as {
       HanzioSegmentedControlView: new () => HanzioSegmentedControlView;
@@ -515,7 +552,13 @@ function ensureHosts(): boolean {
       view.setOnSelectionChange(cb);
     },
   }) as unknown as ComponentType<SegmentedControlViewProps>;
+  return SegmentedControlHost;
+}
 
+function getActivityIndicatorHost(): ComponentType<ActivityIndicatorViewProps> | null {
+  if (ActivityIndicatorHost) return ActivityIndicatorHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
   const { HanzioActivityIndicatorView: NativeSpinner } =
     require('#nitro/HanzioActivityIndicatorView') as {
       HanzioActivityIndicatorView: new () => HanzioActivityIndicatorView;
@@ -526,7 +569,13 @@ function ensureHosts(): boolean {
       view.color = v ?? '';
     },
   }) as unknown as ComponentType<ActivityIndicatorViewProps>;
+  return ActivityIndicatorHost;
+}
 
+function getSwipeActionsHost(): ComponentType<InternalSwipeHostProps> | null {
+  if (SwipeActionsHost) return SwipeActionsHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
   const { HanzioSwipeActionsView: NativeSwipe } = require('#nitro/HanzioSwipeActionsView') as {
     HanzioSwipeActionsView: new () => HanzioSwipeActionsView;
   };
@@ -548,7 +597,13 @@ function ensureHosts(): boolean {
       view.setOnAction(cb);
     },
   }) as unknown as ComponentType<InternalSwipeHostProps>;
+  return SwipeActionsHost;
+}
 
+function getHeaderBarHost(): ComponentType<InternalHeaderBarHostProps> | null {
+  if (HeaderBarHost) return HeaderBarHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
   const { HanzioHeaderBar: NativeHeaderBar } = require('#nitro/HanzioHeaderBar') as {
     HanzioHeaderBar: new () => HanzioHeaderBar;
   };
@@ -570,7 +625,13 @@ function ensureHosts(): boolean {
       view.setOnSearchChange(cb);
     },
   }) as unknown as ComponentType<InternalHeaderBarHostProps>;
+  return HeaderBarHost;
+}
 
+function getRefreshControlHost(): ComponentType<RefreshControlViewProps & SharedViewProps> | null {
+  if (RefreshControlHost) return RefreshControlHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
   const { HanzioRefreshControlView: NativeRefreshControl } =
     require('#nitro/HanzioRefreshControlView') as {
       HanzioRefreshControlView: new () => HanzioRefreshControlView;
@@ -587,7 +648,13 @@ function ensureHosts(): boolean {
       view.setOnRefresh(cb);
     },
   }) as unknown as ComponentType<RefreshControlViewProps & SharedViewProps>;
+  return RefreshControlHost;
+}
 
+function getSwitchHost(): ComponentType<SwitchViewProps> | null {
+  if (SwitchHost) return SwitchHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
   const { HanzioSwitchView: NativeSwitch } = require('#nitro/HanzioSwitchView') as {
     HanzioSwitchView: new () => HanzioSwitchView;
   };
@@ -609,7 +676,13 @@ function ensureHosts(): boolean {
       view.setOnValueChange(cb);
     },
   }) as unknown as ComponentType<SwitchViewProps>;
+  return SwitchHost;
+}
 
+function getDatePickerHost(): ComponentType<InternalDatePickerHostProps> | null {
+  if (DatePickerHost) return DatePickerHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
   const { HanzioDatePickerView: NativeDatePicker } = require('#nitro/HanzioDatePickerView') as {
     HanzioDatePickerView: new () => HanzioDatePickerView;
   };
@@ -637,7 +710,13 @@ function ensureHosts(): boolean {
       view.setOnValueChange(cb);
     },
   }) as unknown as ComponentType<InternalDatePickerHostProps>;
+  return DatePickerHost;
+}
 
+function getTextFieldHost(): ComponentType<TextFieldViewProps> | null {
+  if (TextFieldHost) return TextFieldHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
   const { HanzioTextFieldView: NativeTextField } = require('#nitro/HanzioTextFieldView') as {
     HanzioTextFieldView: new () => HanzioTextFieldView;
   };
@@ -686,8 +765,7 @@ function ensureHosts(): boolean {
       view.setOnSubmit(cb);
     },
   }) as unknown as ComponentType<TextFieldViewProps>;
-
-  return true;
+  return TextFieldHost;
 }
 
 function getTools(): HanzioUITools | null {
@@ -709,18 +787,21 @@ function getTools(): HanzioUITools | null {
 // MARK: - React Components & Utilities
 
 export function ModalScreen(props: ModalScreenProps) {
-  if (!ensureHosts() || !ModalScreenHost) return null;
-  return <ModalScreenHost {...props} />;
+  const Host = getModalScreenHost();
+  if (!Host) return null;
+  return <Host {...props} />;
 }
 
 export function ContextMenuView({ items, ...rest }: ContextMenuViewProps) {
-  if (!ensureHosts() || !ContextMenuHost) return null;
-  return <ContextMenuHost items={normalizeMenuItems(items)} {...rest} />;
+  const Host = getContextMenuHost();
+  if (!Host) return null;
+  return <Host items={normalizeMenuItems(items)} {...rest} />;
 }
 
 export function MenuButton({ items, ...rest }: MenuButtonProps) {
-  if (!ensureHosts() || !MenuButtonHost) return null;
-  return <MenuButtonHost items={normalizeMenuItems(items)} {...rest} />;
+  const Host = getMenuButtonHost();
+  if (!Host) return null;
+  return <Host items={normalizeMenuItems(items)} {...rest} />;
 }
 
 /**
@@ -730,11 +811,10 @@ export function MenuButton({ items, ...rest }: MenuButtonProps) {
  * On iOS 26+ the system draws the glass, and morphs it into the next screen's buttons.
  */
 export function HeaderButtons({ buttons, tintColor = '' }: HeaderButtonsProps) {
-  if (!ensureHosts() || !HeaderButtonsHost) return null;
+  const Host = getHeaderButtonsHost();
+  if (!Host) return null;
 
-  const { ViewControllerContext } =
-    require('nitro-ui-renderer') as typeof import('nitro-ui-renderer');
-  const viewController = useContext(ViewControllerContext) ?? undefined;
+  const viewController = useContext(getRenderer().ViewControllerContext) ?? undefined;
 
   const latest = useRef(buttons);
   useLayoutEffect(() => {
@@ -754,7 +834,7 @@ export function HeaderButtons({ buttons, tintColor = '' }: HeaderButtonsProps) {
   const stable = useMemo(() => normalized, [key]);
 
   return (
-    <HeaderButtonsHost
+    <Host
       viewController={viewController}
       buttons={stable}
       tintColor={tintColor}
@@ -771,14 +851,13 @@ export function HeaderButtons({ buttons, tintColor = '' }: HeaderButtonsProps) {
  * screen, after the scroll view: UIKit only shrinks a large title for a scroll view that comes first.
  */
 export function HeaderBar(props: HeaderBarProps) {
-  if (!ensureHosts() || !HeaderBarHost) return null;
+  const Host = getHeaderBarHost();
+  if (!Host) return null;
 
-  const { ViewControllerContext } =
-    require('nitro-ui-renderer') as typeof import('nitro-ui-renderer');
-  const viewController = useContext(ViewControllerContext) ?? undefined;
+  const viewController = useContext(getRenderer().ViewControllerContext) ?? undefined;
 
   return (
-    <HeaderBarHost
+    <Host
       {...props}
       viewController={viewController}
       layout={{ position: 'absolute', width: 0, height: 0 }}
@@ -791,16 +870,18 @@ export function HeaderBar(props: HeaderBarProps) {
  * and Android needs another way to refresh for now.
  */
 export function RefreshControlView(props: RefreshControlViewProps) {
-  if (!ensureHosts() || !RefreshControlHost) return null;
+  const Host = getRefreshControlHost();
+  if (!Host) return null;
   return (
-    <RefreshControlHost {...props} layout={{ position: 'absolute', width: 0, height: 0 }} />
+    <Host {...props} layout={{ position: 'absolute', width: 0, height: 0 }} />
   );
 }
 
 /** The platform's on/off switch, at the trailing edge of its box. */
 export function SwitchView({ layout, ...rest }: SwitchViewProps) {
-  if (!ensureHosts() || !SwitchHost) return null;
-  return <SwitchHost {...rest} layout={{ width: 64, height: 32, ...layout }} />;
+  const Host = getSwitchHost();
+  if (!Host) return null;
+  return <Host {...rest} layout={{ width: 64, height: 32, ...layout }} />;
 }
 
 /** The platform's date picker. It picks a day and keeps the time of day of `value`. */
@@ -812,10 +893,11 @@ export function DatePickerView({
   layout,
   ...rest
 }: DatePickerViewProps) {
-  if (!ensureHosts() || !DatePickerHost) return null;
+  const Host = getDatePickerHost();
+  if (!Host) return null;
   const size = rest.display === 'inline' ? { height: 340 } : { width: 160, height: 36 };
   return (
-    <DatePickerHost
+    <Host
       {...rest}
       value={value.getTime()}
       minimumValue={minimumDate?.getTime()}
@@ -831,28 +913,33 @@ export function DatePickerView({
  * border or background. Call `focus()` on its ref to move to it.
  */
 export function TextFieldView({ layout, ...rest }: TextFieldViewProps) {
-  if (!ensureHosts() || !TextFieldHost) return null;
-  return <TextFieldHost {...rest} layout={{ height: 44, ...layout }} />;
+  const Host = getTextFieldHost();
+  if (!Host) return null;
+  return <Host {...rest} layout={{ height: 44, ...layout }} />;
 }
 
 export function SymbolIconView(props: SymbolIconViewProps) {
-  if (!ensureHosts() || !SymbolIconHost) return null;
-  return <SymbolIconHost {...props} />;
+  const Host = getSymbolIconHost();
+  if (!Host) return null;
+  return <Host {...props} />;
 }
 
 export function SegmentedControlView(props: SegmentedControlViewProps) {
-  if (!ensureHosts() || !SegmentedControlHost) return null;
-  return <SegmentedControlHost {...props} />;
+  const Host = getSegmentedControlHost();
+  if (!Host) return null;
+  return <Host {...props} />;
 }
 
 export function ActivityIndicatorView(props: ActivityIndicatorViewProps) {
-  if (!ensureHosts() || !ActivityIndicatorHost) return null;
-  return <ActivityIndicatorHost {...props} />;
+  const Host = getActivityIndicatorHost();
+  if (!Host) return null;
+  return <Host {...props} />;
 }
 
 export function SwipeActionsView({ actions, ...rest }: SwipeActionsViewProps) {
-  if (!ensureHosts() || !SwipeActionsHost) return null;
-  return <SwipeActionsHost actions={normalizeSwipeActions(actions)} {...rest} />;
+  const Host = getSwipeActionsHost();
+  if (!Host) return null;
+  return <Host actions={normalizeSwipeActions(actions)} {...rest} />;
 }
 
 export function dismissKeyboard(): void {

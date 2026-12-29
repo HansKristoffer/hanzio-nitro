@@ -57,6 +57,7 @@ final class HeaderBarView: UIView, UISearchResultsUpdating {
   private var search: UISearchController?
   private var lastSearch = ""
   private var didExpand = false
+  private var didFinishExpand = false
   private var expandsOnLayout = false
 
   init() {
@@ -83,7 +84,10 @@ final class HeaderBarView: UIView, UISearchResultsUpdating {
     expandsOnLayout = true
     setNeedsLayout()
     // In case it has no frame by then.
-    DispatchQueue.main.async { [weak self] in self?.expandLargeTitle() }
+    DispatchQueue.main.async { [weak self] in
+      guard let self, !self.didFinishExpand else { return }
+      self.expandLargeTitle()
+    }
   }
 
   override func layoutSubviews() {
@@ -99,7 +103,9 @@ final class HeaderBarView: UIView, UISearchResultsUpdating {
   /// The scroll view starts at offset 0, which is already past a large title, so UIKit would open
   /// the screen with the title collapsed.
   private func expandLargeTitle() {
-    guard let screen = controller?.view, let scrollView = Self.mainScrollView(in: screen) else { return }
+    guard let screen = controller?.view, screen.bounds.width > 0,
+          let scrollView = Self.mainScrollView(in: screen) else { return }
+    didFinishExpand = true
     // NitroUI's List opts out, and would then start behind the bar and never collapse the title.
     scrollView.contentInsetAdjustmentBehavior = .automatic
     scrollView.layoutIfNeeded()
@@ -146,6 +152,7 @@ final class HeaderBarView: UIView, UISearchResultsUpdating {
     search = nil
     lastSearch = ""
     didExpand = false
+    didFinishExpand = false
   }
 
   func updateSearchResults(for searchController: UISearchController) {

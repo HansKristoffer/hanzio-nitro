@@ -22,10 +22,10 @@ namespace margelo::nitro::hanzio::ui {
   struct JMenuItem final : public jni::JavaClass<JMenuItem> {
     static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/hanzio/ui/MenuItem;";
 
-    static jni::local_ref<JMenuItem> create(jni::alias_ref<jni::JString> id, jni::alias_ref<jni::JString> title, jni::alias_ref<jni::JString> subtitle, jni::alias_ref<jni::JString> systemImage, jni::alias_ref<jni::JString> parent, jni::alias_ref<jni::JString> group, jboolean destructive, jboolean disabled, jboolean on) {
+    static jni::local_ref<JMenuItem> create(jni::alias_ref<jni::JString> id, jni::alias_ref<jni::JString> title, jni::alias_ref<jni::JString> subtitle, jni::alias_ref<jni::JString> systemImage, jni::alias_ref<jni::JString> parent, jni::alias_ref<jni::JString> group, jni::alias_ref<jni::JString> section, jboolean destructive, jboolean disabled, jboolean on) {
       static const auto clazz = javaClassStatic();
-      static const auto create = clazz->getStaticMethod<JMenuItem(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jboolean, jboolean, jboolean)>("fromCpp");
-      return create(clazz, id, title, subtitle, systemImage, parent, group, destructive, disabled, on);
+      static const auto create = clazz->getStaticMethod<JMenuItem(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jboolean, jboolean, jboolean)>("fromCpp");
+      return create(clazz, id, title, subtitle, systemImage, parent, group, section, destructive, disabled, on);
     }
 
     jni::local_ref<jni::JString> getId() const {
@@ -55,6 +55,11 @@ namespace margelo::nitro::hanzio::ui {
 
     jni::local_ref<jni::JString> getGroup() const {
       static const auto field = javaClassStatic()->getField<jni::JString>("group");
+      return getFieldValue(field);
+    }
+
+    jni::local_ref<jni::JString> getSection() const {
+      static const auto field = javaClassStatic()->getField<jni::JString>("section");
       return getFieldValue(field);
     }
 

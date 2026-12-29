@@ -39,7 +39,12 @@ describe('@hanskristoffer/nitro-ui', () => {
   });
 
   test('normalizes menu items and swipe actions with safe defaults', () => {
-    expect(normalizeMenuItems([{ id: 'del', title: 'Delete', destructive: true }])).toEqual([
+    expect(
+      normalizeMenuItems([
+        { id: 'del', title: 'Delete', destructive: true },
+        { id: 'today', title: 'Go to current period', section: 'current' },
+      ]),
+    ).toEqual([
       {
         id: 'del',
         title: 'Delete',
@@ -47,7 +52,20 @@ describe('@hanskristoffer/nitro-ui', () => {
         systemImage: '',
         parent: '',
         group: '',
+        section: '',
         destructive: true,
+        disabled: false,
+        on: false,
+      },
+      {
+        id: 'today',
+        title: 'Go to current period',
+        subtitle: '',
+        systemImage: '',
+        parent: '',
+        group: '',
+        section: 'current',
+        destructive: false,
         disabled: false,
         on: false,
       },
