@@ -96,7 +96,9 @@ final class HanzioBarChartHostView: UIView {
     }
     let hosting = UIHostingController(rootView: rootView)
     // Prevent SwiftUI from pushing bars down by ancestor safe area insets during scroll.
-    hosting.safeAreaRegions = []
+    if #available(iOS 16.4, *) {
+      hosting.safeAreaRegions = []
+    }
     hosting.view.backgroundColor = .clear
     hostingController = hosting
     addSubview(hosting.view)
@@ -193,6 +195,13 @@ private struct HanzioBarChartSwiftUIView: SwiftUI.View {
   @State private var dragStartX: CGFloat? = nil
   @State private var didScrub = false
 
+  private func resolvePlotFrame(proxy: ChartProxy, geometry: GeometryProxy) -> CGRect {
+    if #available(iOS 17.0, *) {
+      return proxy.plotFrame.map { geometry[$0] } ?? geometry.frame(in: .local)
+    }
+    return geometry[proxy.plotAreaFrame]
+  }
+
   var body: some SwiftUI.View {
     Chart {
       ForEach(Array(model.gridValues.enumerated()), id: \.offset) { idx, yVal in
@@ -237,7 +246,7 @@ private struct HanzioBarChartSwiftUIView: SwiftUI.View {
             DragGesture(minimumDistance: 0)
               .onChanged { value in
                 guard model.bucketCount > 0 else { return }
-                let plotFrame = proxy.plotFrame.map { geometry[$0] } ?? geometry.frame(in: .local)
+                let plotFrame = resolvePlotFrame(proxy: proxy, geometry: geometry)
                 guard plotFrame.width > 0 else { return }
                 if dragStartX == nil {
                   dragStartX = value.startLocation.x
@@ -268,7 +277,7 @@ private struct HanzioBarChartSwiftUIView: SwiftUI.View {
                   let dx = abs(value.translation.width)
                   let dy = abs(value.translation.height)
                   guard dx < 12 && dy < 12 else { return }
-                  let plotFrame = proxy.plotFrame.map { geometry[$0] } ?? geometry.frame(in: .local)
+                  let plotFrame = resolvePlotFrame(proxy: proxy, geometry: geometry)
                   guard plotFrame.width > 0 else { return }
                   let relativeX = value.location.x - plotFrame.origin.x
                   let ratio = max(0, min(0.9999, relativeX / plotFrame.width))
