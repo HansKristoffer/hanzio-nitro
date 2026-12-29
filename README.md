@@ -14,7 +14,7 @@ Shared NitroUI native modules and `@nucss/nitro-ui` utilities across mobile apps
 | [`@hanskristoffer/nitro-widgets`](packages/nitro-widgets) | iOS WidgetKit App Group JSON bridge (off-main-thread deduplicated `setWidgetData`, `hasInstalledWidget`, `reloadWidgets`) and generic `ActivityKit` Live Activities (`startLiveActivity`, `updateLiveActivity`, `endLiveActivity`, `endAllLiveActivities`, `dismissEndedLiveActivities`, APNs push token & push-to-start listeners) with Unix-ms APNs-safe timestamps and a standalone `HanzioWidgetModels` SwiftPM target for Widget Extensions. | WidgetKit, ActivityKit |
 | [`@hanskristoffer/nitro-ui`](packages/nitro-ui) | Native OS UI controls & sheets: `<ModalScreen>` (`UISheetPresentationController` with fractional `detents`), `<PopoverView>` (`UIPopoverPresentationController` / `PopupWindow`), `<ContextMenuView>`, `<MenuButton>`, `<HeaderButtons>`, `<HeaderBar>` (large title, subtitle and search field), `<SwitchView>`, `<SliderView>`, `<DatePickerView>`, `<TextFieldView>`, `<TextAreaView>`, `<RefreshControlView>`, `<SymbolIconView>` (cached SF Symbols + `preloadSymbols`), `<SwipeActionsView>`, `<SegmentedControlView>`, `<ActivityIndicatorView>`, `dismissKeyboard`, `isReduceMotionEnabled`, `showToast`, and full-screen pinch-zoom `presentImageViewer`. | UIKit |
 | [`@hanskristoffer/nitro-qr`](packages/nitro-qr) | Opt-in native QR/barcode scanner `<QrScannerView>` (`AVCaptureSession` running off main thread) + `getCameraPermissionStatus` / `requestCameraPermission` (kept separate because it requires `NSCameraUsageDescription`). | AVFoundation (Camera) |
-| [`@hanskristoffer/nitro-kit`](packages/nitro-kit) | Pure TypeScript + `@nucss/nitro-ui` primitives: interactive `PanGestureRecognizer` `<Sheet>` + drag physics (`./sheet`), `<Dialog>` (`./dialog`), `<OtpInput>` (`./otp`), `<Skeleton>` & `<SkeletonGroup>` (`./skeleton`), headless `<Tabs>` (`./tabs`), `<Accordion>` (`./accordion`), `<Pressable>` with width-normalized native press scale, `useScrollEdgeFade`, `<RemoteImage>` with LRU `ImageLoader`, Better Auth cookie-jar plugin (`./auth`), MMKV/KV TanStack Query persister (`./query`), durable MMKV offline write queue with foreground + network auto-flush (`./queue`), cold/warm deep-link listener (`./deeplink`), Hermes-safe `fetchWithTimeout`/`abortAfter` (`./network`), `useAppForeground` (`./lifecycle`), and Rolldown `orpcHermesPlugin` / `workspaceAliasesPlugin` (`./bundler`). | None (JS/TS only) |
+| [`@hanskristoffer/nitro-kit`](packages/nitro-kit) | Pure TypeScript + `@nucss/nitro-ui` primitives: morphing floating `<Tray.Root>` ([`./tray`](#morphing-tray)), interactive `PanGestureRecognizer` `<Sheet>` + drag physics (`./sheet`), `<Dialog>` (`./dialog`), `<OtpInput>` (`./otp`), `<Skeleton>` & `<SkeletonGroup>` (`./skeleton`), headless `<Tabs>` (`./tabs`), `<Accordion>` (`./accordion`), `<Pressable>` with width-normalized native press scale, `useScrollEdgeFade`, `<RemoteImage>` with LRU `ImageLoader`, Better Auth cookie-jar plugin (`./auth`), MMKV/KV TanStack Query persister (`./query`), durable MMKV offline write queue with foreground + network auto-flush (`./queue`), cold/warm deep-link listener (`./deeplink`), Hermes-safe `fetchWithTimeout`/`abortAfter` (`./network`), `useAppForeground` (`./lifecycle`), and Rolldown `orpcHermesPlugin` / `workspaceAliasesPlugin` (`./bundler`). | None (JS/TS only) |
 | [`@hanskristoffer/nitro-ota`](packages/nitro-ota) | Self-hosted ECDSA P-256 (`ES256`) signed OTA updates for iOS & Android backed by static R2/S3 files: CLI-owned `<major>.<minor>` versioning, global `majors.json`, fast-forward `gitSha` ancestry checks, forced store upgrades (`minMajor`), foreground-watchdog & render-error crash rollback, content-addressed `sha256` storage, isolated `pr-<number>` preview signing key & dev switcher, `pr-report` sticky PR comments, and reusable GitHub Actions workflow templates. | CryptoKit, Foundation / `java.security` |
 | [`@hanskristoffer/nitro-sync`](packages/nitro-sync) | Local-first sync engine for NitroUI: synchronous MMKV reads on frame 1, typed 1-hop navigation prefetch graph (`needs` / `next` / `pauseAllReads`), event-driven refresh triggers, idle-aware screen polling with per-device jitter, anti-flicker optimistic overlays, `useResource` React hooks, drop-in TanStack Query adapter (`./tanstack`), and native off-thread HTTP (`HanzioSync`) with `ETag` + SHA-256 byte-hash skip so unchanged responses never cross JSI into Hermes. | CryptoKit, Foundation / `java.net.HttpURLConnection`, `java.security` |
 | [`@hanskristoffer/nitro-blur`](packages/nitro-blur) | Cross-platform native blur, progressive blur, vibrancy, and Liquid Glass: `<BlurView>`, `<ProgressiveBlurView>` (100% public stepped masked blur bands on iOS & Android), `<VibrancyView>`, `<LiquidGlassView>` (iOS 26+ `UIGlassEffect`, Android 13+ AGSL `RuntimeShader` lens, automatic frosted blur fallback on older OS), `<LiquidGlassButton>`, `<LiquidGlassContainer>` (`UIGlassContainerEffect` merging on iOS 26+), calibrated iOS material presets (`materialFor`), and `isLiquidGlassAvailable()`. | UIKit, QuartzCore / `android.graphics.RenderEffect`, `RuntimeShader` (AGSL) |
@@ -61,6 +61,44 @@ Tailwind skips `node_modules`, so `<Sheet>` loses part of its layout unless you 
 @import "@nucss/tailwind";
 @source "../node_modules/@hanskristoffer/nitro-kit/src";
 ```
+
+### Morphing tray
+
+`@hanskristoffer/nitro-kit/tray` brings [Morphlet](https://github.com/rit3zh/morphlet)'s floating tray pattern to NitroUI. Use NitroUI 0.7 and nucss 0.6. Place `Tray.Content` last under a screen-sized positioned container. It covers that container, so keep it outside scroll views and clipped rows. The caller supplies the surface and backdrop colors.
+
+```tsx
+import { useState } from 'react';
+import { Text, View } from '@nucss/nitro-ui';
+import { Tray } from '@hanskristoffer/nitro-kit/tray';
+
+function Picker() {
+  const [size, setSize] = useState('Small');
+  return (
+    <View className="relative flex flex-1 items-center">
+      <Tray.Root animation="smooth">
+        <Tray.Trigger morph className="rounded-full bg-white px-4 py-2">
+          <Text>{size}</Text>
+        </Tray.Trigger>
+        <Tray.Content className="bg-white p-5" backdropClassName="bg-black/30" accessibilityLabel="Size">
+          <Tray.Header><Tray.Title>Choose a size</Tray.Title></Tray.Header>
+          <Tray.Body>
+            {['Small', 'Medium', 'Extra large'].map(option => (
+              <Tray.Close key={option} onPress={() => setSize(option)} className="py-3">
+                <Text>{option}</Text>
+              </Tray.Close>
+            ))}
+          </Tray.Body>
+        </Tray.Content>
+      </Tray.Root>
+    </View>
+  );
+}
+```
+
+- The morph keeps the trigger mounted and hidden. On dismissal the card targets its current bounds and fades into the live label, including changes made by the closing tap ([Morphlet PR #1](https://github.com/rit3zh/morphlet/pull/1)).
+- Control `Tray.Root` with `open` and `onOpenChange`, or use `defaultOpen`. Set `animated={false}` for reduced motion. Transitions are `morph`, `slide`, `fade`, and `scale`. Animation accepts `default`, `smooth`, `snappy`, `bouncy`, or `{ response: 0.4, dampingFraction: 0.9 }` with response in seconds.
+- Put named `Tray.View` children directly inside one `Tray.Body`. The first opens by default. Set `defaultView` or control `view` with `onViewChange`. Call `useTray()` inside the root for `setView`, `goBack`, `canGoBack`, `setFullScreen`, and `close`. Set `resetOnClose={false}` to preserve navigation. Use `<Tray.Morph value={key}>` to animate a content change.
+- Set `dismissible={false}` to require explicit dismissal, or `draggable={false}` to disable just the swipe. Use `fullScreen` on content or a named view to fill the safe area.
 
 ### iOS `AppDelegate` / `SceneDelegate` wiring (optional, for deep links & APNs)
 

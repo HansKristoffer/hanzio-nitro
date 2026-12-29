@@ -16,6 +16,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./sheet": "./src/sheet/index.ts",
+    "./tray": "./src/tray/index.ts",
     "./dialog": "./src/dialog/index.ts",
     "./otp": "./src/otp/index.ts",
     "./skeleton": "./src/skeleton/index.ts",

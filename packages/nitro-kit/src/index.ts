@@ -52,3 +52,4 @@ export {
   type TabsProps,
   type TabsTriggerProps,
 } from './tabs';
+export * from './tray';
