@@ -44,6 +44,7 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
         launchStatus: 'ok',
         rolledBackSha256: null,
         rolledBackVersion: null,
+        rolledBackReason: null,
         stagedTargetSha256: OTA_EMBEDDED_TARGET,
       }),
       check: async () => ({ status: 'revert-to-embedded', mandatory: true }),
@@ -82,6 +83,7 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
       launchStatus: 'ok',
       rolledBackSha256: '',
       rolledBackVersion: '',
+      rolledBackReason: 'boot_watchdog_timeout',
       stagedTargetSha256: '',
       blacklistedSha256sJson: '[]',
       cachedMinMajor: 2,
@@ -124,6 +126,7 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
     };
 
     const client = wrapNativeOta(fakeNative);
+    expect(client.getState().rolledBackReason).toBe('boot_watchdog_timeout');
 
     // Offline check uses cachedMinMajor to enforce store-update-required.
     expect(await client.check()).toEqual({
@@ -205,6 +208,7 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
         launchStatus: 'ok',
         rolledBackSha256: '',
         rolledBackVersion: '',
+        rolledBackReason: '',
         stagedTargetSha256: staged,
         blacklistedSha256sJson: '[]',
         cachedMinMajor: 0,

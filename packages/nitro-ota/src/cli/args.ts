@@ -7,6 +7,21 @@ const toggle = { type: 'boolean' } as const;
 
 /** Every command and the flags it takes. Anything else is an error. */
 const COMMAND_FLAGS = {
+  init: {
+    app: text,
+    'base-url': text,
+    'keys-dir': text,
+    channel: text,
+    'production-channel': text,
+    'initial-major': text,
+    'ios-store-url': text,
+    'android-store-url': text,
+    'key-id': text,
+    'preview-key-id': text,
+    'no-preview-key': toggle,
+    root: text,
+  },
+  doctor: { root: text, offline: toggle, json: toggle },
   keygen: { 'key-id': text, 'out-dir': text },
   fingerprint: { platform: text, root: text, json: toggle },
   decide: {

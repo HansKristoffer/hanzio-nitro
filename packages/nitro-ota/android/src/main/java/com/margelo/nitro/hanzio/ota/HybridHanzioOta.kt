@@ -5,13 +5,21 @@ import com.margelo.nitro.hanzio.ota.core.HANZIO_OTA_EMBEDDED_TARGET
 import com.margelo.nitro.hanzio.ota.core.HanzioOtaCrypto
 import com.margelo.nitro.hanzio.ota.core.HanzioOtaCryptoException
 import com.margelo.nitro.hanzio.ota.core.HanzioOtaStore
+import com.margelo.nitro.hanzio.ota.core.HanzioOtaVerifiedAssetRecord
 import com.margelo.nitro.hanzio.ota.core.HanzioOtaVerifiedReleaseRecord
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.CompletableFuture
 import org.json.JSONArray
 import org.json.JSONObject
 
 class HybridHanzioOta : HybridHanzioOtaSpec() {
+  private sealed interface RawFetchResult {
+    data class Response(val status: Int, val bytes: ByteArray?) : RawFetchResult
+    data class InvalidUrl(val message: String) : RawFetchResult
+    data object NetworkError : RawFetchResult
+  }
+
   override fun getState(): NativeOtaState {
     val store = HanzioOtaBoot.requireStore()
     val snap = store.currentSnapshot()
@@ -30,6 +38,7 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
       launchStatus = snap.launchStatus,
       rolledBackSha256 = st.rolledBackSha256 ?: "",
       rolledBackVersion = st.rolledBackVersion ?: "",
+      rolledBackReason = st.rolledBackReason ?: "",
       stagedTargetSha256 = st.stagedTargetSha256 ?: "",
       blacklistedSha256sJson = JSONArray(st.blacklistedSha256s).toString(),
       cachedMinMajor = st.cachedMinMajor.toDouble(),
@@ -43,7 +52,7 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
     HanzioOtaBoot.requireStore().markReady()
   }
 
-  override fun reportBootError(reason: String) = HanzioOtaBoot.rollBackUnlessReady()
+  override fun reportBootError(reason: String) = HanzioOtaBoot.rollBackUnlessReady(reason)
 
   override fun fetchVerifiedManifests(): Promise<NativeVerifiedFetch> =
     Promise.async {
@@ -55,70 +64,86 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
       val policyUrl = "$base/${cfg.app}/${cfg.platform}/$channel/policy.json"
       val trackUrl = "$base/${cfg.app}/${cfg.platform}/$channel/tracks/${cfg.fingerprint}.json"
 
+      // Fetch policy and track concurrently to halve manifest check round-trip latency.
+      val policyFuture = CompletableFuture.supplyAsync {
+        fetchRawHttps(policyUrl, "Refusing non-HTTPS OTA policy URL.")
+      }
+      val trackFuture = CompletableFuture.supplyAsync {
+        fetchRawHttps(trackUrl, "Refusing non-HTTPS OTA track URL.")
+      }
+      val policyResult = policyFuture.join()
+      val trackResult = trackFuture.join()
+
       var policyJson = ""
       var trackJson = ""
       var offline = false
       var verificationError = ""
 
-      // 1. Policy fetch (production/staging publicKeys only).
-      try {
-        val (status, bytes) = fetchHttps(policyUrl)
-        if (status == 200 && bytes != null) {
-          val verified = HanzioOtaCrypto.verifyEnvelope(
-            envelopeData = bytes,
-            expectedKind = "policy",
-            trustedPublicKeys = cfg.publicKeys,
-            expectedApp = cfg.app,
-            expectedPlatform = cfg.platform,
-            expectedChannel = channel,
-            minRevision = snap.lastVerifiedPolicyRevision,
-          )
-          policyJson = verified.rawJsonString
-          val minMajor = if (verified.jsonObject.has("minMajor") && !verified.jsonObject.isNull("minMajor")) {
-            verified.jsonObject.optInt("minMajor", 0)
-          } else null
-          val storeUrl = if (verified.jsonObject.has("storeUrl") && !verified.jsonObject.isNull("storeUrl")) {
-            verified.jsonObject.optString("storeUrl", "").ifEmpty { null }
-          } else null
-          store.recordVerifiedPolicy(verified.revision, minMajor, storeUrl)
-        } else if (status != 404) {
-          offline = true
-        }
-      } catch (e: HanzioOtaCryptoException) {
-        verificationError = e.message ?: "Policy verification failed"
-      } catch (e: IllegalArgumentException) {
-        verificationError = e.message ?: "Refusing non-HTTPS OTA policy URL."
-      } catch (_: Exception) {
-        offline = true
-      }
-
-      // 2. Track fetch (previewPublicKeys accepted ONLY on non-default channels when allowDevMenu == true).
-      if (verificationError.isEmpty()) {
-        try {
-          val (status, bytes) = fetchHttps(trackUrl)
-          if (status == 200 && bytes != null) {
-            val verified = HanzioOtaCrypto.verifyEnvelope(
-              envelopeData = bytes,
-              expectedKind = "track",
-              trustedPublicKeys = store.trustedKeysForChannel(channel),
-              expectedApp = cfg.app,
-              expectedPlatform = cfg.platform,
-              expectedChannel = channel,
-              expectedFingerprint = cfg.fingerprint,
-              expectedMajor = cfg.major,
-              minRevision = snap.lastVerifiedTrackRevision,
-            )
-            trackJson = verified.rawJsonString
-            store.recordVerifiedTrack(verified.revision, parseReleaseRecords(verified.jsonObject))
-          } else if (status != 404) {
+      // 1. Policy verification (production/staging publicKeys only).
+      when (policyResult) {
+        is RawFetchResult.InvalidUrl -> verificationError = policyResult.message
+        RawFetchResult.NetworkError -> offline = true
+        is RawFetchResult.Response -> {
+          if (policyResult.status == 200 && policyResult.bytes != null) {
+            try {
+              val verified = HanzioOtaCrypto.verifyEnvelope(
+                envelopeData = policyResult.bytes,
+                expectedKind = "policy",
+                trustedPublicKeys = cfg.publicKeys,
+                expectedApp = cfg.app,
+                expectedPlatform = cfg.platform,
+                expectedChannel = channel,
+                minRevision = snap.lastVerifiedPolicyRevision,
+              )
+              policyJson = verified.rawJsonString
+              val minMajor = if (verified.jsonObject.has("minMajor") && !verified.jsonObject.isNull("minMajor")) {
+                verified.jsonObject.optInt("minMajor", 0)
+              } else null
+              val storeUrl = if (verified.jsonObject.has("storeUrl") && !verified.jsonObject.isNull("storeUrl")) {
+                verified.jsonObject.optString("storeUrl", "").ifEmpty { null }
+              } else null
+              store.recordVerifiedPolicy(verified.revision, minMajor, storeUrl)
+            } catch (e: HanzioOtaCryptoException) {
+              verificationError = e.message ?: "Policy verification failed"
+            } catch (_: Exception) {
+              offline = true
+            }
+          } else if (policyResult.status != 404) {
             offline = true
           }
-        } catch (e: HanzioOtaCryptoException) {
-          verificationError = e.message ?: "Track verification failed"
-        } catch (e: IllegalArgumentException) {
-          verificationError = e.message ?: "Refusing non-HTTPS OTA track URL."
-        } catch (_: Exception) {
-          offline = true
+        }
+      }
+
+      // 2. Track verification (previewPublicKeys accepted ONLY on non-default channels when allowDevMenu == true).
+      if (verificationError.isEmpty()) {
+        when (trackResult) {
+          is RawFetchResult.InvalidUrl -> verificationError = trackResult.message
+          RawFetchResult.NetworkError -> offline = true
+          is RawFetchResult.Response -> {
+            if (trackResult.status == 200 && trackResult.bytes != null) {
+              try {
+                val verified = HanzioOtaCrypto.verifyEnvelope(
+                  envelopeData = trackResult.bytes,
+                  expectedKind = "track",
+                  trustedPublicKeys = store.trustedKeysForChannel(channel),
+                  expectedApp = cfg.app,
+                  expectedPlatform = cfg.platform,
+                  expectedChannel = channel,
+                  expectedFingerprint = cfg.fingerprint,
+                  expectedMajor = cfg.major,
+                  minRevision = snap.lastVerifiedTrackRevision,
+                )
+                trackJson = verified.rawJsonString
+                store.recordVerifiedTrack(verified.revision, parseReleaseRecords(verified.jsonObject))
+              } catch (e: HanzioOtaCryptoException) {
+                verificationError = e.message ?: "Track verification failed"
+              } catch (_: Exception) {
+                offline = true
+              }
+            } else if (trackResult.status != 404) {
+              offline = true
+            }
+          }
         }
       }
 
@@ -130,11 +155,14 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
       val store = HanzioOtaBoot.requireStore()
       val record = store.verifiedRelease(sha256)
         ?: throw IllegalArgumentException("Release $sha256 was not present in the last natively verified track.")
-      if (store.stageExistingBundle(record.sha256, record.version)) return@async true
+      if (store.stageExistingBundle(record.sha256, record.version, record.assets)) return@async true
+      ensureAssetsDownloaded(store, record.assets)
+      if (store.stageExistingBundle(record.sha256, record.version, record.assets)) return@async true
       val (status, bytes) = fetchHttps(record.url, readTimeoutMs = 60_000)
       if (status != 200 || bytes == null) {
         throw IllegalStateException("Failed to download OTA bundle (HTTP $status).")
       }
+      store.writeAssetIndex(record.sha256, record.assets)
       store.stageDownloadedBundle(record.sha256, record.version, record.size, bytes)
       true
     }
@@ -198,7 +226,7 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
         return@async true
       }
 
-      // Fetch and verify the target track + bundle BEFORE mutating persisted channel/LKG state.
+      // Fetch and verify the target track + assets/bundle BEFORE mutating persisted channel/LKG state.
       val base = cfg.baseUrl.trimEnd('/')
       val trackUrl = "$base/${cfg.app}/${cfg.platform}/$channel/tracks/${cfg.fingerprint}.json"
       val (status, bytes) = fetchHttps(trackUrl)
@@ -232,6 +260,18 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
         return@async true
       }
 
+      ensureAssetsDownloaded(store, selected.assets)
+
+      // Reuse already-cached bundle on disk when switching between channels/PR previews.
+      if (store.stageExistingBundle(selected.sha256, selected.version, selected.assets)) {
+        store.applyDevChannelSwitch(channel, pinValue)
+        store.recordVerifiedTrack(verified.revision, releases)
+        if (store.promoteStagedForReload()) {
+          HanzioOtaBoot.requestReload()
+        }
+        return@async true
+      }
+
       val (bundleStatus, bundleBytes) = fetchHttps(selected.url, readTimeoutMs = 60_000)
       if (bundleStatus != 200 || bundleBytes == null) {
         throw IllegalStateException("Failed to download OTA bundle (HTTP $bundleStatus).")
@@ -245,6 +285,7 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
 
       store.applyDevChannelSwitch(channel, pinValue)
       store.recordVerifiedTrack(verified.revision, releases)
+      store.writeAssetIndex(selected.sha256, selected.assets)
       store.stageDownloadedBundle(selected.sha256, selected.version, selected.size, bundleBytes)
       if (store.promoteStagedForReload()) {
         HanzioOtaBoot.requestReload()
@@ -262,6 +303,37 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
 
   companion object : HybridHanzioOtaSpec.Companion {
     override fun constructor(): HybridHanzioOta = HybridHanzioOta()
+
+    private fun fetchRawHttps(urlString: String, invalidMessage: String): RawFetchResult {
+      val url = try {
+        URL(urlString)
+      } catch (_: Exception) {
+        return RawFetchResult.InvalidUrl(invalidMessage)
+      }
+      if (!url.protocol.equals("https", ignoreCase = true)) {
+        return RawFetchResult.InvalidUrl(invalidMessage)
+      }
+      return try {
+        val (status, bytes) = fetchHttps(urlString)
+        RawFetchResult.Response(status, bytes)
+      } catch (_: Exception) {
+        RawFetchResult.NetworkError
+      }
+    }
+
+    private fun ensureAssetsDownloaded(
+      store: HanzioOtaStore,
+      assets: List<HanzioOtaVerifiedAssetRecord>,
+    ) {
+      for (asset in assets) {
+        if (store.hasValidAsset(asset.sha256, asset.size)) continue
+        val (status, bytes) = fetchHttps(asset.url, readTimeoutMs = 60_000)
+        if (status != 200 || bytes == null) {
+          throw IllegalStateException("Failed to download OTA asset ${asset.name} (HTTP $status).")
+        }
+        store.saveDownloadedAsset(asset.sha256, asset.size, bytes)
+      }
+    }
 
     private fun fetchHttps(urlString: String, readTimeoutMs: Int = 15_000): Pair<Int, ByteArray?> {
       val url = URL(urlString)
@@ -283,6 +355,24 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
       }
     }
 
+    private fun parseAssetRecords(item: JSONObject): List<HanzioOtaVerifiedAssetRecord> {
+      val arr = item.optJSONArray("assets") ?: return emptyList()
+      val out = mutableListOf<HanzioOtaVerifiedAssetRecord>()
+      for (i in 0 until arr.length()) {
+        val entry = arr.optJSONObject(i) ?: continue
+        val kind = entry.optString("kind", "")
+        val name = entry.optString("name", "")
+        val sha = entry.optString("sha256", "")
+        val size = entry.optInt("size", 0)
+        val url = entry.optString("url", "")
+        val scale = if (entry.has("scale") && !entry.isNull("scale")) entry.optInt("scale", 1) else null
+        if ((kind == "image" || kind == "font") && name.isNotEmpty() && sha.isNotEmpty() && size > 0 && url.isNotEmpty()) {
+          out.add(HanzioOtaVerifiedAssetRecord(kind, name, scale, sha, size, url))
+        }
+      }
+      return out
+    }
+
     private fun parseReleaseRecords(obj: JSONObject): List<HanzioOtaVerifiedReleaseRecord> {
       val arr = obj.optJSONArray("releases") ?: return emptyList()
       val out = mutableListOf<HanzioOtaVerifiedReleaseRecord>()
@@ -293,7 +383,7 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
         val size = item.optInt("size", 0)
         val url = item.optString("url", "")
         if (sha.isNotEmpty() && ver.isNotEmpty() && size > 0 && url.isNotEmpty()) {
-          out.add(HanzioOtaVerifiedReleaseRecord(sha, ver, size, url))
+          out.add(HanzioOtaVerifiedReleaseRecord(sha, ver, size, url, parseAssetRecords(item)))
         }
       }
       return out

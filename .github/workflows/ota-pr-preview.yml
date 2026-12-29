@@ -1,0 +1,183 @@
+# Reusable GitHub Actions workflow for `@hanskristoffer/nitro-ota` PR preview publishing & cleanup.
+# Security: never checks out PR code — both jobs check out merged code only and read PR artifacts as data.
+
+name: Reusable Nitro OTA PR Preview
+
+on:
+  workflow_call:
+    inputs:
+      mode:
+        description: Job mode ("report" on workflow_run completion, or "cleanup" on pull_request_target closed)
+        required: true
+        type: string
+      app-dir:
+        description: Path to the NitroUI app directory containing ota.json
+        required: true
+        type: string
+      pr-number:
+        description: Pull request number
+        required: true
+        type: number
+      workflow-run-id:
+        description: Workflow run ID of Nitro OTA PR Check (required when mode == "report")
+        required: false
+        default: ''
+        type: string
+      workflow-run-conclusion:
+        description: Conclusion of Nitro OTA PR Check (required when mode == "report")
+        required: false
+        default: ''
+        type: string
+      head-sha:
+        description: Head commit SHA of the checked PR (required when mode == "report")
+        required: false
+        default: ''
+        type: string
+      environment:
+        description: GitHub Environment holding preview signing & R2 secrets (restricted to main)
+        required: false
+        default: ota-preview
+        type: string
+      runs-on:
+        description: Runner label or JSON array
+        required: false
+        default: ubuntu-latest
+        type: string
+      bun-version-file:
+        description: Path to .bun-version file in consumer repo
+        required: false
+        default: .bun-version
+        type: string
+    secrets:
+      OTA_R2_ACCOUNT_ID:
+        required: false
+      OTA_R2_BUCKET:
+        required: false
+      OTA_R2_ACCESS_KEY_ID:
+        required: false
+      OTA_R2_SECRET_ACCESS_KEY:
+        required: false
+      OTA_PREVIEW_SIGNING_PRIVATE_KEY:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    if: ${{ inputs.mode == 'report' }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    environment: ${{ inputs.environment }}
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    env:
+      APP_DIR: ${{ inputs.app-dir }}
+      PR_NUMBER: ${{ inputs.pr-number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: ${{ inputs.bun-version-file }}
+
+      - run: bun install --frozen-lockfile
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: nitro-ota-pr
+          path: ${{ runner.temp }}/nitro-ota-pr
+          run-id: ${{ inputs.workflow-run-id }}
+          github-token: ${{ github.token }}
+
+      - name: Publish the preview
+        if: ${{ inputs.workflow-run-conclusion == 'success' }}
+        env:
+          OTA_R2_ACCOUNT_ID: ${{ secrets.OTA_R2_ACCOUNT_ID }}
+          OTA_R2_BUCKET: ${{ secrets.OTA_R2_BUCKET }}
+          OTA_R2_ACCESS_KEY_ID: ${{ secrets.OTA_R2_ACCESS_KEY_ID }}
+          OTA_R2_SECRET_ACCESS_KEY: ${{ secrets.OTA_R2_SECRET_ACCESS_KEY }}
+          OTA_PREVIEW_SIGNING_PRIVATE_KEY: ${{ secrets.OTA_PREVIEW_SIGNING_PRIVATE_KEY }}
+          HEAD_SHA: ${{ inputs.head-sha }}
+          RESULT_DIR: ${{ runner.temp }}/nitro-ota-pr
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          for platform in ios android; do
+            if jq -e --arg p "$platform" \
+              'any(.platforms[]; .platform == $p and .status == "minor" and .previewChannel != null)' \
+              "$RESULT_DIR/report.json" > /dev/null; then
+              bunx --no-install @hanskristoffer/nitro-ota publish \
+                --platform "$platform" \
+                --channel "pr-${PR_NUMBER}" \
+                --preview \
+                --prebuilt "$RESULT_DIR" \
+                --git-sha "$HEAD_SHA" \
+                --message "PR #${PR_NUMBER}"
+            fi
+          done
+
+      - name: Update the PR comment
+        if: ${{ !cancelled() }}
+        uses: actions/github-script@v7
+        env:
+          RESULT_DIR: ${{ runner.temp }}/nitro-ota-pr
+        with:
+          script: |
+            const fs = require('node:fs');
+            const marker = '<!-- nitro-ota-status -->';
+            let body;
+            try {
+              const report = JSON.parse(fs.readFileSync(`${process.env.RESULT_DIR}/report.json`, 'utf8'));
+              body = `${marker}\n${String(report.markdown).replaceAll(marker, '').trim()}`;
+            } catch (err) {
+              core.warning(`The PR check left no readable report: ${err}`);
+              return;
+            }
+            const target = { owner: context.repo.owner, repo: context.repo.repo };
+            const issue_number = Number(process.env.PR_NUMBER);
+            const comments = await github.paginate(github.rest.issues.listComments, { ...target, issue_number });
+            const existing = comments.find((c) => c.user?.type === 'Bot' && c.body?.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ ...target, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...target, issue_number, body });
+            }
+
+  cleanup:
+    if: ${{ inputs.mode == 'cleanup' }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    environment: ${{ inputs.environment }}
+    env:
+      APP_DIR: ${{ inputs.app-dir }}
+      OTA_R2_ACCOUNT_ID: ${{ secrets.OTA_R2_ACCOUNT_ID }}
+      OTA_R2_BUCKET: ${{ secrets.OTA_R2_BUCKET }}
+      OTA_R2_ACCESS_KEY_ID: ${{ secrets.OTA_R2_ACCESS_KEY_ID }}
+      OTA_R2_SECRET_ACCESS_KEY: ${{ secrets.OTA_R2_SECRET_ACCESS_KEY }}
+      OTA_PREVIEW_SIGNING_PRIVATE_KEY: ${{ secrets.OTA_PREVIEW_SIGNING_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: ${{ inputs.bun-version-file }}
+
+      - run: bun install --frozen-lockfile
+
+      - name: Delete the PR's preview channel
+        if: ${{ env.OTA_R2_ACCESS_KEY_ID != '' }}
+        env:
+          PR_NUMBER: ${{ inputs.pr-number }}
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          for platform in ios android; do
+            bunx --no-install @hanskristoffer/nitro-ota prune \
+              --platform "$platform" \
+              --channel "pr-${PR_NUMBER}" \
+              --delete-channel \
+              --preview
+          done

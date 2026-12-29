@@ -1,5 +1,6 @@
 internal import Foundation
 internal import HanzioOtaCore
+internal import NitroUIRenderer
 internal import NitroUIRuntime
 internal import UIKit
 
@@ -19,7 +20,30 @@ public func hanzioOtaInstallHost() {
   }
 }
 
-/// Tells NitroUI which bundle to start, and rolls back one that doesn't get the app running.
+private final class HanzioOtaAssetProviderAdapter: OTAAssetProvider {
+  private let index: HanzioOtaAssetIndex
+
+  init(index: HanzioOtaAssetIndex) {
+    self.index = index
+  }
+
+  func resolveImage(named name: String, displayScale: Int) -> OTABitmapAsset? {
+    guard let asset = index.resolveImage(named: name, displayScale: displayScale) else {
+      return nil
+    }
+    return OTABitmapAsset(fileURL: asset.fileURL, scale: asset.scale)
+  }
+
+  func hasImage(named name: String) -> Bool {
+    index.hasImage(named: name)
+  }
+
+  func resolveFont(named name: String) -> URL? {
+    index.resolveFont(named: name)
+  }
+}
+
+/// Tells NitroUI which bundle to start, serves its OTA assets, and rolls back one that doesn't get the app running.
 @MainActor
 private final class HanzioOtaBundleProvider: OTABundleProvider {
   private static var isInstalled = false
@@ -50,6 +74,7 @@ private final class HanzioOtaBundleProvider: OTABundleProvider {
     // iOS starts some apps ahead of time and may kill them at any point, which is not a crash.
     let isPrewarm = ProcessInfo.processInfo.environment["ActivePrewarm"] == "1"
     let selection = store.selectBundleForLaunch(detectsCrashes: !isPrewarm)
+    updateAssetProvider(for: selection.activeSha256)
     DispatchQueue.main.async { Self.expectBackgroundLaunch() }
     return descriptor(for: selection)
   }
@@ -68,8 +93,14 @@ private final class HanzioOtaBundleProvider: OTABundleProvider {
   func handleLaunchFailure(bundle: OTABundleDescriptor, error: any Error) -> OTABundleDescriptor? {
     HanzioOtaBoot.cancelWatchdog()
     let store = HanzioOtaBoot.store
-    store.triggerRollback(onlyIfUnconfirmed: false)
-    return descriptor(for: store.selectBundleForLaunch())
+    store.triggerRollback(onlyIfUnconfirmed: false, reason: "launch_failure: \(error.localizedDescription)")
+    let selection = store.selectBundleForLaunch()
+    updateAssetProvider(for: selection.activeSha256)
+    return descriptor(for: selection)
+  }
+
+  func willBootEmbedded() {
+    updateAssetProvider(for: nil)
   }
 
   func notifyForegroundLaunch(bundle: OTABundleDescriptor) {
@@ -85,7 +116,18 @@ private final class HanzioOtaBundleProvider: OTABundleProvider {
   func reportUncaughtError(source: String, message: String) {
     // Nitro's words for a callback from JavaScript that is gone, so from the version before a reload.
     // A window that was still closing is enough for that.
-    if !message.contains("has already been destroyed") { HanzioOtaBoot.rollBackUnlessReady() }
+    if !message.contains("has already been destroyed") {
+      HanzioOtaBoot.rollBackUnlessReady(reason: "uncaught_error(\(source)): \(message)")
+    }
+  }
+
+  private func updateAssetProvider(for activeSha256: String?) {
+    if let sha = activeSha256, let index = HanzioOtaBoot.store.assetIndex(forBundleSha256: sha) {
+      OTAAssetRegistry.provider = HanzioOtaAssetProviderAdapter(index: index)
+    } else {
+      OTAAssetRegistry.provider = nil
+    }
+    OTAAssetRegistry.clearCaches()
   }
 
   /// `nil` starts the bundle inside the app.

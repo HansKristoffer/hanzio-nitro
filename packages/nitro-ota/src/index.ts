@@ -35,6 +35,7 @@ export interface NativeOtaState {
   launchStatus: string;
   rolledBackSha256: string;
   rolledBackVersion: string;
+  rolledBackReason: string;
   stagedTargetSha256: string;
   blacklistedSha256sJson: string;
   cachedMinMajor: number;
@@ -73,6 +74,18 @@ export {
   selectOtaAction,
 };
 
+export {
+  checkForOtaUpdate,
+  createOtaUpdater,
+  formatOtaVersionSuffix,
+  reportOtaBootError,
+  type OtaCheckOutcome,
+  type OtaPendingUpdate,
+  type OtaStoreUpdateRequirement,
+  type OtaUpdater,
+  type OtaUpdaterOptions,
+} from './updater';
+
 export type {
   OtaAvailableRelease,
   OtaCheckResult,
@@ -98,6 +111,7 @@ export type {
   OtaPrPlatformStatus,
   OtaPrReport,
   OtaRelease,
+  OtaReleaseAsset,
   OtaSignature,
   OtaSignedEnvelope,
   OtaStampedConfig,
@@ -144,6 +158,7 @@ function mapNativeState(raw: NativeOtaState): OtaState {
     launchStatus: normalizeLaunchStatus(raw.launchStatus),
     rolledBackSha256: raw.rolledBackSha256.length > 0 ? raw.rolledBackSha256 : null,
     rolledBackVersion: raw.rolledBackVersion.length > 0 ? raw.rolledBackVersion : null,
+    rolledBackReason: raw.rolledBackReason && raw.rolledBackReason.length > 0 ? raw.rolledBackReason : null,
     stagedTargetSha256,
   };
 }
@@ -286,6 +301,7 @@ export function createMockOta(overrides: Partial<OtaClient> = {}): OtaClient {
     launchStatus: 'disabled',
     rolledBackSha256: null,
     rolledBackVersion: null,
+    rolledBackReason: null,
     stagedTargetSha256: null,
   };
 

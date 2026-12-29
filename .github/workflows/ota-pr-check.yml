@@ -1,0 +1,112 @@
+# Reusable GitHub Actions workflow for `@hanskristoffer/nitro-ota` PR checks.
+# Runs PR code with zero secrets, writes the release report to GITHUB_STEP_SUMMARY,
+# and uploads the `nitro-ota-pr` artifact for `ota-pr-preview.yml`.
+
+name: Reusable Nitro OTA PR Check
+
+on:
+  workflow_call:
+    inputs:
+      app-dir:
+        description: Path to the NitroUI app directory containing ota.json
+        required: true
+        type: string
+      impact-paths:
+        description: Comma-separated paths that trigger an OTA check
+        required: true
+        type: string
+      pr-number:
+        description: Pull request number
+        required: true
+        type: number
+      pr-base-sha:
+        description: Pull request base commit SHA
+        required: true
+        type: string
+      base-ref:
+        description: Pull request base branch name (e.g. main or release/2.x)
+        required: false
+        default: main
+        type: string
+      enable-pr-preview:
+        description: Emit prebuilt bundles & preview links for ota-pr-preview.yml
+        required: false
+        default: false
+        type: boolean
+      preview-scheme:
+        description: Optional deep-link scheme for staging preview links
+        required: false
+        default: ''
+        type: string
+      runs-on:
+        description: Runner label or JSON array
+        required: false
+        default: ubuntu-latest
+        type: string
+      bun-version-file:
+        description: Path to .bun-version file in consumer repo
+        required: false
+        default: .bun-version
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    env:
+      APP_DIR: ${{ inputs.app-dir }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: ${{ inputs.bun-version-file }}
+
+      - run: bun install --frozen-lockfile
+
+      - name: Compare with the live release
+        env:
+          PR_NUMBER: ${{ inputs.pr-number }}
+          PR_BASE_SHA: ${{ inputs.pr-base-sha }}
+          BASE_REF: ${{ inputs.base-ref }}
+          IMPACT_PATHS: ${{ inputs.impact-paths }}
+          ENABLE_PR_PREVIEW: ${{ inputs.enable-pr-preview }}
+          PREVIEW_SCHEME: ${{ inputs.preview-scheme }}
+          RESULT_DIR: ${{ runner.temp }}/nitro-ota-pr
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          mkdir -p "$RESULT_DIR"
+          args=(
+            --base "$PR_BASE_SHA"
+            --head HEAD
+            --impact-paths "$IMPACT_PATHS"
+            --out-dir "$RESULT_DIR"
+          )
+          if [[ "$BASE_REF" == release/* ]]; then
+            args+=(--ota-only)
+          fi
+          if [[ "$ENABLE_PR_PREVIEW" == "true" ]]; then
+            args+=(--preview-channel "pr-${PR_NUMBER}")
+            if [[ -n "$PREVIEW_SCHEME" ]]; then
+              args+=(--preview-scheme "$PREVIEW_SCHEME")
+            fi
+          fi
+          exit_code=0
+          bunx --no-install @hanskristoffer/nitro-ota pr-report "${args[@]}" > "$RESULT_DIR/report.json" || exit_code=$?
+          if [[ -s "$RESULT_DIR/report.json" ]]; then
+            jq -r '.markdown' "$RESULT_DIR/report.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$exit_code"
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: nitro-ota-pr
+          path: ${{ runner.temp }}/nitro-ota-pr
+          if-no-files-found: ignore
+          retention-days: 3

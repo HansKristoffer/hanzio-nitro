@@ -164,3 +164,22 @@ export function bundlePublicUrl(
 ): string {
   return `${baseUrl.replace(/\/+$/, '')}/${bundleKey(app, platform, channel, sha256)}`;
 }
+
+export function assetKey(
+  app: string,
+  platform: OtaPlatform,
+  channel: string,
+  sha256: string,
+): string {
+  return `${app}/${platform}/${channel}/assets/${sha256}`;
+}
+
+export function assetPublicUrl(
+  baseUrl: string,
+  app: string,
+  platform: OtaPlatform,
+  channel: string,
+  sha256: string,
+): string {
+  return `${baseUrl.replace(/\/+$/, '')}/${assetKey(app, platform, channel, sha256)}`;
+}

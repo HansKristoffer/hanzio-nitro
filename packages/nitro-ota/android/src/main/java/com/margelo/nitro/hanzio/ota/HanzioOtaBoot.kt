@@ -5,15 +5,32 @@ import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.margelo.nitro.hanzio.ota.core.HanzioOtaAssetIndex
 import com.margelo.nitro.hanzio.ota.core.HanzioOtaLaunchSelection
 import com.margelo.nitro.hanzio.ota.core.HanzioOtaStampedConfig
 import com.margelo.nitro.hanzio.ota.core.HanzioOtaStore
 import com.margelo.nitro.renderer.AndroidHost
+import com.margelo.nitro.renderer.OTAAssetProvider
+import com.margelo.nitro.renderer.OTAAssetRegistry
+import com.margelo.nitro.renderer.OTABitmapAsset
 import com.margelo.nitroui.runtime.OTABundleDescriptor
 import com.margelo.nitroui.runtime.OTABundleProvider
 import java.io.File
 
-/** Tells NitroUI which bundle to start, and rolls back one that doesn't get the app running. */
+private class HanzioOtaAssetProviderAdapter(
+  private val index: HanzioOtaAssetIndex,
+) : OTAAssetProvider {
+  override fun resolveImage(name: String, displayScale: Int): OTABitmapAsset? {
+    val asset = index.resolveImage(name, displayScale) ?: return null
+    return OTABitmapAsset(asset.file, scale = asset.scale)
+  }
+
+  override fun hasImage(name: String): Boolean = index.hasImage(name)
+
+  override fun resolveFont(name: String): File? = index.resolveFont(name)
+}
+
+/** Tells NitroUI which bundle to start, serves its OTA assets, and rolls back one that doesn't get the app running. */
 internal object HanzioOtaBoot : OTABundleProvider {
   private val lock = Any()
   private val mainHandler = Handler(Looper.getMainLooper())
@@ -44,14 +61,22 @@ internal object HanzioOtaBoot : OTABundleProvider {
     val store = requireStore()
     // Starting the bundle blocks the main thread, so this only runs if it didn't take the app down.
     mainHandler.post { store.markEvaluationSucceeded() }
-    return store.selectBundleForLaunch().toDescriptor()
+    val selection = store.selectBundleForLaunch()
+    updateAssetProvider(store, selection.activeSha256)
+    return selection.toDescriptor()
   }
 
   override fun handleLaunchFailure(bundle: OTABundleDescriptor, error: Throwable): OTABundleDescriptor? {
     cancelWatchdog()
     val store = requireStore()
-    store.triggerRollback(onlyIfUnconfirmed = false)
-    return store.selectBundleForLaunch().toDescriptor()
+    store.triggerRollback(onlyIfUnconfirmed = false, reason = "launch_failure: ${error.message ?: error.javaClass.simpleName}")
+    val selection = store.selectBundleForLaunch()
+    updateAssetProvider(store, selection.activeSha256)
+    return selection.toDescriptor()
+  }
+
+  override fun willBootEmbedded() {
+    updateAssetProvider(_store, null)
   }
 
   override fun notifyForegroundLaunch(bundle: OTABundleDescriptor) {
@@ -65,12 +90,20 @@ internal object HanzioOtaBoot : OTABundleProvider {
   override fun reportUncaughtError(source: String, message: String) {
     // Nitro's words for a callback from JavaScript that is gone, so from the version before a reload.
     // On iOS, a window that was still closing is enough for that.
-    if ("has already been destroyed" !in message) rollBackUnlessReady()
+    if ("has already been destroyed" !in message) {
+      rollBackUnlessReady("uncaught_error($source): $message")
+    }
   }
 
   /** Goes back to the version before this one, unless the app already called `markReady`. */
-  internal fun rollBackUnlessReady() {
-    if (requireStore().triggerRollback(onlyIfUnconfirmed = true)) requestReload()
+  internal fun rollBackUnlessReady(reason: String? = null) {
+    if (requireStore().triggerRollback(onlyIfUnconfirmed = true, reason = reason)) requestReload()
+  }
+
+  private fun updateAssetProvider(store: HanzioOtaStore?, activeSha256: String?) {
+    val index = if (store != null && activeSha256 != null) store.assetIndex(activeSha256) else null
+    OTAAssetRegistry.provider = index?.let { HanzioOtaAssetProviderAdapter(it) }
+    OTAAssetRegistry.clearCaches()
   }
 
   /** `null` starts the bundle inside the APK. */
@@ -132,7 +165,7 @@ internal object HanzioOtaBoot : OTABundleProvider {
         watchdogRemainingMs = 0L
         watchdogStartedAtMs = 0L
       }
-      rollBackUnlessReady()
+      rollBackUnlessReady("boot_watchdog_timeout")
     }
     watchdogRunnable = runnable
     mainHandler.postDelayed(runnable, milliseconds)

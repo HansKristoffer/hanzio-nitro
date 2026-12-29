@@ -33,4 +33,34 @@ describe('nitro-ota command line', () => {
       expect(parseCommandLine(args).command).toBe('help');
     }
   });
+
+  test('parses init flags strictly', () => {
+    const { command, flags } = parseCommandLine([
+      'init',
+      '--app',
+      'geysier',
+      '--base-url',
+      'https://ota.geysier.com',
+      '--keys-dir',
+      './keys',
+      '--initial-major',
+      '2',
+      '--no-preview-key',
+    ]);
+    expect(command).toBe('init');
+    expect(intFlag(flags, 'initial-major')).toBe(2);
+    expect(flags).toMatchObject({
+      app: 'geysier',
+      'base-url': 'https://ota.geysier.com',
+      'no-preview-key': true,
+    });
+    expect(() => parseCommandLine(['init', '--bogus'])).toThrow(/^init: /);
+  });
+
+  test('parses doctor flags strictly', () => {
+    const { command, flags } = parseCommandLine(['doctor', '--offline', '--json']);
+    expect(command).toBe('doctor');
+    expect(flags).toMatchObject({ offline: true, json: true });
+    expect(() => parseCommandLine(['doctor', '--nope'])).toThrow(/^doctor: /);
+  });
 });

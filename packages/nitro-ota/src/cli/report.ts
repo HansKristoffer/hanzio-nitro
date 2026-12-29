@@ -76,10 +76,22 @@ export async function decideCommand(
     };
   }
 
-  const [majorsRes, policyRes] = await Promise.all([
-    readVerifiedMajors(storage, config, options.platform),
-    readVerifiedPolicy(storage, config, options.platform, channel),
-  ]);
+  let majorsRes: Awaited<ReturnType<typeof readVerifiedMajors>>;
+  let policyRes: Awaited<ReturnType<typeof readVerifiedPolicy>>;
+  try {
+    [majorsRes, policyRes] = await Promise.all([
+      readVerifiedMajors(storage, config, options.platform),
+      readVerifiedPolicy(storage, config, options.platform, channel),
+    ]);
+  } catch (err) {
+    return {
+      platform: options.platform,
+      status: 'failed',
+      fingerprint: fp.fingerprint,
+      blockReason: 'manifest-fetch-error',
+      explanation: `Failed to read signed manifests from ${config.baseUrl}: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
 
   const majors = majorsRes?.payload ?? null;
   const policy = policyRes?.payload ?? null;
@@ -141,7 +153,19 @@ export async function decideCommand(
     };
   }
 
-  const trackRes = await readVerifiedTrack(storage, config, options.platform, channel, fp.fingerprint, false);
+  let trackRes: Awaited<ReturnType<typeof readVerifiedTrack>>;
+  try {
+    trackRes = await readVerifiedTrack(storage, config, options.platform, channel, fp.fingerprint, false);
+  } catch (err) {
+    return {
+      platform: options.platform,
+      status: 'failed',
+      fingerprint: fp.fingerprint,
+      major: record.major,
+      blockReason: 'manifest-fetch-error',
+      explanation: `Failed to read signed track for Major ${record.major} from ${config.baseUrl}: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
   const track = trackRes?.payload ?? null;
   const liveRelease = track?.releases[0];
   const nextMinor = (track?.lastMinor ?? 0) + 1;

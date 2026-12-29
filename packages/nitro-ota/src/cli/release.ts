@@ -20,10 +20,13 @@ import type {
   OtaPlatform,
   OtaPolicyPayload,
   OtaRelease,
+  OtaReleaseAsset,
   OtaStampedConfig,
   OtaTrackPayload,
 } from '../core/types';
 import {
+  assetKey,
+  assetPublicUrl,
   bundleKey,
   bundlePublicUrl,
   majorsKey,
@@ -336,6 +339,7 @@ interface ReleaseTarget {
   rollout: number;
   mandatory: boolean;
   message?: string;
+  assets?: OtaReleaseAsset[];
   now: Date;
 }
 
@@ -360,6 +364,7 @@ function buildRelease(prevTrack: OtaTrackPayload | undefined, target: ReleaseTar
     rollout: target.rollout,
     mandatory: target.mandatory,
     ...(message !== undefined ? { message } : {}),
+    ...(target.assets && target.assets.length > 0 ? { assets: target.assets } : {}),
     publishedAt: target.now.toISOString(),
   };
 }
@@ -439,6 +444,15 @@ export async function publishCommand(
   const bundleSha = sha256Hex(bundleBytes);
   const bundleObjKey = bundleKey(config.app, options.platform, channel, bundleSha);
   const publicUrl = bundlePublicUrl(config.baseUrl, config.app, options.platform, channel, bundleSha);
+  const extractedAssets = fp.otaAssets ?? [];
+  const releaseAssets: OtaReleaseAsset[] = extractedAssets.map((asset) => ({
+    kind: asset.kind,
+    name: asset.name,
+    ...(asset.scale !== undefined ? { scale: asset.scale } : {}),
+    sha256: asset.sha256,
+    size: asset.size,
+    url: assetPublicUrl(config.baseUrl, config.app, options.platform, channel, asset.sha256),
+  }));
   const releaseTarget: ReleaseTarget = {
     major: majorRecord.major,
     channel,
@@ -450,6 +464,7 @@ export async function publishCommand(
     rollout,
     mandatory,
     message: options.message,
+    ...(releaseAssets.length > 0 ? { assets: releaseAssets } : {}),
     now: getNow(runtime),
   };
 
@@ -489,6 +504,21 @@ export async function publishCommand(
       contentEncoding: 'gzip',
       cacheControl: 'public, max-age=31536000, immutable',
     });
+  }
+
+  // Upload immutable content-addressed bitmap images & fonts deduplicated by SHA-256.
+  const uploadedAssetShas = new Set<string>();
+  for (const asset of extractedAssets) {
+    if (uploadedAssetShas.has(asset.sha256)) continue;
+    uploadedAssetShas.add(asset.sha256);
+    const key = assetKey(config.app, options.platform, channel, asset.sha256);
+    const existingAsset = await storage.headObject(key);
+    if (!existingAsset) {
+      await storage.putObject(key, asset.bytes, {
+        contentType: asset.contentType,
+        cacheControl: 'public, max-age=31536000, immutable',
+      });
+    }
   }
 
   const published = await withOptimisticRetry(async () => {
@@ -712,6 +742,7 @@ export async function pruneCommand(
     const channelPrefix = `${config.app}/${options.platform}/${channel}/`;
     const tracksPrefix = `${channelPrefix}tracks/`;
     const bundlesPrefix = `${channelPrefix}bundles/`;
+    const assetsPrefix = `${channelPrefix}assets/`;
     const allTrackKeys = await storage.listObjects(tracksPrefix);
     const policyRes = await readVerifiedPolicy(storage, config, options.platform, channel);
     const minMajor = policyRes?.payload.minMajor ?? 0;
@@ -740,6 +771,7 @@ export async function pruneCommand(
     loadedTracks.sort((a, b) => b.payload.major - a.payload.major);
     const keepLimit = options.keepTracks ?? Infinity;
     const referencedShas = new Set<string>();
+    const referencedAssetShas = new Set<string>();
 
     loadedTracks.forEach((entry, index) => {
       const retired = minMajor > 0 && entry.payload.major < minMajor;
@@ -750,6 +782,9 @@ export async function pruneCommand(
       }
       for (const rel of entry.payload.releases) {
         referencedShas.add(rel.sha256);
+        for (const asset of rel.assets ?? []) {
+          referencedAssetShas.add(asset.sha256);
+        }
       }
     });
 
@@ -762,6 +797,13 @@ export async function pruneCommand(
       for (const key of allBundleKeys) {
         const match = key.match(/\/bundles\/([0-9a-f]+)\.hbc$/);
         if (match && !referencedShas.has(match[1]!)) {
+          deletedKeys.push(key);
+        }
+      }
+      const allAssetKeys = await storage.listObjects(assetsPrefix);
+      for (const key of allAssetKeys) {
+        const match = key.match(/\/assets\/([0-9a-f]+)$/);
+        if (match && !referencedAssetShas.has(match[1]!)) {
           deletedKeys.push(key);
         }
       }
