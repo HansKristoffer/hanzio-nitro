@@ -22,6 +22,7 @@ function makeState(overrides: Partial<OtaState> = {}): OtaState {
     launchStatus: 'embedded',
     rolledBackSha256: null,
     rolledBackVersion: null,
+    rolledBackReason: null,
     stagedTargetSha256: null,
     ...overrides,
   };

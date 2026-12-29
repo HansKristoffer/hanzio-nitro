@@ -12,7 +12,9 @@ import {
 } from './args';
 import {
   decideCommand,
+  doctorCommand,
   fingerprintCommand,
+  formatDoctorReport,
   initCommand,
   inspectCommand,
   keygenCommand,
@@ -30,6 +32,7 @@ function printHelp(): void {
 
 Commands:
   init           --app slug --base-url https://... --keys-dir dir [--initial-major n] [--channel ch] [--ios-store-url url] [--android-store-url url] [--no-preview-key] [--root dir]
+  doctor         [--offline] [--json] [--root dir]
   keygen         --out-dir dir [--key-id k1]
   fingerprint    --platform ios|android [--root dir] [--json]
   decide         --platform ios|android [--channel ch] [--base sha] [--head sha] [--impact-paths a,b] [--ota-only] [--root dir] [--json]
@@ -75,6 +78,20 @@ async function main(): Promise<void> {
         withPreviewKey: !boolFlag(flags, 'no-preview-key'),
       });
       console.log(JSON.stringify(res, null, 2));
+      return;
+    }
+
+    case 'doctor': {
+      const res = await doctorCommand({
+        root,
+        offline: boolFlag(flags, 'offline'),
+      });
+      if (boolFlag(flags, 'json')) {
+        console.log(JSON.stringify(res, null, 2));
+      } else {
+        console.log(formatDoctorReport(res));
+      }
+      if (!res.ok) process.exit(1);
       return;
     }
 

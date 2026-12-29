@@ -56,4 +56,11 @@ describe('nitro-ota command line', () => {
     });
     expect(() => parseCommandLine(['init', '--bogus'])).toThrow(/^init: /);
   });
+
+  test('parses doctor flags strictly', () => {
+    const { command, flags } = parseCommandLine(['doctor', '--offline', '--json']);
+    expect(command).toBe('doctor');
+    expect(flags).toMatchObject({ offline: true, json: true });
+    expect(() => parseCommandLine(['doctor', '--nope'])).toThrow(/^doctor: /);
+  });
 });

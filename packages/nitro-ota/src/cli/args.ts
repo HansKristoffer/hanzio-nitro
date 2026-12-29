@@ -21,6 +21,7 @@ const COMMAND_FLAGS = {
     'no-preview-key': toggle,
     root: text,
   },
+  doctor: { root: text, offline: toggle, json: toggle },
   keygen: { 'key-id': text, 'out-dir': text },
   fingerprint: { platform: text, root: text, json: toggle },
   decide: {

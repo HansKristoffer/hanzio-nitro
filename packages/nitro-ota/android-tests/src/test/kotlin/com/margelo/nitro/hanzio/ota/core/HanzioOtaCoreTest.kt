@@ -575,4 +575,70 @@ class HanzioOtaCoreTest {
     assertEquals("fp_1", first?.fingerprint)
     assertNull(first?.includedRelease)
   }
+
+  @Test
+  fun persistsRolledBackReasonAndResolvesAndPrunesOtaAssets() {
+    val dir = Files.createTempDirectory("ota-assets-").toFile()
+    try {
+      val cfg = HanzioOtaStampedConfig(
+        app = "demo",
+        baseUrl = "https://ota.example.com",
+        channel = "production",
+        platform = "android",
+        major = 1,
+        fingerprint = "fp_1",
+        buildId = "sha1:t1",
+        allowDevMenu = false,
+        publicKeys = mapOf("k1" to "pub"),
+      )
+      val store = HanzioOtaStore(dir, cfg)
+
+      val png1x = "png-1x".toByteArray()
+      val png2x = "png-2x".toByteArray()
+      val font = "ttf-font".toByteArray()
+      val sha1x = HanzioOtaCrypto.sha256Hex(png1x)
+      val sha2x = HanzioOtaCrypto.sha256Hex(png2x)
+      val shaFont = HanzioOtaCrypto.sha256Hex(font)
+      store.saveDownloadedAsset(sha1x, png1x.size, png1x)
+      store.saveDownloadedAsset(sha2x, png2x.size, png2x)
+      store.saveDownloadedAsset(shaFont, font.size, font)
+
+      val assets = listOf(
+        HanzioOtaVerifiedAssetRecord("image", "nitro_image_hero", 1, sha1x, png1x.size, "https://ota.example.com/a1"),
+        HanzioOtaVerifiedAssetRecord("image", "nitro_image_hero", 2, sha2x, png2x.size, "https://ota.example.com/a2"),
+        HanzioOtaVerifiedAssetRecord("font", "nitro_font_inter", null, shaFont, font.size, "https://ota.example.com/f1"),
+      )
+
+      val bundle1 = "bundle-1.1".toByteArray()
+      val shaB1 = HanzioOtaCrypto.sha256Hex(bundle1)
+      store.writeAssetIndex(shaB1, assets)
+      store.stageDownloadedBundle(shaB1, "1.1", bundle1.size, bundle1)
+      assertEquals(shaB1, store.selectBundleForLaunch().activeSha256)
+
+      val index = store.assetIndex(shaB1)!!
+      assertTrue(index.hasImage("nitro_image_hero"))
+      assertEquals(2, index.resolveImage("nitro_image_hero", 3)?.scale)
+      assertEquals(2, index.resolveImage("nitro_image_hero", 2)?.scale)
+      assertEquals(1, index.resolveImage("nitro_image_hero", 1)?.scale)
+      assertEquals(store.assetFile(shaFont), index.resolveFont("nitro_font_inter"))
+
+      assertTrue(store.stageExistingBundle(shaB1, "1.1", assets))
+      store.clearStagedTarget()
+
+      assertTrue(store.triggerRollback(onlyIfUnconfirmed = true, reason = "  Render exploded  "))
+      val reopened = HanzioOtaStore(dir, cfg)
+      assertEquals("Render exploded", reopened.currentSnapshot().state.rolledBackReason)
+
+      val bundle2 = "bundle-1.2".toByteArray()
+      val shaB2 = HanzioOtaCrypto.sha256Hex(bundle2)
+      reopened.stageDownloadedBundle(shaB2, "1.2", bundle2.size, bundle2)
+      reopened.selectBundleForLaunch()
+      reopened.markReady()
+      assertNull(reopened.currentSnapshot().state.rolledBackReason)
+      assertFalse(reopened.assetFile(sha1x).exists())
+      assertFalse(reopened.assetFile(shaFont).exists())
+    } finally {
+      dir.deleteRecursively()
+    }
+  }
 }

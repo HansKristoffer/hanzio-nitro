@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
 import type { OtaAppConfig, OtaPlatform } from '../core/types';
 import { OTA_DEFAULT_WATCHDOG_MS } from '../core/selection';
+import { partitionBundleAssets, type ExtractedOtaAsset } from './assets';
 import { findLockfileRoot } from './config';
 
 /**
@@ -77,6 +78,8 @@ export interface FingerprintResult {
   sources: Record<string, string>;
   assetsHash: string;
   bundleBytes?: Uint8Array;
+  /** Bitmap images & fonts extracted when `keepBundle` is true, delivered over OTA via OTAAssetRegistry. */
+  otaAssets?: ExtractedOtaAsset[];
 }
 
 function sha256(data: string | Uint8Array): string {
@@ -480,21 +483,25 @@ export async function computeFingerprint(options: FingerprintOptions): Promise<F
     sources['extra-sources'] = extraDigest.digest('hex');
   }
 
-  // Single standalone release bundle yields both tree-shaken static assets AND optional `.hbc` bytes.
+  // Single standalone release bundle yields embedded vector assets (hashed into fingerprint)
+  // AND OTA-deliverable bitmap images & fonts (uploaded alongside the `.hbc` when `keepBundle` is true).
   const scratchDir = mkdtempSync(join(tmpdir(), 'nitro-ota-fp-'));
   let assetsHash: string;
   let bundleBytes: Uint8Array | undefined;
+  let otaAssets: ExtractedOtaAsset[] | undefined;
   try {
     const outputFile = join(scratchDir, 'main.hbc');
     const assetsDir = join(scratchDir, 'assets');
     const runner = options.bundleRunner ?? defaultBundleRunner;
     await runner({ root, platform, outputFile, assetsDir });
-    assetsHash = hashDirectoryFiles(assetsDir);
+    const partitioned = partitionBundleAssets(assetsDir, platform);
+    assetsHash = partitioned.embeddedAssetsHash;
     if (options.keepBundle) {
       if (!existsSync(outputFile)) {
         throw new Error(`Bundler did not produce output bundle at ${outputFile}`);
       }
       bundleBytes = new Uint8Array(readFileSync(outputFile));
+      otaAssets = partitioned.otaAssets;
     }
   } finally {
     rmSync(scratchDir, { recursive: true, force: true });
@@ -513,31 +520,102 @@ export async function computeFingerprint(options: FingerprintOptions): Promise<F
     sources,
     assetsHash,
     ...(bundleBytes ? { bundleBytes } : {}),
+    ...(otaAssets && otaAssets.length > 0 ? { otaAssets } : {}),
   };
 }
 
+interface PrebuiltAssetMeta {
+  kind: 'image' | 'font';
+  name: string;
+  scale?: number;
+  sha256: string;
+  size: number;
+  contentType: string;
+}
+
 /**
- * Save a compiled bundle and its fingerprint for `publish --prebuilt`. Building runs the code of a
- * pull request, so it happens in a job without secrets, and the job that signs only reads files.
+ * Save a compiled bundle, its OTA bitmap/font assets, and its fingerprint for `publish --prebuilt`.
+ * Building runs the code of a pull request, so it happens in a job without secrets, and the job
+ * that signs only reads files.
  */
 export function writePrebuilt(dir: string, platform: OtaPlatform, built: FingerprintResult): void {
   if (!built.bundleBytes) throw new Error('writePrebuilt: compute the fingerprint with keepBundle');
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${platform}.hbc`), built.bundleBytes);
-  writeFileSync(join(dir, `${platform}.json`), `${JSON.stringify({ fingerprint: built.fingerprint })}\n`);
+  const assetsMeta: PrebuiltAssetMeta[] = [];
+  if (built.otaAssets && built.otaAssets.length > 0) {
+    const assetsOutDir = join(dir, 'assets');
+    mkdirSync(assetsOutDir, { recursive: true });
+    for (const asset of built.otaAssets) {
+      writeFileSync(join(assetsOutDir, asset.sha256), asset.bytes);
+      assetsMeta.push({
+        kind: asset.kind,
+        name: asset.name,
+        ...(asset.scale !== undefined ? { scale: asset.scale } : {}),
+        sha256: asset.sha256,
+        size: asset.size,
+        contentType: asset.contentType,
+      });
+    }
+  }
+  writeFileSync(
+    join(dir, `${platform}.json`),
+    `${JSON.stringify({ fingerprint: built.fingerprint, ...(assetsMeta.length > 0 ? { assets: assetsMeta } : {}) })}\n`,
+  );
 }
 
 export function readPrebuilt(
   dir: string,
   platform: OtaPlatform,
-): { fingerprint: string; bundleBytes: Uint8Array } {
+): { fingerprint: string; bundleBytes: Uint8Array; otaAssets: ExtractedOtaAsset[] } {
   const file = join(dir, `${platform}.json`);
-  const { fingerprint } = JSON.parse(readFileSync(file, 'utf8')) as { fingerprint?: unknown };
+  const parsed = JSON.parse(readFileSync(file, 'utf8')) as {
+    fingerprint?: unknown;
+    assets?: unknown;
+  };
+  const { fingerprint } = parsed;
   // It becomes part of a storage key, and pull request code wrote this file.
   if (typeof fingerprint !== 'string' || !/^[0-9a-f]{64}$/.test(fingerprint)) {
     throw new Error(`Invalid fingerprint in ${file}`);
   }
-  return { fingerprint, bundleBytes: new Uint8Array(readFileSync(join(dir, `${platform}.hbc`))) };
+  const otaAssets: ExtractedOtaAsset[] = [];
+  if (Array.isArray(parsed.assets)) {
+    for (const raw of parsed.assets) {
+      if (!raw || typeof raw !== 'object') {
+        throw new Error(`Invalid prebuilt asset entry in ${file}`);
+      }
+      const entry = raw as Partial<PrebuiltAssetMeta>;
+      if (
+        (entry.kind !== 'image' && entry.kind !== 'font') ||
+        typeof entry.name !== 'string' ||
+        entry.name.length === 0 ||
+        typeof entry.sha256 !== 'string' ||
+        !/^[0-9a-f]{64}$/.test(entry.sha256) ||
+        typeof entry.contentType !== 'string'
+      ) {
+        throw new Error(`Invalid prebuilt asset metadata in ${file}`);
+      }
+      const assetPath = join(dir, 'assets', entry.sha256);
+      const bytes = new Uint8Array(readFileSync(assetPath));
+      if (sha256(bytes) !== entry.sha256) {
+        throw new Error(`Prebuilt asset SHA-256 mismatch for ${entry.name} (${entry.sha256})`);
+      }
+      otaAssets.push({
+        kind: entry.kind,
+        name: entry.name,
+        ...(entry.scale !== undefined ? { scale: entry.scale } : {}),
+        sha256: entry.sha256,
+        size: bytes.byteLength,
+        contentType: entry.contentType,
+        bytes,
+      });
+    }
+  }
+  return {
+    fingerprint,
+    bundleBytes: new Uint8Array(readFileSync(join(dir, `${platform}.hbc`))),
+    otaAssets,
+  };
 }
 
 /** Return sorted list of source IDs whose hashes differ between `baseSources` and `headSources`. */

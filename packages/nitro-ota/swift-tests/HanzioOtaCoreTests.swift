@@ -618,4 +618,70 @@ final class HanzioOtaCoreTests: XCTestCase {
     XCTAssertEqual(first.fingerprint, "fp_1")
     XCTAssertNil(first.includedRelease)
   }
+
+  func testPersistsRolledBackReasonAndResolvesAndPrunesOtaAssets() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ota-assets-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let cfg = HanzioOtaStampedConfig(
+      app: "demo",
+      baseUrl: "https://ota.example.com",
+      channel: "production",
+      platform: "ios",
+      major: 1,
+      fingerprint: "fp_1",
+      buildId: "sha1:t1",
+      allowDevMenu: false,
+      publicKeys: ["k1": "pub"]
+    )
+    let store = HanzioOtaStore(baseDirectory: dir, config: cfg)
+
+    let png1x = Data("png-1x".utf8)
+    let png2x = Data("png-2x".utf8)
+    let font = Data("ttf-font".utf8)
+    let sha1x = HanzioOtaCrypto.sha256Hex(png1x)
+    let sha2x = HanzioOtaCrypto.sha256Hex(png2x)
+    let shaFont = HanzioOtaCrypto.sha256Hex(font)
+    try store.saveDownloadedAsset(sha256: sha1x, expectedSize: png1x.count, data: png1x)
+    try store.saveDownloadedAsset(sha256: sha2x, expectedSize: png2x.count, data: png2x)
+    try store.saveDownloadedAsset(sha256: shaFont, expectedSize: font.count, data: font)
+
+    let assets = [
+      HanzioOtaVerifiedAssetRecord(kind: "image", name: "nitro_image_hero", scale: 1, sha256: sha1x, size: png1x.count, url: "https://ota.example.com/a1"),
+      HanzioOtaVerifiedAssetRecord(kind: "image", name: "nitro_image_hero", scale: 2, sha256: sha2x, size: png2x.count, url: "https://ota.example.com/a2"),
+      HanzioOtaVerifiedAssetRecord(kind: "font", name: "nitro_font_inter", sha256: shaFont, size: font.count, url: "https://ota.example.com/f1"),
+    ]
+
+    let bundle1 = Data("bundle-1.1".utf8)
+    let shaB1 = HanzioOtaCrypto.sha256Hex(bundle1)
+    try store.writeAssetIndex(bundleSha256: shaB1, assets: assets)
+    try store.stageDownloadedBundle(sha256: shaB1, version: "1.1", expectedSize: bundle1.count, data: bundle1)
+    XCTAssertEqual(store.selectBundleForLaunch().activeSha256, shaB1)
+
+    // Scale selection prefers greatest scale <= displayScale (3 -> 2, 2 -> 2, 1 -> 1).
+    let index = try XCTUnwrap(store.assetIndex(forBundleSha256: shaB1))
+    XCTAssertTrue(index.hasImage(named: "nitro_image_hero"))
+    XCTAssertEqual(index.resolveImage(named: "nitro_image_hero", displayScale: 3)?.scale, 2)
+    XCTAssertEqual(index.resolveImage(named: "nitro_image_hero", displayScale: 2)?.scale, 2)
+    XCTAssertEqual(index.resolveImage(named: "nitro_image_hero", displayScale: 1)?.scale, 1)
+    XCTAssertEqual(index.resolveFont(named: "nitro_font_inter"), store.assetFileURL(sha256: shaFont))
+
+    // Re-staging from cache succeeds when all assets exist on disk.
+    XCTAssertTrue(try store.stageExistingBundle(sha256: shaB1, version: "1.1", requiredAssets: assets))
+    store.clearStagedTarget()
+
+    // Rollback records reason and survives reload from disk.
+    XCTAssertTrue(store.triggerRollback(onlyIfUnconfirmed: true, reason: "  Render exploded  "))
+    let reopened = HanzioOtaStore(baseDirectory: dir, config: cfg)
+    XCTAssertEqual(reopened.currentSnapshot().state.rolledBackReason, "Render exploded")
+
+    // Confirming a newer release with no assets prunes old unreferenced assets.
+    let bundle2 = Data("bundle-1.2".utf8)
+    let shaB2 = HanzioOtaCrypto.sha256Hex(bundle2)
+    try reopened.stageDownloadedBundle(sha256: shaB2, version: "1.2", expectedSize: bundle2.count, data: bundle2)
+    _ = reopened.selectBundleForLaunch()
+    reopened.markReady()
+    XCTAssertNil(reopened.currentSnapshot().state.rolledBackReason)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: reopened.assetFileURL(sha256: sha1x).path))
+    XCTAssertFalse(FileManager.default.fileExists(atPath: reopened.assetFileURL(sha256: shaFont).path))
+  }
 }

@@ -70,6 +70,7 @@ public struct HanzioOtaPersistedState: Codable, Equatable, Sendable {
   public var blacklistedSha256s: [String]
   public var rolledBackSha256: String?
   public var rolledBackVersion: String?
+  public var rolledBackReason: String?
   public var lastVerifiedPolicyRevision: Int
   public var lastVerifiedTrackRevision: Int
   public var cachedMinMajor: Int
@@ -94,6 +95,7 @@ public struct HanzioOtaPersistedState: Codable, Equatable, Sendable {
       blacklistedSha256s: [],
       rolledBackSha256: nil,
       rolledBackVersion: nil,
+      rolledBackReason: nil,
       lastVerifiedPolicyRevision: 0,
       lastVerifiedTrackRevision: 0,
       cachedMinMajor: 0,
@@ -119,6 +121,7 @@ public struct HanzioOtaPersistedState: Codable, Equatable, Sendable {
     blacklistedSha256s: [String],
     rolledBackSha256: String?,
     rolledBackVersion: String?,
+    rolledBackReason: String? = nil,
     lastVerifiedPolicyRevision: Int,
     lastVerifiedTrackRevision: Int,
     cachedMinMajor: Int,
@@ -141,6 +144,7 @@ public struct HanzioOtaPersistedState: Codable, Equatable, Sendable {
     self.blacklistedSha256s = blacklistedSha256s
     self.rolledBackSha256 = rolledBackSha256
     self.rolledBackVersion = rolledBackVersion
+    self.rolledBackReason = rolledBackReason
     self.lastVerifiedPolicyRevision = lastVerifiedPolicyRevision
     self.lastVerifiedTrackRevision = lastVerifiedTrackRevision
     self.cachedMinMajor = cachedMinMajor
@@ -167,6 +171,7 @@ public struct HanzioOtaPersistedState: Codable, Equatable, Sendable {
     self.blacklistedSha256s = try c.decodeIfPresent([String].self, forKey: .blacklistedSha256s) ?? []
     self.rolledBackSha256 = try c.decodeIfPresent(String.self, forKey: .rolledBackSha256)
     self.rolledBackVersion = try c.decodeIfPresent(String.self, forKey: .rolledBackVersion)
+    self.rolledBackReason = try c.decodeIfPresent(String.self, forKey: .rolledBackReason)
     self.lastVerifiedPolicyRevision = try c.decodeIfPresent(Int.self, forKey: .lastVerifiedPolicyRevision) ?? 0
     self.lastVerifiedTrackRevision = try c.decodeIfPresent(Int.self, forKey: .lastVerifiedTrackRevision) ?? 0
     self.cachedMinMajor = try c.decodeIfPresent(Int.self, forKey: .cachedMinMajor) ?? 0
@@ -183,17 +188,110 @@ public struct HanzioOtaLaunchSelection: Equatable, Sendable {
   public let activeSha256: String?
 }
 
+public struct HanzioOtaVerifiedAssetRecord: Codable, Equatable, Sendable {
+  public let kind: String
+  public let name: String
+  public let scale: Int?
+  public let sha256: String
+  public let size: Int
+  public let url: String
+
+  public init(kind: String, name: String, scale: Int? = nil, sha256: String, size: Int, url: String) {
+    self.kind = kind
+    self.name = name
+    self.scale = scale
+    self.sha256 = sha256
+    self.size = size
+    self.url = url
+  }
+}
+
+public struct HanzioOtaStoredAssetEntry: Codable, Equatable, Sendable {
+  public let kind: String
+  public let name: String
+  public let scale: Int?
+  public let sha256: String
+
+  public init(kind: String, name: String, scale: Int? = nil, sha256: String) {
+    self.kind = kind
+    self.name = name
+    self.scale = scale
+    self.sha256 = sha256
+  }
+}
+
+public struct HanzioOtaResolvedImageAsset: Equatable, Sendable {
+  public let fileURL: URL
+  public let scale: Int
+
+  public init(fileURL: URL, scale: Int) {
+    self.fileURL = fileURL
+    self.scale = scale
+  }
+}
+
+/// Immutable, thread-safe lookup table for one OTA release's bitmap images and fonts on disk.
+public final class HanzioOtaAssetIndex: Sendable {
+  private let images: [String: [Int: URL]]
+  private let fonts: [String: URL]
+
+  public init(images: [String: [Int: URL]], fonts: [String: URL]) {
+    self.images = images
+    self.fonts = fonts
+  }
+
+  public var isEmpty: Bool {
+    images.isEmpty && fonts.isEmpty
+  }
+
+  public func hasImage(named name: String) -> Bool {
+    guard let scales = images[name] else { return false }
+    return !scales.isEmpty
+  }
+
+  public func resolveImage(named name: String, displayScale: Int) -> HanzioOtaResolvedImageAsset? {
+    guard let variants = images[name], !variants.isEmpty else { return nil }
+    let order: [Int]
+    switch displayScale {
+    case 3...: order = [3, 2, 1]
+    case 2: order = [2, 1, 3]
+    default: order = [1, 2, 3]
+    }
+    for scale in order {
+      if let url = variants[scale] {
+        return HanzioOtaResolvedImageAsset(fileURL: url, scale: scale)
+      }
+    }
+    if let first = variants.sorted(by: { $0.key < $1.key }).first {
+      return HanzioOtaResolvedImageAsset(fileURL: first.value, scale: first.key)
+    }
+    return nil
+  }
+
+  public func resolveFont(named name: String) -> URL? {
+    fonts[name]
+  }
+}
+
 public struct HanzioOtaVerifiedReleaseRecord: Equatable, Sendable {
   public let sha256: String
   public let version: String
   public let size: Int
   public let url: String
+  public let assets: [HanzioOtaVerifiedAssetRecord]
 
-  public init(sha256: String, version: String, size: Int, url: String) {
+  public init(
+    sha256: String,
+    version: String,
+    size: Int,
+    url: String,
+    assets: [HanzioOtaVerifiedAssetRecord] = []
+  ) {
     self.sha256 = sha256
     self.version = version
     self.size = size
     self.url = url
+    self.assets = assets
   }
 }
 
@@ -285,6 +383,18 @@ public final class HanzioOtaStore {
     bundlesDirectoryURL(for: fingerprint).appendingPathComponent("\(sha256).hbc")
   }
 
+  public func bundleAssetsIndexURL(fingerprint: String, sha256: String) -> URL {
+    bundlesDirectoryURL(for: fingerprint).appendingPathComponent("\(sha256).assets.json")
+  }
+
+  public var assetsDirectoryURL: URL {
+    baseDirectory.appendingPathComponent("assets", isDirectory: true)
+  }
+
+  public func assetFileURL(sha256: String) -> URL {
+    assetsDirectoryURL.appendingPathComponent(sha256)
+  }
+
   public var effectiveChannel: String {
     lock.lock()
     defer { lock.unlock() }
@@ -345,6 +455,7 @@ public final class HanzioOtaStore {
       rolledBackThisLaunch = false
       state.rolledBackSha256 = nil
       state.rolledBackVersion = nil
+      state.rolledBackReason = nil
       promoteStagedLocked(staged)
       persistLocked()
       if state.activeSha256 == nil {
@@ -366,7 +477,13 @@ public final class HanzioOtaStore {
       let keepsFailing = state.failedLaunches >= maxFailedLaunches
 
       if missingFile || isBlacklisted || evalDied || exceededForegroundThreshold || keepsFailing {
-        applyRollbackLocked(failedSha256: active, config: config)
+        let reason: String
+        if missingFile { reason = "missing_bundle" }
+        else if isBlacklisted { reason = "blacklisted" }
+        else if evalDied { reason = "eval_crash" }
+        else if exceededForegroundThreshold { reason = "unconfirmed_boot_limit" }
+        else { reason = "crash_loop" }
+        applyRollbackLocked(failedSha256: active, config: config, reason: reason)
         rolledBackThisLaunch = true
       }
     }
@@ -437,7 +554,7 @@ public final class HanzioOtaStore {
   /// an uncaught error or `reportBootError`.
   /// Returns `true` if a rollback occurred and the runtime should retry/reload into fallback.
   @discardableResult
-  public func triggerRollback(onlyIfUnconfirmed: Bool) -> Bool {
+  public func triggerRollback(onlyIfUnconfirmed: Bool, reason: String? = nil) -> Bool {
     lock.lock()
     defer { lock.unlock() }
     guard let config, !stateLoadUnreadable else { return false }
@@ -447,7 +564,7 @@ public final class HanzioOtaStore {
     }
     reloadPending = true
     pendingRollbackLaunch = true
-    applyRollbackLocked(failedSha256: active, config: config)
+    applyRollbackLocked(failedSha256: active, config: config, reason: reason)
     return true
   }
 
@@ -533,14 +650,125 @@ public final class HanzioOtaStore {
     try stageLocked(sha256: sha256, version: version)
   }
 
-  /// Stages a bundle that is already on disk. Returns `false` when it has to be downloaded.
-  public func stageExistingBundle(sha256: String, version: String) throws -> Bool {
+  /// Returns `true` when an OTA asset file already exists on disk and matches its expected size and SHA-256.
+  public func hasValidAsset(sha256: String, expectedSize: Int) -> Bool {
+    guard expectedSize > 0 else { return false }
+    let file = assetFileURL(sha256: sha256)
+    guard let data = try? Data(contentsOf: file), data.count == expectedSize else { return false }
+    return HanzioOtaCrypto.sha256Hex(data) == sha256
+  }
+
+  /// Verifies size & SHA-256 of downloaded OTA asset bytes and writes them atomically to `<baseDir>/assets/<sha256>`.
+  public func saveDownloadedAsset(sha256: String, expectedSize: Int, data: Data) throws {
+    guard data.count == expectedSize, expectedSize > 0 else {
+      throw NSError(domain: "HanzioOta", code: 6, userInfo: [NSLocalizedDescriptionKey: "Downloaded OTA asset size mismatch"])
+    }
+    guard HanzioOtaCrypto.sha256Hex(data) == sha256 else {
+      throw NSError(domain: "HanzioOta", code: 7, userInfo: [NSLocalizedDescriptionKey: "Downloaded OTA asset SHA-256 mismatch"])
+    }
+    lock.lock()
+    defer { lock.unlock() }
+    guard config != nil, !stateLoadUnreadable else { return }
+    ensureNoBackupDirectory()
+    let dir = assetsDirectoryURL
+    try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+    let tempURL = dir.appendingPathComponent(".tmp-\(UUID().uuidString)")
+    let finalURL = assetFileURL(sha256: sha256)
+    defer { try? fileManager.removeItem(at: tempURL) }
+    try data.write(to: tempURL, options: [.atomic])
+    if fileManager.fileExists(atPath: finalURL.path) {
+      try fileManager.removeItem(at: finalURL)
+    }
+    try fileManager.moveItem(at: tempURL, to: finalURL)
+  }
+
+  /// Writes the asset index for a bundle atomically so NitroUI can resolve its bitmap images and fonts on boot.
+  public func writeAssetIndex(bundleSha256: String, assets: [HanzioOtaVerifiedAssetRecord]) throws {
+    lock.lock()
+    defer { lock.unlock() }
+    guard let config, !stateLoadUnreadable else { return }
+    let indexURL = bundleAssetsIndexURL(fingerprint: config.fingerprint, sha256: bundleSha256)
+    if assets.isEmpty {
+      try? fileManager.removeItem(at: indexURL)
+      return
+    }
+    let dir = bundlesDirectoryURL(for: config.fingerprint)
+    try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+    let entries = assets.map {
+      HanzioOtaStoredAssetEntry(kind: $0.kind, name: $0.name, scale: $0.scale, sha256: $0.sha256)
+    }
+    let encoded = try JSONEncoder().encode(entries)
+    try encoded.write(to: indexURL, options: [.atomic])
+  }
+
+  /// Builds a thread-safe asset lookup table for the given active bundle SHA-256, or `nil` if it has no OTA assets.
+  public func assetIndex(forBundleSha256 bundleSha256: String) -> HanzioOtaAssetIndex? {
+    lock.lock()
+    guard let config else {
+      lock.unlock()
+      return nil
+    }
+    let indexURL = bundleAssetsIndexURL(fingerprint: config.fingerprint, sha256: bundleSha256)
+    let assetsDir = assetsDirectoryURL
+    lock.unlock()
+
+    guard
+      let data = try? Data(contentsOf: indexURL),
+      let entries = try? JSONDecoder().decode([HanzioOtaStoredAssetEntry].self, from: data),
+      !entries.isEmpty
+    else {
+      return nil
+    }
+
+    var images: [String: [Int: URL]] = [:]
+    var fonts: [String: URL] = [:]
+    for entry in entries {
+      let fileURL = assetsDir.appendingPathComponent(entry.sha256)
+      guard fileManager.fileExists(atPath: fileURL.path) else { continue }
+      if entry.kind == "font" {
+        fonts[entry.name] = fileURL
+      } else if entry.kind == "image" {
+        let scale = max(1, min(3, entry.scale ?? 1))
+        var byScale = images[entry.name] ?? [:]
+        byScale[scale] = fileURL
+        images[entry.name] = byScale
+      }
+    }
+    let index = HanzioOtaAssetIndex(images: images, fonts: fonts)
+    return index.isEmpty ? nil : index
+  }
+
+  /// Stages a bundle that is already on disk (along with all required OTA assets). Returns `false` when anything needs downloading.
+  public func stageExistingBundle(
+    sha256: String,
+    version: String,
+    requiredAssets: [HanzioOtaVerifiedAssetRecord] = []
+  ) throws -> Bool {
     lock.lock()
     defer { lock.unlock() }
     guard let config, !stateLoadUnreadable else { return false }
     let file = bundleFileURL(fingerprint: config.fingerprint, sha256: sha256)
     guard let data = try? Data(contentsOf: file), HanzioOtaCrypto.sha256Hex(data) == sha256 else {
       return false
+    }
+    for asset in requiredAssets {
+      let assetFile = assetFileURL(sha256: asset.sha256)
+      guard
+        let assetData = try? Data(contentsOf: assetFile),
+        assetData.count == asset.size,
+        HanzioOtaCrypto.sha256Hex(assetData) == asset.sha256
+      else {
+        return false
+      }
+    }
+    let indexURL = bundleAssetsIndexURL(fingerprint: config.fingerprint, sha256: sha256)
+    if requiredAssets.isEmpty {
+      try? fileManager.removeItem(at: indexURL)
+    } else {
+      let entries = requiredAssets.map {
+        HanzioOtaStoredAssetEntry(kind: $0.kind, name: $0.name, scale: $0.scale, sha256: $0.sha256)
+      }
+      try JSONEncoder().encode(entries).write(to: indexURL, options: [.atomic])
     }
     try stageLocked(sha256: sha256, version: version)
     return true
@@ -575,6 +803,7 @@ public final class HanzioOtaStore {
     pendingRollbackLaunch = false
     state.rolledBackSha256 = nil
     state.rolledBackVersion = nil
+    state.rolledBackReason = nil
 
     promoteStagedLocked(staged)
     launchStatus = state.activeSha256 == nil ? "embedded" : "ok"
@@ -620,6 +849,7 @@ public final class HanzioOtaStore {
     state.blacklistedSha256s = []
     state.rolledBackSha256 = nil
     state.rolledBackVersion = nil
+    state.rolledBackReason = nil
     state.lastVerifiedTrackRevision = 0
     state.lastVerifiedPolicyRevision = 0
     state.stagedTargetSha256 = hanzioOtaEmbeddedTarget
@@ -657,8 +887,10 @@ public final class HanzioOtaStore {
     state.blacklistedSha256s = []
     state.rolledBackSha256 = nil
     state.rolledBackVersion = nil
+    state.rolledBackReason = nil
     launchStatus = "embedded"
     persistLocked()
+    pruneUnreferencedAssetsLocked()
   }
 
   /// Every switch of the active bundle goes through here, so no counter outlives its bundle.
@@ -697,7 +929,7 @@ public final class HanzioOtaStore {
     state.stagedVersion = nil
   }
 
-  private func applyRollbackLocked(failedSha256: String, config: HanzioOtaStampedConfig) {
+  private func applyRollbackLocked(failedSha256: String, config: HanzioOtaStampedConfig, reason: String? = nil) {
     if !state.blacklistedSha256s.contains(failedSha256) {
       state.blacklistedSha256s.append(failedSha256)
     }
@@ -706,6 +938,11 @@ public final class HanzioOtaStore {
     }
     state.rolledBackSha256 = failedSha256
     state.rolledBackVersion = state.activeVersion
+    if let trimmed = reason?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty {
+      state.rolledBackReason = String(trimmed.prefix(512))
+    } else {
+      state.rolledBackReason = nil
+    }
 
     activateLastKnownGoodLocked(config: config)
     launchStatus = "rolled_back"
@@ -725,15 +962,48 @@ public final class HanzioOtaStore {
 
   private func pruneBundlesLocked(fingerprint: String) {
     let dir = bundlesDirectoryURL(for: fingerprint)
-    guard let entries = try? fileManager.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else {
+    if let entries = try? fileManager.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
+      var keep = Set<String>()
+      for sha in [state.activeSha256, state.lastKnownGoodSha256, state.stagedTargetSha256].compactMap({ $0 })
+      where sha != hanzioOtaEmbeddedTarget {
+        keep.insert("\(sha).hbc")
+        keep.insert("\(sha).assets.json")
+      }
+      for entry in entries where !keep.contains(entry.lastPathComponent) {
+        try? fileManager.removeItem(at: entry)
+      }
+    }
+    pruneUnreferencedAssetsLocked()
+  }
+
+  private func pruneUnreferencedAssetsLocked() {
+    let assetsDir = assetsDirectoryURL
+    guard let assetFiles = try? fileManager.contentsOfDirectory(at: assetsDir, includingPropertiesForKeys: nil),
+          !assetFiles.isEmpty else {
       return
     }
-    var keep = Set<String>()
-    if let a = state.activeSha256 { keep.insert("\(a).hbc") }
-    if let lkg = state.lastKnownGoodSha256 { keep.insert("\(lkg).hbc") }
-    if let s = state.stagedTargetSha256, s != hanzioOtaEmbeddedTarget { keep.insert("\(s).hbc") }
-    for entry in entries where !keep.contains(entry.lastPathComponent) {
-      try? fileManager.removeItem(at: entry)
+    var referenced = Set<String>()
+    let bundlesRoot = baseDirectory.appendingPathComponent("bundles", isDirectory: true)
+    if let fpDirs = try? fileManager.contentsOfDirectory(at: bundlesRoot, includingPropertiesForKeys: nil) {
+      for fpDir in fpDirs {
+        guard let files = try? fileManager.contentsOfDirectory(at: fpDir, includingPropertiesForKeys: nil) else {
+          continue
+        }
+        for file in files where file.lastPathComponent.hasSuffix(".assets.json") {
+          guard
+            let data = try? Data(contentsOf: file),
+            let entries = try? JSONDecoder().decode([HanzioOtaStoredAssetEntry].self, from: data)
+          else {
+            continue
+          }
+          for entry in entries {
+            referenced.insert(entry.sha256)
+          }
+        }
+      }
+    }
+    for file in assetFiles where !referenced.contains(file.lastPathComponent) {
+      try? fileManager.removeItem(at: file)
     }
   }
 

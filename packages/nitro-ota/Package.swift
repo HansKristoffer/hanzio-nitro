@@ -26,6 +26,7 @@ let package = Package(
   ],
   dependencies: [
     .package(path: "../nitro-core"),
+    .package(path: "../nitro-ui-renderer"),
     .package(path: "../nitro-ui-runtime"),
   ],
   targets: [
@@ -45,6 +46,7 @@ let package = Package(
       name: host,
       dependencies: [
         .target(name: core),
+        .product(name: "NitroUIRenderer", package: "nitro-ui-renderer"),
         .product(name: "NitroUIRuntime", package: "nitro-ui-runtime"),
       ],
       path: "ios-host",

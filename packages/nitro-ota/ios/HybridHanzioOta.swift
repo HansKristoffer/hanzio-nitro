@@ -39,6 +39,7 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
       launchStatus: snapshot.launchStatus,
       rolledBackSha256: st.rolledBackSha256 ?? "",
       rolledBackVersion: st.rolledBackVersion ?? "",
+      rolledBackReason: st.rolledBackReason ?? "",
       stagedTargetSha256: st.stagedTargetSha256 ?? "",
       blacklistedSha256sJson: blacklistJson,
       cachedMinMajor: Double(st.cachedMinMajor),
@@ -53,7 +54,26 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
   }
 
   func reportBootError(reason: String) throws {
-    HanzioOtaBoot.rollBackUnlessReady()
+    HanzioOtaBoot.rollBackUnlessReady(reason: reason)
+  }
+
+  private enum RawFetchResult {
+    case response(status: Int, data: Data)
+    case invalidUrl(String)
+    case networkError
+  }
+
+  private static func fetchRaw(session: URLSession, urlString: String, invalidMessage: String) async -> RawFetchResult {
+    guard let url = URL(string: urlString), url.scheme?.lowercased() == "https" else {
+      return .invalidUrl(invalidMessage)
+    }
+    do {
+      let (data, response) = try await session.data(from: url)
+      let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+      return .response(status: status, data: data)
+    } catch {
+      return .networkError
+    }
   }
 
   func fetchVerifiedManifests() throws -> any Promise<NativeVerifiedFetch> {
@@ -69,17 +89,33 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
       let policyURLString = "\(base)/\(config.app)/\(config.platform)/\(channel)/policy.json"
       let trackURLString = "\(base)/\(config.app)/\(config.platform)/\(channel)/tracks/\(config.fingerprint).json"
 
+      // Fetch policy and track in parallel to halve manifest check round-trip latency.
+      async let policyFetch = Self.fetchRaw(
+        session: session,
+        urlString: policyURLString,
+        invalidMessage: "Refusing non-HTTPS OTA policy URL."
+      )
+      async let trackFetch = Self.fetchRaw(
+        session: session,
+        urlString: trackURLString,
+        invalidMessage: "Refusing non-HTTPS OTA track URL."
+      )
+      let (policyResult, trackResult) = await (policyFetch, trackFetch)
+
       var policyJson = ""
       var trackJson = ""
       var offline = false
       var verificationError = ""
 
-      // 1. Policy fetch (always verified against production/staging publicKeys only).
-      if let url = URL(string: policyURLString), url.scheme?.lowercased() == "https" {
-        do {
-          let (data, response) = try await session.data(from: url)
-          let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-          if status == 200 {
+      // 1. Policy verification (production/staging publicKeys only).
+      switch policyResult {
+      case .invalidUrl(let message):
+        verificationError = message
+      case .networkError:
+        offline = true
+      case .response(let status, let data):
+        if status == 200 {
+          do {
             let verified = try HanzioOtaCrypto.verifyEnvelope(
               envelopeData: data,
               expectedKind: "policy",
@@ -93,25 +129,26 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
             let minMajor = (verified.jsonObject["minMajor"] as? NSNumber)?.intValue
             let storeUrl = verified.jsonObject["storeUrl"] as? String
             store.recordVerifiedPolicy(revision: verified.revision, minMajor: minMajor, storeUrl: storeUrl)
-          } else if status != 404 {
+          } catch let err as HanzioOtaCryptoError {
+            verificationError = err.localizedDescription
+          } catch {
             offline = true
           }
-        } catch let err as HanzioOtaCryptoError {
-          verificationError = err.localizedDescription
-        } catch {
+        } else if status != 404 {
           offline = true
         }
-      } else {
-        verificationError = "Refusing non-HTTPS OTA policy URL."
       }
 
-      // 2. Track fetch (accepts previewPublicKeys ONLY on non-default channels when allowDevMenu == true).
+      // 2. Track verification (previewPublicKeys accepted ONLY on non-default channels when allowDevMenu == true).
       if verificationError.isEmpty {
-        if let url = URL(string: trackURLString), url.scheme?.lowercased() == "https" {
-          do {
-            let (data, response) = try await session.data(from: url)
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if status == 200 {
+        switch trackResult {
+        case .invalidUrl(let message):
+          verificationError = message
+        case .networkError:
+          offline = true
+        case .response(let status, let data):
+          if status == 200 {
+            do {
               let verified = try HanzioOtaCrypto.verifyEnvelope(
                 envelopeData: data,
                 expectedKind: "track",
@@ -126,16 +163,14 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
               trackJson = verified.rawJsonString
               let releases = Self.parseReleaseRecords(from: verified.jsonObject)
               store.recordVerifiedTrack(revision: verified.revision, releases: releases)
-            } else if status != 404 {
+            } catch let err as HanzioOtaCryptoError {
+              verificationError = err.localizedDescription
+            } catch {
               offline = true
             }
-          } catch let err as HanzioOtaCryptoError {
-            verificationError = err.localizedDescription
-          } catch {
+          } else if status != 404 {
             offline = true
           }
-        } else {
-          verificationError = "Refusing non-HTTPS OTA track URL."
         }
       }
 
@@ -148,13 +183,46 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
     }
   }
 
+  private static func ensureAssetsDownloaded(
+    store: HanzioOtaStore,
+    session: URLSession,
+    assets: [HanzioOtaVerifiedAssetRecord]
+  ) async throws {
+    for asset in assets {
+      if store.hasValidAsset(sha256: asset.sha256, expectedSize: asset.size) {
+        continue
+      }
+      guard let url = URL(string: asset.url), url.scheme?.lowercased() == "https" else {
+        throw RuntimeError("Refusing non-HTTPS OTA asset URL.")
+      }
+      let (data, response) = try await session.data(from: url)
+      let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+      guard status == 200 else {
+        throw RuntimeError("Failed to download OTA asset \(asset.name) (HTTP \(status)).")
+      }
+      try store.saveDownloadedAsset(sha256: asset.sha256, expectedSize: asset.size, data: data)
+    }
+  }
+
   func downloadRelease(sha256: String) throws -> any Promise<Bool> {
     .async { [bundleSession] in
       let store = HanzioOtaBoot.store
       guard let record = store.verifiedRelease(forSha256: sha256) else {
         throw RuntimeError("Release \(sha256) was not present in the last natively verified track.")
       }
-      if try store.stageExistingBundle(sha256: record.sha256, version: record.version) {
+      if try store.stageExistingBundle(
+        sha256: record.sha256,
+        version: record.version,
+        requiredAssets: record.assets
+      ) {
+        return true
+      }
+      try await Self.ensureAssetsDownloaded(store: store, session: bundleSession, assets: record.assets)
+      if try store.stageExistingBundle(
+        sha256: record.sha256,
+        version: record.version,
+        requiredAssets: record.assets
+      ) {
         return true
       }
       guard let url = URL(string: record.url), url.scheme?.lowercased() == "https" else {
@@ -165,6 +233,7 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
       guard status == 200 else {
         throw RuntimeError("Failed to download OTA bundle (HTTP \(status)).")
       }
+      try store.writeAssetIndex(bundleSha256: record.sha256, assets: record.assets)
       try store.stageDownloadedBundle(
         sha256: record.sha256,
         version: record.version,
@@ -240,7 +309,7 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
         return true
       }
 
-      // Fetch and verify the target track + bundle BEFORE mutating persisted channel/LKG state.
+      // Fetch and verify the target track + assets/bundle BEFORE mutating persisted channel/LKG state.
       let base = config.baseUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
       let trackURLString = "\(base)/\(config.app)/\(config.platform)/\(channel)/tracks/\(config.fingerprint).json"
       guard let url = URL(string: trackURLString), url.scheme?.lowercased() == "https" else {
@@ -279,6 +348,22 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
         return true
       }
 
+      try await Self.ensureAssetsDownloaded(store: store, session: bundleSession, assets: selected.assets)
+
+      // Reuse already-cached bundle on disk when switching between channels/PR previews.
+      if try store.stageExistingBundle(
+        sha256: selected.sha256,
+        version: selected.version,
+        requiredAssets: selected.assets
+      ) {
+        try store.applyDevChannelSwitch(channel: channel, pinnedSha256: pinValue)
+        store.recordVerifiedTrack(revision: verified.revision, releases: releases)
+        if store.promoteStagedForReload() {
+          HanzioOtaBoot.requestReload()
+        }
+        return true
+      }
+
       guard let bundleURL = URL(string: selected.url), bundleURL.scheme?.lowercased() == "https" else {
         throw RuntimeError("Refusing non-HTTPS OTA bundle URL.")
       }
@@ -296,6 +381,7 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
 
       try store.applyDevChannelSwitch(channel: channel, pinnedSha256: pinValue)
       store.recordVerifiedTrack(revision: verified.revision, releases: releases)
+      try store.writeAssetIndex(bundleSha256: selected.sha256, assets: selected.assets)
       try store.stageDownloadedBundle(
         sha256: selected.sha256,
         version: selected.version,
@@ -316,6 +402,30 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
     }
   }
 
+  private static func parseAssetRecords(from item: [String: Any]) -> [HanzioOtaVerifiedAssetRecord] {
+    guard let list = item["assets"] as? [[String: Any]] else { return [] }
+    return list.compactMap { entry in
+      guard
+        let kind = entry["kind"] as? String, (kind == "image" || kind == "font"),
+        let name = entry["name"] as? String, !name.isEmpty,
+        let sha256 = entry["sha256"] as? String, !sha256.isEmpty,
+        let size = (entry["size"] as? NSNumber)?.intValue, size > 0,
+        let url = entry["url"] as? String, !url.isEmpty
+      else {
+        return nil
+      }
+      let scale = (entry["scale"] as? NSNumber)?.intValue
+      return HanzioOtaVerifiedAssetRecord(
+        kind: kind,
+        name: name,
+        scale: scale,
+        sha256: sha256,
+        size: size,
+        url: url
+      )
+    }
+  }
+
   private static func parseReleaseRecords(from jsonObject: [String: Any]) -> [HanzioOtaVerifiedReleaseRecord] {
     guard let list = jsonObject["releases"] as? [[String: Any]] else { return [] }
     return list.compactMap { item in
@@ -327,7 +437,14 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
       else {
         return nil
       }
-      return HanzioOtaVerifiedReleaseRecord(sha256: sha256, version: version, size: size, url: url)
+      let assets = parseAssetRecords(from: item)
+      return HanzioOtaVerifiedReleaseRecord(
+        sha256: sha256,
+        version: version,
+        size: size,
+        url: url,
+        assets: assets
+      )
     }
   }
 }

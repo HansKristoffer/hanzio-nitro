@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createOtaUpdater,
   getOta,
+  OTA_EMBEDDED_TARGET,
   type OtaClient,
+  type OtaDevTrackOption,
   type OtaPendingUpdate,
   type OtaState,
   type OtaStoreUpdateRequirement,
@@ -120,4 +122,110 @@ export function useOtaUpdates(options: UseOtaUpdatesOptions = {}): UseOtaUpdates
   }, [ota]);
 
   return { state, storeUpdate, pendingUpdate, checkNow, reload };
+}
+
+export interface UseOtaDevMenuOptions {
+  /** Override the OTA client (defaults to `getOta()`). */
+  ota?: OtaClient;
+  /** Called when loading targets or switching builds fails. */
+  onError?: (error: unknown) => void;
+}
+
+export interface UseOtaDevMenuResult {
+  /** True only on non-production builds stamped with `--allow-dev-menu`. */
+  enabled: boolean;
+  /** Current OTA state. */
+  state: OtaState;
+  /** Tracks compatible with this binary's native fingerprint, or `null` before first load. */
+  tracks: OtaDevTrackOption[] | null;
+  /** All tracks returned by `dev-index.json` (including other majors), or `null` before first load. */
+  allTracks: OtaDevTrackOption[] | null;
+  /** True while `loadTargets()` is fetching `dev-index.json`. */
+  loading: boolean;
+  /** Identifier of the currently switching target (e.g. `"pr-42:latest"`), or `null`. */
+  busyKey: string | null;
+  /** Last error from loading or switching targets, if any. */
+  error: unknown;
+  /** Fetch and refresh available tracks from `dev-index.json`. */
+  loadTargets: () => Promise<void>;
+  /** Switch to a channel + target (`'latest'`, specific `sha256`, or `OTA_EMBEDDED_TARGET`) and reload. */
+  selectTarget: (
+    channel: string,
+    target: string | typeof OTA_EMBEDDED_TARGET | 'latest',
+    busyKey?: string,
+  ) => Promise<void>;
+  /** Reset back to the build's default channel and embedded bundle, then reload. */
+  resetTarget: () => void;
+}
+
+/**
+ * State hook for a staging/internal OTA channel & release switcher UI.
+ * Safe to call unconditionally — `enabled` is `false` on production builds.
+ */
+export function useOtaDevMenu(options: UseOtaDevMenuOptions = {}): UseOtaDevMenuResult {
+  const ota = options.ota ?? getOta();
+  const [state] = useState<OtaState>(() => ota.getState());
+  const [allTracks, setAllTracks] = useState<OtaDevTrackOption[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  const onErrorRef = useRef(options.onError);
+  onErrorRef.current = options.onError;
+
+  const loadTargets = useCallback(async () => {
+    if (!state.allowDevMenu) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const next = await ota.listDevTargets();
+      setAllTracks(next);
+    } catch (err) {
+      setError(err);
+      onErrorRef.current?.(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [ota, state.allowDevMenu]);
+
+  const selectTarget = useCallback(
+    async (
+      channel: string,
+      target: string | typeof OTA_EMBEDDED_TARGET | 'latest',
+      key = `${channel}:${target}`,
+    ) => {
+      if (!state.allowDevMenu) return;
+      setBusyKey(key);
+      setError(null);
+      try {
+        await ota.selectDevTarget(channel, target);
+      } catch (err) {
+        setError(err);
+        onErrorRef.current?.(err);
+      } finally {
+        setBusyKey(null);
+      }
+    },
+    [ota, state.allowDevMenu],
+  );
+
+  const resetTarget = useCallback(() => {
+    if (!state.allowDevMenu) return;
+    ota.resetDevTarget();
+  }, [ota, state.allowDevMenu]);
+
+  const tracks = allTracks ? allTracks.filter((track) => track.compatible) : null;
+
+  return {
+    enabled: state.allowDevMenu,
+    state,
+    tracks,
+    allTracks,
+    loading,
+    busyKey,
+    error,
+    loadTargets,
+    selectTarget,
+    resetTarget,
+  };
 }

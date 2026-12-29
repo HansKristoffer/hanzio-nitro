@@ -108,6 +108,20 @@ export interface OtaPolicyPayload {
   storeUrl?: string;
 }
 
+export interface OtaReleaseAsset {
+  kind: 'image' | 'font';
+  /** NitroUI content-hashed resource name (e.g. "nitro_image_<hash>", "nitro_webp_<hash>", "nitro_font_<hash>"). */
+  name: string;
+  /** Logical scale factor (1, 2, or 3) for bitmap images; omitted for fonts. */
+  scale?: number;
+  /** Lowercase hex SHA-256 of the raw uncompressed asset bytes. */
+  sha256: string;
+  /** Exact uncompressed byte length. */
+  size: number;
+  /** Absolute HTTPS URL to the immutable content-addressed asset object. */
+  url: string;
+}
+
 export interface OtaRelease {
   /** Display version: "<major>.<minor>" on release channels or "<major>.<channel>.<minor>" on previews. */
   version: string;
@@ -129,6 +143,8 @@ export interface OtaRelease {
   message?: string;
   /** ISO-8601 UTC timestamp. */
   publishedAt: string;
+  /** Optional OTA bitmap images & fonts served via NitroUI's OTAAssetRegistry. */
+  assets?: OtaReleaseAsset[];
 }
 
 export interface OtaTrackPayload {
@@ -194,6 +210,7 @@ export interface OtaState {
   launchStatus: OtaLaunchStatus;
   rolledBackSha256: string | null;
   rolledBackVersion: string | null;
+  rolledBackReason: string | null;
   stagedTargetSha256: string | typeof OTA_EMBEDDED_TARGET | null;
 }
 

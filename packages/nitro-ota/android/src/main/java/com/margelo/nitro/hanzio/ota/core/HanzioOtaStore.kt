@@ -98,6 +98,7 @@ data class HanzioOtaPersistedState(
   var blacklistedSha256s: MutableList<String> = mutableListOf(),
   var rolledBackSha256: String? = null,
   var rolledBackVersion: String? = null,
+  var rolledBackReason: String? = null,
   var lastVerifiedPolicyRevision: Int = 0,
   var lastVerifiedTrackRevision: Int = 0,
   var cachedMinMajor: Int = 0,
@@ -123,6 +124,7 @@ data class HanzioOtaPersistedState(
     obj.put("blacklistedSha256s", JSONArray(blacklistedSha256s))
     putNullable(obj, "rolledBackSha256", rolledBackSha256)
     putNullable(obj, "rolledBackVersion", rolledBackVersion)
+    putNullable(obj, "rolledBackReason", rolledBackReason)
     obj.put("lastVerifiedPolicyRevision", lastVerifiedPolicyRevision)
     obj.put("lastVerifiedTrackRevision", lastVerifiedTrackRevision)
     obj.put("cachedMinMajor", cachedMinMajor)
@@ -176,6 +178,7 @@ data class HanzioOtaPersistedState(
         blacklistedSha256s = bl,
         rolledBackSha256 = optNullableString(obj, "rolledBackSha256"),
         rolledBackVersion = optNullableString(obj, "rolledBackVersion"),
+        rolledBackReason = optNullableString(obj, "rolledBackReason"),
         lastVerifiedPolicyRevision = obj.optInt("lastVerifiedPolicyRevision", 0),
         lastVerifiedTrackRevision = obj.optInt("lastVerifiedTrackRevision", 0),
         cachedMinMajor = obj.optInt("cachedMinMajor", 0),
@@ -193,11 +196,63 @@ data class HanzioOtaLaunchSelection(
   val activeSha256: String?,
 )
 
+data class HanzioOtaVerifiedAssetRecord(
+  val kind: String,
+  val name: String,
+  val scale: Int? = null,
+  val sha256: String,
+  val size: Int,
+  val url: String,
+)
+
+data class HanzioOtaStoredAssetEntry(
+  val kind: String,
+  val name: String,
+  val scale: Int? = null,
+  val sha256: String,
+)
+
+data class HanzioOtaResolvedImageAsset(
+  val file: File,
+  val scale: Int,
+)
+
+/** Immutable, thread-safe lookup table for one OTA release's bitmap images and fonts on disk. */
+class HanzioOtaAssetIndex(
+  private val images: Map<String, Map<Int, File>>,
+  private val fonts: Map<String, File>,
+) {
+  val isEmpty: Boolean
+    get() = images.isEmpty() && fonts.isEmpty()
+
+  fun hasImage(name: String): Boolean = !images[name].isNullOrEmpty()
+
+  fun resolveImage(name: String, displayScale: Int): HanzioOtaResolvedImageAsset? {
+    val variants = images[name] ?: return null
+    if (variants.isEmpty()) return null
+    val order =
+      when {
+        displayScale >= 3 -> intArrayOf(3, 2, 1)
+        displayScale == 2 -> intArrayOf(2, 1, 3)
+        else -> intArrayOf(1, 2, 3)
+      }
+    for (scale in order) {
+      val file = variants[scale]
+      if (file != null) return HanzioOtaResolvedImageAsset(file, scale)
+    }
+    val fallback = variants.entries.minByOrNull { it.key } ?: return null
+    return HanzioOtaResolvedImageAsset(fallback.value, fallback.key)
+  }
+
+  fun resolveFont(name: String): File? = fonts[name]
+}
+
 data class HanzioOtaVerifiedReleaseRecord(
   val sha256: String,
   val version: String,
   val size: Int,
   val url: String,
+  val assets: List<HanzioOtaVerifiedAssetRecord> = emptyList(),
 )
 
 data class HanzioOtaSnapshot(
@@ -222,6 +277,7 @@ class HanzioOtaStore(
   private val verifiedReleasesBySha = mutableMapOf<String, HanzioOtaVerifiedReleaseRecord>()
 
   val stateFile: File = File(baseDirectory, "state.json")
+  val assetsDirectory: File = File(baseDirectory, "assets")
 
   companion object {
     private val CHANNEL_REGEX = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -270,6 +326,11 @@ class HanzioOtaStore(
 
   fun bundleFile(fingerprint: String, sha256: String): File =
     File(bundlesDirectory(fingerprint), "$sha256.hbc")
+
+  fun bundleAssetsIndexFile(fingerprint: String, sha256: String): File =
+    File(bundlesDirectory(fingerprint), "$sha256.assets.json")
+
+  fun assetFile(sha256: String): File = File(assetsDirectory, sha256)
 
   val effectiveChannel: String
     get() = synchronized(lock) {
@@ -325,6 +386,7 @@ class HanzioOtaStore(
       rolledBackThisLaunch = false
       state.rolledBackSha256 = null
       state.rolledBackVersion = null
+      state.rolledBackReason = null
       promoteStagedLocked(staged)
       persistLocked()
       if (state.activeSha256 == null) {
@@ -344,7 +406,15 @@ class HanzioOtaStore(
       val exceededThreshold = !state.confirmed && state.unconfirmedForegroundBoots >= 2
       val keepsFailing = state.failedLaunches >= MAX_FAILED_LAUNCHES
       if (missingFile || isBlacklisted || evalDied || exceededThreshold || keepsFailing) {
-        applyRollbackLocked(active, cfg)
+        val reason =
+          when {
+            missingFile -> "missing_bundle"
+            isBlacklisted -> "blacklisted"
+            evalDied -> "eval_crash"
+            exceededThreshold -> "unconfirmed_boot_limit"
+            else -> "crash_loop"
+          }
+        applyRollbackLocked(active, cfg, reason)
         rolledBackThisLaunch = true
       }
     }
@@ -401,14 +471,14 @@ class HanzioOtaStore(
     persistLocked()
   }
 
-  fun triggerRollback(onlyIfUnconfirmed: Boolean): Boolean = synchronized(lock) {
+  fun triggerRollback(onlyIfUnconfirmed: Boolean, reason: String? = null): Boolean = synchronized(lock) {
     val cfg = config ?: return false
     if (stateLoadUnreadable) return false
     val active = state.activeSha256 ?: return false
     if (onlyIfUnconfirmed && (state.confirmed || reloadPending)) return false
     reloadPending = true
     pendingRollbackLaunch = true
-    applyRollbackLocked(active, cfg)
+    applyRollbackLocked(active, cfg, reason)
     return true
   }
 
@@ -485,12 +555,143 @@ class HanzioOtaStore(
     }
   }
 
-  /** Stages a bundle that is already on disk. Returns `false` when it has to be downloaded. */
-  fun stageExistingBundle(sha256: String, version: String): Boolean = synchronized(lock) {
+  /** Returns `true` when an OTA asset file already exists on disk and matches its expected size and SHA-256. */
+  fun hasValidAsset(sha256: String, expectedSize: Int): Boolean {
+    if (expectedSize <= 0) return false
+    val file = assetFile(sha256)
+    if (!file.isFile || file.length() != expectedSize.toLong()) return false
+    return HanzioOtaCrypto.sha256Hex(file.readBytes()) == sha256
+  }
+
+  /** Verifies size & SHA-256 of downloaded OTA asset bytes and writes them atomically to `<baseDir>/assets/<sha256>`. */
+  fun saveDownloadedAsset(sha256: String, expectedSize: Int, data: ByteArray) {
+    if (data.size != expectedSize || expectedSize <= 0) {
+      throw IllegalArgumentException("Downloaded OTA asset size mismatch")
+    }
+    if (HanzioOtaCrypto.sha256Hex(data) != sha256) {
+      throw IllegalArgumentException("Downloaded OTA asset SHA-256 mismatch")
+    }
+    synchronized(lock) {
+      if (config == null || stateLoadUnreadable) return
+      assetsDirectory.mkdirs()
+      val tmp = File(assetsDirectory, ".tmp-${UUID.randomUUID()}")
+      val dst = assetFile(sha256)
+      try {
+        FileOutputStream(tmp).use { fos ->
+          fos.write(data)
+          fos.fd.sync()
+        }
+        if (dst.exists()) dst.delete()
+        check(tmp.renameTo(dst)) { "Failed to move downloaded OTA asset into place" }
+      } finally {
+        tmp.delete()
+      }
+    }
+  }
+
+  /** Writes the asset index for a bundle atomically so NitroUI can resolve its bitmap images and fonts on boot. */
+  fun writeAssetIndex(bundleSha256: String, assets: List<HanzioOtaVerifiedAssetRecord>) = synchronized(lock) {
+    val cfg = config ?: return
+    if (stateLoadUnreadable) return
+    writeAssetIndexLocked(cfg.fingerprint, bundleSha256, assets)
+  }
+
+  private fun writeAssetIndexLocked(
+    fingerprint: String,
+    bundleSha256: String,
+    assets: List<HanzioOtaVerifiedAssetRecord>,
+  ) {
+    val dst = bundleAssetsIndexFile(fingerprint, bundleSha256)
+    if (assets.isEmpty()) {
+      dst.delete()
+      return
+    }
+    val dir = bundlesDirectory(fingerprint)
+    dir.mkdirs()
+    val arr = JSONArray()
+    for (asset in assets) {
+      val obj = JSONObject()
+      obj.put("kind", asset.kind)
+      obj.put("name", asset.name)
+      if (asset.scale != null) obj.put("scale", asset.scale)
+      obj.put("sha256", asset.sha256)
+      arr.put(obj)
+    }
+    val tmp = File(dir, ".tmp-assets-${UUID.randomUUID()}.json")
+    try {
+      FileOutputStream(tmp).use { fos ->
+        fos.write(arr.toString().toByteArray(Charsets.UTF_8))
+        fos.fd.sync()
+      }
+      if (dst.exists()) dst.delete()
+      check(tmp.renameTo(dst)) { "Failed to write OTA asset index" }
+    } finally {
+      tmp.delete()
+    }
+  }
+
+  /** Builds a thread-safe asset lookup table for the given active bundle SHA-256, or `null` if it has no OTA assets. */
+  fun assetIndex(bundleSha256: String): HanzioOtaAssetIndex? {
+    val indexFile = synchronized(lock) {
+      val cfg = config ?: return null
+      bundleAssetsIndexFile(cfg.fingerprint, bundleSha256)
+    }
+    if (!indexFile.isFile) return null
+    val entries = parseStoredAssetIndex(indexFile)
+    if (entries.isEmpty()) return null
+
+    val images = mutableMapOf<String, MutableMap<Int, File>>()
+    val fonts = mutableMapOf<String, File>()
+    for (entry in entries) {
+      val file = assetFile(entry.sha256)
+      if (!file.isFile) continue
+      if (entry.kind == "font") {
+        fonts[entry.name] = file
+      } else if (entry.kind == "image") {
+        val scale = (entry.scale ?: 1).coerceIn(1, 3)
+        images.getOrPut(entry.name) { mutableMapOf() }[scale] = file
+      }
+    }
+    val index = HanzioOtaAssetIndex(images, fonts)
+    return if (index.isEmpty) null else index
+  }
+
+  private fun parseStoredAssetIndex(indexFile: File): List<HanzioOtaStoredAssetEntry> {
+    return try {
+      val arr = JSONArray(indexFile.readText(Charsets.UTF_8))
+      val out = mutableListOf<HanzioOtaStoredAssetEntry>()
+      for (i in 0 until arr.length()) {
+        val obj = arr.optJSONObject(i) ?: continue
+        val kind = obj.optString("kind", "")
+        val name = obj.optString("name", "")
+        val sha = obj.optString("sha256", "")
+        val scale = if (obj.has("scale") && !obj.isNull("scale")) obj.optInt("scale", 1) else null
+        if (kind.isNotEmpty() && name.isNotEmpty() && sha.isNotEmpty()) {
+          out.add(HanzioOtaStoredAssetEntry(kind, name, scale, sha))
+        }
+      }
+      out
+    } catch (_: Exception) {
+      emptyList()
+    }
+  }
+
+  /** Stages a bundle that is already on disk (along with all required OTA assets). Returns `false` when anything needs downloading. */
+  fun stageExistingBundle(
+    sha256: String,
+    version: String,
+    requiredAssets: List<HanzioOtaVerifiedAssetRecord> = emptyList(),
+  ): Boolean = synchronized(lock) {
     val cfg = config ?: return false
     if (stateLoadUnreadable) return false
     val file = bundleFile(cfg.fingerprint, sha256)
     if (!file.isFile || HanzioOtaCrypto.sha256Hex(file.readBytes()) != sha256) return false
+    for (asset in requiredAssets) {
+      val assetF = assetFile(asset.sha256)
+      if (!assetF.isFile || assetF.length() != asset.size.toLong()) return false
+      if (HanzioOtaCrypto.sha256Hex(assetF.readBytes()) != asset.sha256) return false
+    }
+    writeAssetIndexLocked(cfg.fingerprint, sha256, requiredAssets)
     stageLocked(sha256, version)
     return true
   }
@@ -515,6 +716,7 @@ class HanzioOtaStore(
     pendingRollbackLaunch = false
     state.rolledBackSha256 = null
     state.rolledBackVersion = null
+    state.rolledBackReason = null
     promoteStagedLocked(staged)
     launchStatus = if (state.activeSha256 == null) "embedded" else "ok"
     persistLocked()
@@ -556,6 +758,7 @@ class HanzioOtaStore(
     state.blacklistedSha256s.clear()
     state.rolledBackSha256 = null
     state.rolledBackVersion = null
+    state.rolledBackReason = null
     state.lastVerifiedTrackRevision = 0
     state.lastVerifiedPolicyRevision = 0
     state.stagedTargetSha256 = HANZIO_OTA_EMBEDDED_TARGET
@@ -588,8 +791,10 @@ class HanzioOtaStore(
     state.blacklistedSha256s.clear()
     state.rolledBackSha256 = null
     state.rolledBackVersion = null
+    state.rolledBackReason = null
     launchStatus = "embedded"
     persistLocked()
+    pruneUnreferencedAssetsLocked()
   }
 
   /** Every switch of the active bundle goes through here, so no counter outlives its bundle. */
@@ -628,7 +833,7 @@ class HanzioOtaStore(
     state.stagedVersion = null
   }
 
-  private fun applyRollbackLocked(failedSha256: String, cfg: HanzioOtaStampedConfig) {
+  private fun applyRollbackLocked(failedSha256: String, cfg: HanzioOtaStampedConfig, reason: String? = null) {
     if (!state.blacklistedSha256s.contains(failedSha256)) {
       state.blacklistedSha256s.add(failedSha256)
     }
@@ -637,6 +842,8 @@ class HanzioOtaStore(
     }
     state.rolledBackSha256 = failedSha256
     state.rolledBackVersion = state.activeVersion
+    val trimmed = reason?.trim()
+    state.rolledBackReason = if (!trimmed.isNullOrEmpty()) trimmed.take(512) else null
 
     activateLastKnownGoodLocked(cfg)
     launchStatus = "rolled_back"
@@ -656,11 +863,34 @@ class HanzioOtaStore(
   private fun pruneBundlesLocked(fingerprint: String) {
     val dir = bundlesDirectory(fingerprint)
     val keep = mutableSetOf<String>()
-    state.activeSha256?.let { keep.add("$it.hbc") }
-    state.lastKnownGoodSha256?.let { keep.add("$it.hbc") }
-    state.stagedTargetSha256?.let { if (it != HANZIO_OTA_EMBEDDED_TARGET) keep.add("$it.hbc") }
+    for (sha in listOfNotNull(state.activeSha256, state.lastKnownGoodSha256, state.stagedTargetSha256)) {
+      if (sha != HANZIO_OTA_EMBEDDED_TARGET) {
+        keep.add("$sha.hbc")
+        keep.add("$sha.assets.json")
+      }
+    }
     dir.listFiles()?.forEach { child ->
       if (!keep.contains(child.name)) child.delete()
+    }
+    pruneUnreferencedAssetsLocked()
+  }
+
+  private fun pruneUnreferencedAssetsLocked() {
+    val files = assetsDirectory.listFiles() ?: return
+    if (files.isEmpty()) return
+    val referenced = mutableSetOf<String>()
+    val bundlesRoot = File(baseDirectory, "bundles")
+    bundlesRoot.listFiles()?.forEach { fpDir ->
+      fpDir.listFiles()?.forEach { f ->
+        if (f.isFile && f.name.endsWith(".assets.json")) {
+          for (entry in parseStoredAssetIndex(f)) {
+            referenced.add(entry.sha256)
+          }
+        }
+      }
+    }
+    for (file in files) {
+      if (!referenced.contains(file.name)) file.delete()
     }
   }
 

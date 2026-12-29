@@ -27,6 +27,8 @@ export interface NativeOtaState {
   rolledBackSha256: string;
   /** Display version of rolledBackSha256, or empty string. */
   rolledBackVersion: string;
+  /** Reason reported for the rollback (e.g. "boot_watchdog_timeout" or JS ErrorBoundary message), or empty string. */
+  rolledBackReason: string;
   /** Staged next-launch target: bundle sha256, '__embedded__', or empty string. */
   stagedTargetSha256: string;
   /** Blacklisted bundle sha256 hashes (JSON string array). */
