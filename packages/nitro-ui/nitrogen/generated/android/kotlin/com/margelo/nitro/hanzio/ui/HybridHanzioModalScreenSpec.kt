@@ -52,6 +52,12 @@ abstract class HybridHanzioModalScreenSpec: com.margelo.nitro.renderer.HybridVie
   @set:Keep
   abstract var showGrabber: Boolean
 
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var sheetBackgroundColor: String
+
   // Methods
   @DoNotStrip
   @Keep

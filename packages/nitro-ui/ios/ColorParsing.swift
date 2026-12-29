@@ -1,7 +1,7 @@
 internal import Foundation
 internal import UIKit
 
-/// Parses `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(...)`, and `rgba(...)` CSS color strings.
+/// Parses `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb(...)`, and `rgba(...)` CSS color strings.
 func hanzioCssColor(_ raw: String) -> UIColor? {
   let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
   guard !trimmed.isEmpty else { return nil }
@@ -13,6 +13,13 @@ func hanzioCssColor(_ raw: String) -> UIColor? {
       let g = CGFloat((val >> 4) & 0xF) / 15.0
       let b = CGFloat(val & 0xF) / 15.0
       return UIColor(red: r, green: g, blue: b, alpha: 1.0)
+    }
+    if hex.count == 4, let val = UInt64(hex, radix: 16) {
+      let r = CGFloat((val >> 12) & 0xF) / 15.0
+      let g = CGFloat((val >> 8) & 0xF) / 15.0
+      let b = CGFloat((val >> 4) & 0xF) / 15.0
+      let a = CGFloat(val & 0xF) / 15.0
+      return UIColor(red: r, green: g, blue: b, alpha: a)
     }
     if hex.count == 6, let val = UInt64(hex, radix: 16) {
       let r = CGFloat((val >> 16) & 0xFF) / 255.0
@@ -34,17 +41,32 @@ func hanzioCssColor(_ raw: String) -> UIColor? {
   if lower.hasPrefix("rgb(") || lower.hasPrefix("rgba("), lower.hasSuffix(")") {
     guard let open = lower.firstIndex(of: "(") else { return nil }
     let inner = lower[lower.index(after: open)..<lower.index(before: lower.endIndex)]
-    let parts = inner.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+    let separators = CharacterSet(charactersIn: ", /")
+    let parts = inner.components(separatedBy: separators).filter { !$0.isEmpty }
     guard parts.count >= 3,
           let r = Double(parts[0]),
           let g = Double(parts[1]),
           let b = Double(parts[2])
     else { return nil }
-    let a = parts.count >= 4 ? (Double(parts[3]) ?? 1.0) : 1.0
+    let a: Double
+    if parts.count >= 4 {
+      let rawAlpha = parts[3]
+      if rawAlpha.hasSuffix("%"), let pct = Double(rawAlpha.dropLast()) {
+        a = pct / 100.0
+      } else {
+        a = Double(rawAlpha) ?? 1.0
+      }
+    } else {
+      a = 1.0
+    }
     return UIColor(red: CGFloat(r / 255.0), green: CGFloat(g / 255.0), blue: CGFloat(b / 255.0), alpha: CGFloat(a))
   }
 
   return nil
+}
+
+func hanzioIsReduceMotionEnabled() -> Bool {
+  UIAccessibility.isReduceMotionEnabled
 }
 
 func hanzioTopViewController() -> UIViewController? {

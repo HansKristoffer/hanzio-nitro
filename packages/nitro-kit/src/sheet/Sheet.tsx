@@ -1,17 +1,27 @@
 import type { ScrollEvent } from '@nucss/nitro-ui';
 import type { ViewRef } from 'nitro-ui-renderer';
 import type { ScrollView as NativeScrollView } from 'nitro-ui-renderer/hybrids';
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+
+type NativeAnimator = ReturnType<ViewRef['animate']>;
 import { Pressable } from '../Pressable';
 import { cn, isNitroRuntimeAvailable } from '../runtime';
-import { backdropOpacityForDrag, rubberBandOffset, shouldDismissSheet, shouldDragSheet } from './physics';
+import {
+  backdropOpacityForDrag,
+  rubberBandOffset,
+  sheetDismissDuration,
+  shouldDismissSheet,
+  shouldDragSheet,
+} from './physics';
 
 export interface SheetProps {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
-  /** Optional header rendered above the scrollable body (receives `close` callback). */
+  /** Optional sticky header rendered above the scrollable body (receives `close` callback). */
   renderHeader?: (close: () => void) => ReactNode;
+  /** Optional sticky footer rendered below the scrollable body (receives `close` callback). */
+  renderFooter?: (close: () => void) => ReactNode;
   /** Wrap body in a ScrollView that coordinates downward pan-to-dismiss at scroll offset 0. */
   scrollable?: boolean;
   /** Maximum height of the scrollable body in points (optional). */
@@ -20,6 +30,10 @@ export interface SheetProps {
   cornerRadius?: number;
   /** Show the centered iOS-style grabber pill at the top (default true). */
   showGrabber?: boolean;
+  /** Animate enter, snap-back, and exit transitions (default `true`; set `false` for Reduce Motion). */
+  animated?: boolean;
+  /** Screen reader label for the sheet dialog surface. */
+  accessibilityLabel?: string;
   /** Class applied to the sheet panel surface. */
   className?: string;
   /** Class applied to the dimmed backdrop behind the sheet. */
@@ -45,15 +59,25 @@ export function Sheet(props: SheetProps) {
   return <NativeSheet {...props} />;
 }
 
+function stopActive(ref: { current: NativeAnimator | null }) {
+  if (ref.current) {
+    ref.current.stopAnimation(true);
+    ref.current = null;
+  }
+}
+
 function NativeSheet({
   open,
   onClose,
   children,
   renderHeader,
+  renderFooter,
   scrollable = true,
   maxScrollHeight,
   cornerRadius = 32,
   showGrabber = true,
+  animated = true,
+  accessibilityLabel,
   className,
   backdropClassName,
   grabberClassName,
@@ -76,51 +100,107 @@ function NativeSheet({
   const panelRef = useRef<ViewRef | null>(null);
   const backdropRef = useRef<ViewRef | null>(null);
   const scrollRef = useRef<NativeScrollView | null>(null);
+  const panelAnimatorRef = useRef<NativeAnimator | null>(null);
+  const backdropAnimatorRef = useRef<NativeAnimator | null>(null);
   const scrollOffsetY = useRef(0);
   const dismissingRef = useRef(false);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onCloseRef = useRef(onClose);
   const dismissHapticRef = useRef(onDismissHaptic);
   const snapBackHapticRef = useRef(onSnapBackHaptic);
+  const animatedRef = useRef(animated);
 
-  onCloseRef.current = onClose;
-  dismissHapticRef.current = onDismissHaptic;
-  snapBackHapticRef.current = onSnapBackHaptic;
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+    dismissHapticRef.current = onDismissHaptic;
+    snapBackHapticRef.current = onSnapBackHaptic;
+    animatedRef.current = animated;
+  });
 
-  useEffect(() => {
-    if (open) {
-      dismissingRef.current = false;
-      scrollOffsetY.current = 0;
-    }
-  }, [open]);
+  // Position off-screen synchronously before first paint (zero frame-1 flash) and spring in.
+  useLayoutEffect(() => {
+    if (!open) return;
+    dismissingRef.current = false;
+    scrollOffsetY.current = 0;
 
-  const finishClose = useCallback(() => {
-    if (dismissingRef.current) return;
-    dismissingRef.current = true;
-    void Keyboard.dismiss();
-    dismissHapticRef.current?.();
+    if (!animatedRef.current) return;
 
     const panel = panelRef.current;
     const backdrop = backdropRef.current;
     if (panel) {
-      const height = Math.max(panel.getFrame().height, 360);
-      const slideOut = panel.animate(0.22, AnimationCurve.EaseOut, () => {
-        panel.setTranslation(0, height + 40, 0);
+      stopActive(panelAnimatorRef);
+      const startOffset = Math.max(panel.getFrame().height, 360);
+      panel.setTranslation(0, startOffset, 0);
+      const slideIn = panel.animateSpring(0.36, 0.96, () => {
+        panel.setTranslation(0, 0, 0);
       });
-      slideOut.startAnimation();
-      if (backdrop) {
-        const fadeOut = backdrop.animate(0.2, AnimationCurve.EaseOut, () => {
-          backdrop.opacity = 0;
-        });
-        fadeOut.startAnimation();
-      }
-      setTimeout(() => {
-        onCloseRef.current();
-      }, 190);
-      return;
+      panelAnimatorRef.current = slideIn;
+      slideIn.startAnimation();
     }
+    if (backdrop) {
+      stopActive(backdropAnimatorRef);
+      backdrop.opacity = 0;
+      const fadeIn = backdrop.animate(0.22, AnimationCurve.EaseOut, () => {
+        backdrop.opacity = 1;
+      });
+      backdropAnimatorRef.current = fadeIn;
+      fadeIn.startAnimation();
+    }
+  }, [open, AnimationCurve]);
 
-    onCloseRef.current();
-  }, [AnimationCurve, Keyboard]);
+  useEffect(() => {
+    return () => {
+      stopActive(panelAnimatorRef);
+      stopActive(backdropAnimatorRef);
+      if (closeTimerRef.current !== null) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const finishClose = useCallback(
+    (releaseVelocityY = 0, currentOffsetY = 0) => {
+      if (dismissingRef.current) return;
+      dismissingRef.current = true;
+      void Keyboard.dismiss();
+      dismissHapticRef.current?.();
+
+      const panel = panelRef.current;
+      const backdrop = backdropRef.current;
+      if (panel && animatedRef.current) {
+        stopActive(panelAnimatorRef);
+        stopActive(backdropAnimatorRef);
+        const height = Math.max(panel.getFrame().height, 360);
+        const targetY = height + 40;
+        const remaining = Math.max(40, targetY - Math.max(0, currentOffsetY));
+        const duration = sheetDismissDuration(remaining, releaseVelocityY);
+        const slideOut = panel.animate(duration, AnimationCurve.EaseIn, () => {
+          panel.setTranslation(0, targetY, 0);
+        });
+        panelAnimatorRef.current = slideOut;
+        slideOut.startAnimation();
+        if (backdrop) {
+          const fadeOut = backdrop.animate(Math.max(0.1, duration - 0.02), AnimationCurve.EaseOut, () => {
+            backdrop.opacity = 0;
+          });
+          backdropAnimatorRef.current = fadeOut;
+          fadeOut.startAnimation();
+        }
+        if (closeTimerRef.current !== null) clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = setTimeout(() => {
+          closeTimerRef.current = null;
+          onCloseRef.current();
+        }, Math.round(duration * 1000));
+        return;
+      }
+
+      onCloseRef.current();
+    },
+    [AnimationCurve, Keyboard],
+  );
+
+  const handleClose = useCallback(() => finishClose(0, 0), [finishClose]);
 
   const handleScroll = useCallback((event: ScrollEvent) => {
     scrollOffsetY.current = Math.max(0, event.contentOffset.y);
@@ -151,6 +231,12 @@ function NativeSheet({
       const { y: dy } = recognizer.translation(view);
       const { y: vy } = recognizer.velocity(view);
 
+      if (recognizer.state === GestureRecognizerState.Began) {
+        // Cancel any in-flight enter/snap-back spring so the finger catches the sheet cleanly.
+        stopActive(panelAnimatorRef);
+        stopActive(backdropAnimatorRef);
+      }
+
       if (
         recognizer.state === GestureRecognizerState.Began ||
         recognizer.state === GestureRecognizerState.Changed
@@ -170,20 +256,29 @@ function NativeSheet({
           recognizer.state === GestureRecognizerState.Ended &&
           shouldDismissSheet(dy, vy, frameHeight)
         ) {
-          finishClose();
+          finishClose(vy, dy);
           return;
         }
 
         snapBackHapticRef.current?.();
-        const spring = panel.animateSpring(0.38, 0.82, () => {
-          panel.setTranslation(0, 0, 0);
-        });
-        spring.startAnimation();
-        if (backdrop) {
-          const restoreBackdrop = backdrop.animate(0.24, AnimationCurve.EaseOut, () => {
-            backdrop.opacity = 1;
+        if (animatedRef.current) {
+          stopActive(panelAnimatorRef);
+          stopActive(backdropAnimatorRef);
+          const spring = panel.animateSpring(0.34, 0.94, () => {
+            panel.setTranslation(0, 0, 0);
           });
-          restoreBackdrop.startAnimation();
+          panelAnimatorRef.current = spring;
+          spring.startAnimation();
+          if (backdrop) {
+            const restoreBackdrop = backdrop.animate(0.22, AnimationCurve.EaseOut, () => {
+              backdrop.opacity = 1;
+            });
+            backdropAnimatorRef.current = restoreBackdrop;
+            restoreBackdrop.startAnimation();
+          }
+        } else {
+          panel.setTranslation(0, 0, 0);
+          if (backdrop) backdrop.opacity = 1;
         }
       }
     };
@@ -207,12 +302,16 @@ function NativeSheet({
     >
       <Pressable
         ref={backdropRef}
-        onPress={finishClose}
+        onPress={handleClose}
+        accessibilityLabel="Dismiss"
         className={backdropClassName}
         layout={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
       />
       <View
         ref={panelRef}
+        role="dialog"
+        aria-modal={true}
+        aria-label={accessibilityLabel}
         gestureRecognizers={panRecognizers}
         className={cn('flex flex-col overflow-hidden', className)}
         style={panelCornerStyle}
@@ -229,7 +328,7 @@ function NativeSheet({
           </View>
         ) : null}
 
-        {renderHeader ? renderHeader(finishClose) : null}
+        {renderHeader ? renderHeader(handleClose) : null}
 
         {scrollable ? (
           <ScrollView
@@ -245,6 +344,8 @@ function NativeSheet({
         ) : (
           <View className={cn('flex flex-col', bodyClassName)}>{children}</View>
         )}
+
+        {renderFooter ? renderFooter(handleClose) : null}
       </View>
     </View>
   );

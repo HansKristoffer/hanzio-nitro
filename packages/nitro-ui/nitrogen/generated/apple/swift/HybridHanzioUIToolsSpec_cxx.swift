@@ -156,9 +156,18 @@ public final class HybridHanzioUIToolsSpec_cxx {
     }
   }
 
-  public final func showToast(title: String, description: String, variant: String, durationMs: Double, actionTitle: String, onAction: (margelo.nitro.hanzio.ui.swift_bridge.Callback_void)?, onDismiss: (margelo.nitro.hanzio.ui.swift_bridge.Callback_void)?) -> bridge.Result_void {
+  public final func isReduceMotionEnabled() -> bridge.Result_bool {
     do {
-      try __implementation.showToast(title: title, description: description, variant: variant, durationMs: durationMs, actionTitle: actionTitle, onAction: onAction.map { $0 }, onDismiss: onDismiss.map { $0 })
+      let value = try __implementation.isReduceMotionEnabled()
+      return bridge.Result_bool.withValue(value)
+    } catch {
+      return bridge.Result_bool.withError(error.toCpp())
+    }
+  }
+
+  public final func showToast(title: String, description: String, variant: String, durationMs: Double, actionTitle: String, id: String, placement: String, onAction: (margelo.nitro.hanzio.ui.swift_bridge.Callback_void)?, onDismiss: (margelo.nitro.hanzio.ui.swift_bridge.Callback_void)?) -> bridge.Result_void {
+    do {
+      try __implementation.showToast(title: title, description: description, variant: variant, durationMs: durationMs, actionTitle: actionTitle, id: id, placement: placement, onAction: onAction.map { $0 }, onDismiss: onDismiss.map { $0 })
       return bridge.Result_void.withValue()
     } catch {
       return bridge.Result_void.withError(error.toCpp())

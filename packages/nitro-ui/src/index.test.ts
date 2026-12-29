@@ -8,19 +8,24 @@ import {
   HeaderBar,
   HeaderButtons,
   hideToast,
+  isReduceMotionEnabled,
   MenuButton,
   ModalScreen,
   normalizeHeaderButtons,
   normalizeMenuItems,
   normalizeSwipeActions,
+  normalizeToastDuration,
+  PopoverView,
   preloadSymbols,
   presentImageViewer,
   RefreshControlView,
   SegmentedControlView,
   showToast,
+  SliderView,
   SwipeActionsView,
   SwitchView,
   SymbolIconView,
+  TextAreaView,
   TextFieldView,
   warmRenderResources,
 } from './index';
@@ -40,6 +45,9 @@ describe('@hanskristoffer/nitro-ui', () => {
     expect(SwitchView({ value: true })).toBeNull();
     expect(DatePickerView({ value: new Date(0) })).toBeNull();
     expect(TextFieldView({ value: '' })).toBeNull();
+    expect(TextAreaView({ value: '' })).toBeNull();
+    expect(SliderView({ value: 0.5 })).toBeNull();
+    expect(PopoverView({ open: false })).toBeNull();
     expect(BarChartView({ dataJson: '{}' })).toBeNull();
   });
 
@@ -113,8 +121,15 @@ describe('@hanskristoffer/nitro-ui', () => {
     dismissKeyboard();
     warmRenderResources();
     preloadSymbols([{ name: 'flame.fill', size: 20, color: '#ff6600' }]);
-    showToast({ title: 'Saved', variant: 'success' });
+    showToast({ title: 'Saved', variant: 'success', id: 'save-1', placement: 'bottom', durationMs: 'persistent' });
     hideToast();
+    expect(isReduceMotionEnabled()).toBe(false);
+    expect(normalizeToastDuration(undefined)).toBe(3600);
+    expect(normalizeToastDuration('persistent')).toBe(0);
+    expect(normalizeToastDuration(Infinity)).toBe(0);
+    expect(normalizeToastDuration(0)).toBe(0);
+    expect(normalizeToastDuration(200)).toBe(800);
+    expect(normalizeToastDuration(5000)).toBe(5000);
     presentImageViewer({
       urls: ['https://example.com/a.jpg'],
       onDismiss: () => {

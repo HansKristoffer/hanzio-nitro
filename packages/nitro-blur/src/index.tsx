@@ -1,6 +1,13 @@
 import type { ColorValue, SharedViewProps } from 'nitro-ui-renderer';
 import type { ComponentType, ReactNode } from 'react';
-import { colorToRgba, optionalColorToRgba, parseColorToRgba } from './colors';
+import {
+  colorToRgba,
+  easeGradientStops,
+  flattenColorOverBackground,
+  optionalColorToRgba,
+  parseColorToRgba,
+  type EasedGradientStop,
+} from './colors';
 import type {
   HanzioBlurTools,
   HanzioBlurView,
@@ -36,6 +43,8 @@ export {
   clampStartOffset,
   colorToRgba,
   defaultFallbackBlurForGlass,
+  easeGradientStops,
+  flattenColorOverBackground,
   glassButtonCornerRadius,
   materialFor,
   normalizeBlurRadius,
@@ -47,6 +56,7 @@ export {
 export type {
   BlurType,
   ColorValue,
+  EasedGradientStop,
   GlassType,
   HanzioBlurTools,
   HanzioBlurView,

@@ -46,6 +46,14 @@ namespace margelo::nitro::hanzio::ui {
     return _swiftPart.setShowGrabber(showGrabber);
   }
 
+  swift::String HybridHanzioModalScreenSpecSwift::getSheetBackgroundColor() {
+    return _swiftPart.getSheetBackgroundColor();
+  }
+
+  void HybridHanzioModalScreenSpecSwift::setSheetBackgroundColor(const swift::String& sheetBackgroundColor) {
+    return _swiftPart.setSheetBackgroundColor(sheetBackgroundColor);
+  }
+
   // Methods
 
   void HybridHanzioModalScreenSpecSwift::setOnDismiss(const swift::Optional<Callback<void()>>& listener) {
@@ -78,6 +86,7 @@ namespace margelo::nitro::hanzio::ui {
       clazz.registerHybridProperty("presentation", &HybridHanzioModalScreenSpecSwift::getPresentation, &HybridHanzioModalScreenSpecSwift::setPresentation);
       clazz.registerHybridProperty("detents", &HybridHanzioModalScreenSpecSwift::getDetents, &HybridHanzioModalScreenSpecSwift::setDetents);
       clazz.registerHybridProperty("showGrabber", &HybridHanzioModalScreenSpecSwift::getShowGrabber, &HybridHanzioModalScreenSpecSwift::setShowGrabber);
+      clazz.registerHybridProperty("sheetBackgroundColor", &HybridHanzioModalScreenSpecSwift::getSheetBackgroundColor, &HybridHanzioModalScreenSpecSwift::setSheetBackgroundColor);
       clazz.registerHybridMethod("setOnDismiss", &HybridHanzioModalScreenSpecSwift::setOnDismiss);
       clazz.registerHybridMethod("dismiss", &HybridHanzioModalScreenSpecSwift::dismiss);
       clazz.registerHybridConstructor(&HybridHanzioModalScreenSpecSwift::constructor);

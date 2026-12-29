@@ -19,6 +19,9 @@
 #include <HanzioUI/private/HybridHanzioSwitchViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioDatePickerViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioTextFieldViewSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioTextAreaViewSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioSliderViewSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioPopoverViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioSymbolIconViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioSegmentedControlViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioActivityIndicatorViewSpecSwift.hpp>
@@ -294,6 +297,48 @@ namespace margelo::nitro::hanzio::ui::swift_bridge {
   }
 
   std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioTextFieldView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextFieldViewSpec_& value) {
+    return value;
+  }
+
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextAreaViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextAreaViewSpec_(void* NON_NULL pointer) {
+    return std::make_shared<margelo::nitro::hanzio::ui::HybridHanzioTextAreaViewSpecSwift>(::HanzioUI::HybridHanzioTextAreaViewSpec_cxx::fromUnsafe(pointer));
+  }
+
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextAreaViewSpec_(const std::shared_ptr<HybridObject>& value) {
+    auto wrapper = std::dynamic_pointer_cast<margelo::nitro::hanzio::ui::HybridHanzioTextAreaViewSpecSwift>(value);
+    if (!wrapper) throw std::runtime_error("HybridHanzioTextAreaViewSpec is not implemented in Swift");
+    return wrapper->getSwiftPart().toUnsafe();
+  }
+
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioTextAreaView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextAreaViewSpec_& value) {
+    return value;
+  }
+
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSliderViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSliderViewSpec_(void* NON_NULL pointer) {
+    return std::make_shared<margelo::nitro::hanzio::ui::HybridHanzioSliderViewSpecSwift>(::HanzioUI::HybridHanzioSliderViewSpec_cxx::fromUnsafe(pointer));
+  }
+
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSliderViewSpec_(const std::shared_ptr<HybridObject>& value) {
+    auto wrapper = std::dynamic_pointer_cast<margelo::nitro::hanzio::ui::HybridHanzioSliderViewSpecSwift>(value);
+    if (!wrapper) throw std::runtime_error("HybridHanzioSliderViewSpec is not implemented in Swift");
+    return wrapper->getSwiftPart().toUnsafe();
+  }
+
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioSliderView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSliderViewSpec_& value) {
+    return value;
+  }
+
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioPopoverViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioPopoverViewSpec_(void* NON_NULL pointer) {
+    return std::make_shared<margelo::nitro::hanzio::ui::HybridHanzioPopoverViewSpecSwift>(::HanzioUI::HybridHanzioPopoverViewSpec_cxx::fromUnsafe(pointer));
+  }
+
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioPopoverViewSpec_(const std::shared_ptr<HybridObject>& value) {
+    auto wrapper = std::dynamic_pointer_cast<margelo::nitro::hanzio::ui::HybridHanzioPopoverViewSpecSwift>(value);
+    if (!wrapper) throw std::runtime_error("HybridHanzioPopoverViewSpec is not implemented in Swift");
+    return wrapper->getSwiftPart().toUnsafe();
+  }
+
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioPopoverView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioPopoverViewSpec_& value) {
     return value;
   }
 

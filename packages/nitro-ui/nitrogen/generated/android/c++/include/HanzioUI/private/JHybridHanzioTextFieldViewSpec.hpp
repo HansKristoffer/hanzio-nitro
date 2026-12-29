@@ -76,6 +76,8 @@ namespace margelo::nitro::hanzio::ui {
     void setValue(const jni::local_ref<jni::JString>& value);
     jni::local_ref<jni::JString> getPlaceholder();
     void setPlaceholder(const jni::local_ref<jni::JString>& placeholder);
+    jni::local_ref<jni::JString> getPlaceholderColor();
+    void setPlaceholderColor(const jni::local_ref<jni::JString>& placeholderColor);
     jboolean getSecure();
     void setSecure(jboolean secure);
     jni::local_ref<jni::JString> getKeyboardType();
@@ -94,6 +96,10 @@ namespace margelo::nitro::hanzio::ui {
     void setFontSize(jdouble fontSize);
     jni::local_ref<jni::JString> getTextColor();
     void setTextColor(const jni::local_ref<jni::JString>& textColor);
+    jdouble getMaxLength();
+    void setMaxLength(jdouble maxLength);
+    jni::local_ref<jni::JString> getClearButtonMode();
+    void setClearButtonMode(const jni::local_ref<jni::JString>& clearButtonMode);
     jni::local_ref<jni::JString> getAccessibilityTitle();
     void setAccessibilityTitle(const jni::local_ref<jni::JString>& accessibilityTitle);
 
@@ -101,7 +107,10 @@ namespace margelo::nitro::hanzio::ui {
     // Methods
     void setOnChangeText(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void_std__string::JavaPart>>>& listener);
     void setOnSubmit(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& listener);
+    void setOnFocus(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& listener);
+    void setOnBlur(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& listener);
     void focus();
+    void blur();
 
   public:
     // Constructor and static members

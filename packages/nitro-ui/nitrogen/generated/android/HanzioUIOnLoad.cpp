@@ -21,6 +21,9 @@
 #include <HanzioUI/private/JHybridHanzioDatePickerViewSpec.hpp>
 #include <HanzioUI/private/JCallback_void_double.hpp>
 #include <HanzioUI/private/JHybridHanzioTextFieldViewSpec.hpp>
+#include <HanzioUI/private/JHybridHanzioTextAreaViewSpec.hpp>
+#include <HanzioUI/private/JHybridHanzioSliderViewSpec.hpp>
+#include <HanzioUI/private/JHybridHanzioPopoverViewSpec.hpp>
 #include <HanzioUI/private/JHybridHanzioSymbolIconViewSpec.hpp>
 #include <HanzioUI/private/JHybridHanzioSegmentedControlViewSpec.hpp>
 #include <HanzioUI/private/JHybridHanzioActivityIndicatorViewSpec.hpp>
@@ -44,6 +47,9 @@ namespace margelo::nitro::hanzio::ui {
     margelo::nitro::hanzio::ui::JHybridHanzioDatePickerViewSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::ui::JCallback_void_double::registerNatives();
     margelo::nitro::hanzio::ui::JHybridHanzioTextFieldViewSpec::CxxPart::registerNatives();
+    margelo::nitro::hanzio::ui::JHybridHanzioTextAreaViewSpec::CxxPart::registerNatives();
+    margelo::nitro::hanzio::ui::JHybridHanzioSliderViewSpec::CxxPart::registerNatives();
+    margelo::nitro::hanzio::ui::JHybridHanzioPopoverViewSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::ui::JHybridHanzioSymbolIconViewSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::ui::JHybridHanzioSegmentedControlViewSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::ui::JHybridHanzioActivityIndicatorViewSpec::CxxPart::registerNatives();
@@ -60,6 +66,9 @@ namespace margelo::nitro::hanzio::ui {
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSwitchView", JHybridHanzioSwitchViewSpec::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioDatePickerView", JHybridHanzioDatePickerViewSpec::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioTextFieldView", JHybridHanzioTextFieldViewSpec::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioTextAreaView", JHybridHanzioTextAreaViewSpec::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSliderView", JHybridHanzioSliderViewSpec::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioPopoverView", JHybridHanzioPopoverViewSpec::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSymbolIconView", JHybridHanzioSymbolIconViewSpec::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSegmentedControlView", JHybridHanzioSegmentedControlViewSpec::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioActivityIndicatorView", JHybridHanzioActivityIndicatorViewSpec::Class::get());

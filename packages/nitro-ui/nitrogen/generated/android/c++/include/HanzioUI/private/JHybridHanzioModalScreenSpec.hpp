@@ -82,6 +82,8 @@ namespace margelo::nitro::hanzio::ui {
     void setDetents(const jni::local_ref<jni::JArrayDouble>& detents);
     jboolean getShowGrabber();
     void setShowGrabber(jboolean showGrabber);
+    jni::local_ref<jni::JString> getSheetBackgroundColor();
+    void setSheetBackgroundColor(const jni::local_ref<jni::JString>& sheetBackgroundColor);
 
   public:
     // Methods

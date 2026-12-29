@@ -52,12 +52,18 @@ final class HybridHanzioUITools: HybridHanzioUIToolsSpec {
     }
   }
 
+  func isReduceMotionEnabled() throws -> Bool {
+    hanzioIsReduceMotionEnabled()
+  }
+
   func showToast(
     title: String,
     description: String,
     variant: String,
     durationMs: Double,
     actionTitle: String,
+    id: String,
+    placement: String,
     onAction: (any Callback<(), Void>)?,
     onDismiss: (any Callback<(), Void>)?
   ) throws {
@@ -68,6 +74,8 @@ final class HybridHanzioUITools: HybridHanzioUIToolsSpec {
         variant: variant,
         durationMs: durationMs,
         actionTitle: actionTitle,
+        id: id,
+        placement: placement,
         onAction: onAction,
         onDismiss: onDismiss
       )

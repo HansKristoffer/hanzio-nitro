@@ -60,6 +60,8 @@ namespace margelo::nitro::hanzio::ui {
     void setValue(const swift::String& value);
     swift::String getPlaceholder();
     void setPlaceholder(const swift::String& placeholder);
+    swift::String getPlaceholderColor();
+    void setPlaceholderColor(const swift::String& placeholderColor);
     bool getSecure();
     void setSecure(bool secure);
     swift::String getKeyboardType();
@@ -78,12 +80,19 @@ namespace margelo::nitro::hanzio::ui {
     void setFontSize(double fontSize);
     swift::String getTextColor();
     void setTextColor(const swift::String& textColor);
+    double getMaxLength();
+    void setMaxLength(double maxLength);
+    swift::String getClearButtonMode();
+    void setClearButtonMode(const swift::String& clearButtonMode);
     swift::String getAccessibilityTitle();
     void setAccessibilityTitle(const swift::String& accessibilityTitle);
     // Methods
     void setOnChangeText(const swift::Optional<Callback<void(const swift::String&)>>& listener);
     void setOnSubmit(const swift::Optional<Callback<void()>>& listener);
+    void setOnFocus(const swift::Optional<Callback<void()>>& listener);
+    void setOnBlur(const swift::Optional<Callback<void()>>& listener);
     void focus();
+    void blur();
     // Constructor
     static ::HanzioUI::HybridHanzioTextFieldViewSpec_cxx constructor();
 

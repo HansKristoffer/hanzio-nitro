@@ -32,6 +32,7 @@ namespace margelo::nitro::hanzio::ui {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerHybridProperty("value", &JHybridHanzioTextFieldViewSpec::getValue, &JHybridHanzioTextFieldViewSpec::setValue);
       clazz.registerHybridProperty("placeholder", &JHybridHanzioTextFieldViewSpec::getPlaceholder, &JHybridHanzioTextFieldViewSpec::setPlaceholder);
+      clazz.registerHybridProperty("placeholderColor", &JHybridHanzioTextFieldViewSpec::getPlaceholderColor, &JHybridHanzioTextFieldViewSpec::setPlaceholderColor);
       clazz.registerHybridProperty("secure", &JHybridHanzioTextFieldViewSpec::getSecure, &JHybridHanzioTextFieldViewSpec::setSecure);
       clazz.registerHybridProperty("keyboardType", &JHybridHanzioTextFieldViewSpec::getKeyboardType, &JHybridHanzioTextFieldViewSpec::setKeyboardType);
       clazz.registerHybridProperty("contentType", &JHybridHanzioTextFieldViewSpec::getContentType, &JHybridHanzioTextFieldViewSpec::setContentType);
@@ -41,10 +42,15 @@ namespace margelo::nitro::hanzio::ui {
       clazz.registerHybridProperty("disabled", &JHybridHanzioTextFieldViewSpec::getDisabled, &JHybridHanzioTextFieldViewSpec::setDisabled);
       clazz.registerHybridProperty("fontSize", &JHybridHanzioTextFieldViewSpec::getFontSize, &JHybridHanzioTextFieldViewSpec::setFontSize);
       clazz.registerHybridProperty("textColor", &JHybridHanzioTextFieldViewSpec::getTextColor, &JHybridHanzioTextFieldViewSpec::setTextColor);
+      clazz.registerHybridProperty("maxLength", &JHybridHanzioTextFieldViewSpec::getMaxLength, &JHybridHanzioTextFieldViewSpec::setMaxLength);
+      clazz.registerHybridProperty("clearButtonMode", &JHybridHanzioTextFieldViewSpec::getClearButtonMode, &JHybridHanzioTextFieldViewSpec::setClearButtonMode);
       clazz.registerHybridProperty("accessibilityTitle", &JHybridHanzioTextFieldViewSpec::getAccessibilityTitle, &JHybridHanzioTextFieldViewSpec::setAccessibilityTitle);
       clazz.registerHybridMethod("setOnChangeText", &JHybridHanzioTextFieldViewSpec::setOnChangeText);
       clazz.registerHybridMethod("setOnSubmit", &JHybridHanzioTextFieldViewSpec::setOnSubmit);
+      clazz.registerHybridMethod("setOnFocus", &JHybridHanzioTextFieldViewSpec::setOnFocus);
+      clazz.registerHybridMethod("setOnBlur", &JHybridHanzioTextFieldViewSpec::setOnBlur);
       clazz.registerHybridMethod("focus", &JHybridHanzioTextFieldViewSpec::focus);
+      clazz.registerHybridMethod("blur", &JHybridHanzioTextFieldViewSpec::blur);
       clazz.registerHybridConstructor(&JHybridHanzioTextFieldViewSpec::constructor);
     });
     return hybridClass;
@@ -101,6 +107,15 @@ namespace margelo::nitro::hanzio::ui {
   void JHybridHanzioTextFieldViewSpec::setPlaceholder(const jni::local_ref<jni::JString>& placeholder) {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* placeholder */)>("setPlaceholder");
     __method(_javaPart, CxxPart::getClass(), placeholder);
+  }
+  jni::local_ref<jni::JString> JHybridHanzioTextFieldViewSpec::getPlaceholderColor() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<jni::JString>()>("getPlaceholderColor");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioTextFieldViewSpec::setPlaceholderColor(const jni::local_ref<jni::JString>& placeholderColor) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* placeholderColor */)>("setPlaceholderColor");
+    __method(_javaPart, CxxPart::getClass(), placeholderColor);
   }
   jboolean JHybridHanzioTextFieldViewSpec::getSecure() {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jboolean()>("getSecure");
@@ -183,6 +198,24 @@ namespace margelo::nitro::hanzio::ui {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* textColor */)>("setTextColor");
     __method(_javaPart, CxxPart::getClass(), textColor);
   }
+  jdouble JHybridHanzioTextFieldViewSpec::getMaxLength() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jdouble()>("getMaxLength");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioTextFieldViewSpec::setMaxLength(jdouble maxLength) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jdouble /* maxLength */)>("setMaxLength");
+    __method(_javaPart, CxxPart::getClass(), maxLength);
+  }
+  jni::local_ref<jni::JString> JHybridHanzioTextFieldViewSpec::getClearButtonMode() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<jni::JString>()>("getClearButtonMode");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioTextFieldViewSpec::setClearButtonMode(const jni::local_ref<jni::JString>& clearButtonMode) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* clearButtonMode */)>("setClearButtonMode");
+    __method(_javaPart, CxxPart::getClass(), clearButtonMode);
+  }
   jni::local_ref<jni::JString> JHybridHanzioTextFieldViewSpec::getAccessibilityTitle() {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<jni::JString>()>("getAccessibilityTitle");
     auto __result = __method(_javaPart, CxxPart::getClass());
@@ -202,8 +235,20 @@ namespace margelo::nitro::hanzio::ui {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>> /* listener */)>("setOnSubmit");
     __method(_javaPart, CxxPart::getClass(), listener);
   }
+  void JHybridHanzioTextFieldViewSpec::setOnFocus(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& listener) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>> /* listener */)>("setOnFocus");
+    __method(_javaPart, CxxPart::getClass(), listener);
+  }
+  void JHybridHanzioTextFieldViewSpec::setOnBlur(const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& listener) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>> /* listener */)>("setOnBlur");
+    __method(_javaPart, CxxPart::getClass(), listener);
+  }
   void JHybridHanzioTextFieldViewSpec::focus() {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void()>("focus");
+    __method(_javaPart, CxxPart::getClass());
+  }
+  void JHybridHanzioTextFieldViewSpec::blur() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void()>("blur");
     __method(_javaPart, CxxPart::getClass());
   }
 

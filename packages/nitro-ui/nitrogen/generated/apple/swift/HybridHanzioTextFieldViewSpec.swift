@@ -16,6 +16,7 @@ public protocol HybridHanzioTextFieldViewSpec_protocol: HybridHanzioTextFieldVie
   // Properties
   var value: String { get set }
   var placeholder: String { get set }
+  var placeholderColor: String { get set }
   var secure: Bool { get set }
   var keyboardType: String { get set }
   var contentType: String { get set }
@@ -25,12 +26,17 @@ public protocol HybridHanzioTextFieldViewSpec_protocol: HybridHanzioTextFieldVie
   var disabled: Bool { get set }
   var fontSize: Double { get set }
   var textColor: String { get set }
+  var maxLength: Double { get set }
+  var clearButtonMode: String { get set }
   var accessibilityTitle: String { get set }
 
   // Methods
   func setOnChangeText(listener: (any Callback<(/* text */ String), Void>)?) throws -> Void
   func setOnSubmit(listener: (any Callback<(), Void>)?) throws -> Void
+  func setOnFocus(listener: (any Callback<(), Void>)?) throws -> Void
+  func setOnBlur(listener: (any Callback<(), Void>)?) throws -> Void
   func focus() throws -> Void
+  func blur() throws -> Void
 
   // Static Properties
 

@@ -177,7 +177,23 @@ final class HybridHanzioTextFieldView: HybridHanzioTextFieldViewSpec {
   }
 
   var placeholder = "" {
-    didSet { view.placeholder = placeholder }
+    didSet { applyPlaceholder() }
+  }
+
+  var placeholderColor = "" {
+    didSet { applyPlaceholder() }
+  }
+
+  private func applyPlaceholder() {
+    if let color = hanzioCssColor(placeholderColor), !placeholder.isEmpty {
+      view.attributedPlaceholder = NSAttributedString(
+        string: placeholder,
+        attributes: [.foregroundColor: color]
+      )
+    } else {
+      view.attributedPlaceholder = nil
+      view.placeholder = placeholder
+    }
   }
 
   var secure = false {
@@ -259,6 +275,21 @@ final class HybridHanzioTextFieldView: HybridHanzioTextFieldViewSpec {
     didSet { view.textColor = hanzioCssColor(textColor) ?? .label }
   }
 
+  var maxLength = 0.0 {
+    didSet { view.maxLength = max(0, Int(maxLength.rounded())) }
+  }
+
+  var clearButtonMode = "" {
+    didSet {
+      switch clearButtonMode {
+      case "whileEditing": view.clearButtonMode = .whileEditing
+      case "unlessEditing": view.clearButtonMode = .unlessEditing
+      case "always": view.clearButtonMode = .always
+      default: view.clearButtonMode = .never
+      }
+    }
+  }
+
   var accessibilityTitle = "" {
     didSet { view.accessibilityLabel = accessibilityTitle.isEmpty ? nil : accessibilityTitle }
   }
@@ -271,13 +302,28 @@ final class HybridHanzioTextFieldView: HybridHanzioTextFieldViewSpec {
     view.onSubmit = listener
   }
 
+  func setOnFocus(listener: (any Callback<(), Void>)?) throws {
+    view.onFocus = listener
+  }
+
+  func setOnBlur(listener: (any Callback<(), Void>)?) throws {
+    view.onBlur = listener
+  }
+
   func focus() throws {
     view.becomeFirstResponder()
+  }
+
+  func blur() throws {
+    view.resignFirstResponder()
   }
 }
 
 final class HanzioTextField: UITextField, UITextFieldDelegate {
   var onSubmit: (any Callback<(), Void>)?
+  var onFocus: (any Callback<(), Void>)?
+  var onBlur: (any Callback<(), Void>)?
+  var maxLength: Int = 0
 
   func setSecure(_ secure: Bool) {
     isSecureTextEntry = secure
@@ -291,5 +337,26 @@ final class HanzioTextField: UITextField, UITextFieldDelegate {
     // Whoever listens decides where the focus goes next.
     if let onSubmit { onSubmit.callAndForget(()) } else { resignFirstResponder() }
     return false
+  }
+
+  func textFieldDidBeginEditing(_ textField: UITextField) {
+    onFocus?.callAndForget(())
+  }
+
+  func textFieldDidEndEditing(_ textField: UITextField) {
+    onBlur?.callAndForget(())
+  }
+
+  func textField(
+    _ textField: UITextField,
+    shouldChangeCharactersIn range: NSRange,
+    replacementString string: String
+  ) -> Bool {
+    guard maxLength > 0 else { return true }
+    // Allow IME composition to finish before enforcing the character limit.
+    if textField.markedTextRange != nil { return true }
+    let current = (textField.text ?? "") as NSString
+    let nextLength = current.length - range.length + (string as NSString).length
+    return nextLength <= maxLength
   }
 }

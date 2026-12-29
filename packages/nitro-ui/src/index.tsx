@@ -18,11 +18,14 @@ import type {
   HanzioHeaderButtons,
   HanzioMenuButton,
   HanzioModalScreen,
+  HanzioPopoverView,
   HanzioRefreshControlView,
   HanzioSegmentedControlView,
+  HanzioSliderView,
   HanzioSwipeActionsView,
   HanzioSwitchView,
   HanzioSymbolIconView,
+  HanzioTextAreaView,
   HanzioTextFieldView,
   HanzioUITools,
   HeaderButton,
@@ -40,11 +43,14 @@ export type {
   HanzioHeaderButtons,
   HanzioMenuButton,
   HanzioModalScreen,
+  HanzioPopoverView,
   HanzioRefreshControlView,
   HanzioSegmentedControlView,
+  HanzioSliderView,
   HanzioSwipeActionsView,
   HanzioSwitchView,
   HanzioSymbolIconView,
+  HanzioTextAreaView,
   HanzioTextFieldView,
   HanzioUITools,
   HeaderButton,
@@ -166,6 +172,8 @@ export interface ModalScreenProps extends SharedViewProps {
   presentation?: 'formSheet' | 'pageSheet' | 'fullScreenModal';
   detents?: number[];
   showGrabber?: boolean;
+  /** Optional CSS background color. Leave unset on iOS 26+ sheets to preserve native Liquid Glass. */
+  backgroundColor?: string;
   onDismiss?: () => void;
   children?: ReactNode;
 }
@@ -240,7 +248,11 @@ export interface TextFieldViewProps extends SharedViewProps, RefAttributes<Hanzi
   onChangeText?: (text: string) => void;
   /** The return key was pressed. Without it, return closes the keyboard. */
   onSubmit?: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
   placeholder?: string;
+  /** CSS color for the placeholder text. Defaults to the system placeholder color. */
+  placeholderColor?: string;
   /** Hides the text, like a password. */
   secure?: boolean;
   keyboardType?: 'default' | 'email' | 'number' | 'decimal' | 'phone' | 'url';
@@ -263,7 +275,65 @@ export interface TextFieldViewProps extends SharedViewProps, RefAttributes<Hanzi
   fontSize?: number;
   /** CSS color. Defaults to the system's text color. */
   textColor?: string;
+  /** Maximum number of characters allowed (`0` or omitted = unlimited). */
+  maxLength?: number;
+  /** iOS: controls when the native clear (`×`) button appears inside the field. */
+  clearButtonMode?: 'never' | 'whileEditing' | 'unlessEditing' | 'always';
   accessibilityLabel?: string;
+}
+
+export interface TextAreaViewProps extends SharedViewProps, RefAttributes<HanzioTextAreaView> {
+  value: string;
+  onChangeText?: (text: string) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  /** Fired with the measured content height in points (clamped to `minLines`..`maxLines`). */
+  onContentHeightChange?: (height: number) => void;
+  placeholder?: string;
+  placeholderColor?: string;
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  autoCorrect?: boolean;
+  disabled?: boolean;
+  /** Defaults to `17`. */
+  fontSize?: number;
+  /** CSS color. Defaults to the system's text color. */
+  textColor?: string;
+  /** Maximum number of characters allowed (`0` or omitted = unlimited). */
+  maxLength?: number;
+  /** Minimum visible lines (defaults to `3`). */
+  minLines?: number;
+  /** Maximum visible lines before scrolling (`0` or omitted = unlimited). */
+  maxLines?: number;
+  accessibilityLabel?: string;
+}
+
+export interface SliderViewProps extends SharedViewProps {
+  value: number;
+  minimumValue?: number;
+  maximumValue?: number;
+  /** Discrete step increment (`0` or omitted = continuous). */
+  step?: number;
+  disabled?: boolean;
+  minimumTrackTintColor?: string;
+  maximumTrackTintColor?: string;
+  thumbTintColor?: string;
+  accessibilityLabel?: string;
+  onValueChange?: (value: number) => void;
+  onSlidingComplete?: (value: number) => void;
+}
+
+export interface PopoverViewProps extends SharedViewProps {
+  open: boolean;
+  /** Preferred side of the anchor box where the popover appears (default `'any'`). */
+  preferredEdge?: 'any' | 'top' | 'bottom' | 'left' | 'right';
+  /** Optional CSS background color. Leave unset on iOS 26+ to preserve native Liquid Glass. */
+  backgroundColor?: string;
+  /** Preferred width in points (default `260`). */
+  contentWidth?: number;
+  /** Preferred height in points (default `180` on iOS, wrap-content on Android). */
+  contentHeight?: number;
+  onDismiss?: () => void;
+  children?: ReactNode;
 }
 
 export interface SymbolIconViewProps extends SharedViewProps {
@@ -303,10 +373,15 @@ export interface BarChartViewProps extends SharedViewProps {
 }
 
 export interface ShowToastOptions {
+  /** Optional identifier used to deduplicate: if a toast with the same `id` is already visible, `showToast` is a no-op. */
+  id?: string;
   title: string;
   description?: string;
   variant?: 'default' | 'success' | 'danger';
-  durationMs?: number;
+  /** Auto-dismiss delay in milliseconds (default `3600`). Pass `'persistent'` or `Infinity` to keep visible until dismissed. */
+  durationMs?: number | 'persistent';
+  /** Screen edge where the toast appears (default `'top'`). */
+  placement?: 'top' | 'bottom';
   actionTitle?: string;
   onAction?: () => void;
   onDismiss?: () => void;
@@ -385,6 +460,9 @@ declare module 'nitro-ui-renderer' {
     HanzioSwitchView: { view: HanzioSwitchView; props: SwitchViewProps };
     HanzioDatePickerView: { view: HanzioDatePickerView; props: InternalDatePickerHostProps };
     HanzioTextFieldView: { view: HanzioTextFieldView; props: TextFieldViewProps };
+    HanzioTextAreaView: { view: HanzioTextAreaView; props: TextAreaViewProps };
+    HanzioSliderView: { view: HanzioSliderView; props: SliderViewProps };
+    HanzioPopoverView: { view: HanzioPopoverView; props: PopoverViewProps };
     HanzioBarChartView: { view: HanzioBarChartView; props: BarChartViewProps };
   }
 }
@@ -403,6 +481,9 @@ let RefreshControlHost: ComponentType<RefreshControlViewProps & SharedViewProps>
 let SwitchHost: ComponentType<SwitchViewProps> | null = null;
 let DatePickerHost: ComponentType<InternalDatePickerHostProps> | null = null;
 let TextFieldHost: ComponentType<TextFieldViewProps> | null = null;
+let TextAreaHost: ComponentType<TextAreaViewProps> | null = null;
+let SliderHost: ComponentType<SliderViewProps> | null = null;
+let PopoverHost: ComponentType<PopoverViewProps> | null = null;
 let BarChartHost: ComponentType<BarChartViewProps> | null = null;
 let cachedTools: HanzioUITools | null | undefined;
 
@@ -430,6 +511,9 @@ function getModalScreenHost(): ComponentType<ModalScreenProps> | null {
     },
     showGrabber: (view, v) => {
       view.showGrabber = v ?? true;
+    },
+    backgroundColor: (view, v) => {
+      view.sheetBackgroundColor = v ?? '';
     },
     onDismiss: (view, cb) => {
       view.setOnDismiss(cb);
@@ -755,6 +839,9 @@ function getTextFieldHost(): ComponentType<TextFieldViewProps> | null {
     placeholder: (view, v) => {
       view.placeholder = v ?? '';
     },
+    placeholderColor: (view, v) => {
+      view.placeholderColor = v ?? '';
+    },
     secure: (view, v) => {
       view.secure = Boolean(v);
     },
@@ -782,6 +869,12 @@ function getTextFieldHost(): ComponentType<TextFieldViewProps> | null {
     textColor: (view, v) => {
       view.textColor = v ?? '';
     },
+    maxLength: (view, v) => {
+      view.maxLength = v !== undefined && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+    },
+    clearButtonMode: (view, v) => {
+      view.clearButtonMode = v ?? '';
+    },
     accessibilityLabel: (view, v) => {
       view.accessibilityTitle = v ?? '';
     },
@@ -791,8 +884,152 @@ function getTextFieldHost(): ComponentType<TextFieldViewProps> | null {
     onSubmit: (view, cb) => {
       view.setOnSubmit(cb);
     },
+    onFocus: (view, cb) => {
+      view.setOnFocus(cb);
+    },
+    onBlur: (view, cb) => {
+      view.setOnBlur(cb);
+    },
   }) as unknown as ComponentType<TextFieldViewProps>;
   return TextFieldHost;
+}
+
+function getTextAreaHost(): ComponentType<TextAreaViewProps> | null {
+  if (TextAreaHost) return TextAreaHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
+  const { HanzioTextAreaView: NativeTextArea } = require('#nitro/HanzioTextAreaView') as {
+    HanzioTextAreaView: new () => HanzioTextAreaView;
+  };
+  TextAreaHost = registerView('HanzioTextAreaView', () => new NativeTextArea(), {
+    ...viewPropsSetters,
+    value: (view, v) => {
+      view.value = v ?? '';
+    },
+    placeholder: (view, v) => {
+      view.placeholder = v ?? '';
+    },
+    placeholderColor: (view, v) => {
+      view.placeholderColor = v ?? '';
+    },
+    autoCapitalize: (view, v) => {
+      view.autoCapitalize = v ?? '';
+    },
+    autoCorrect: (view, v) => {
+      view.autoCorrect = v ?? true;
+    },
+    disabled: (view, v) => {
+      view.disabled = Boolean(v);
+    },
+    fontSize: (view, v) => {
+      view.fontSize = v ?? 17;
+    },
+    textColor: (view, v) => {
+      view.textColor = v ?? '';
+    },
+    maxLength: (view, v) => {
+      view.maxLength = v !== undefined && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+    },
+    minLines: (view, v) => {
+      view.minLines = v !== undefined && Number.isFinite(v) && v >= 1 ? Math.floor(v) : 3;
+    },
+    maxLines: (view, v) => {
+      view.maxLines = v !== undefined && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+    },
+    accessibilityLabel: (view, v) => {
+      view.accessibilityTitle = v ?? '';
+    },
+    onChangeText: (view, cb) => {
+      view.setOnChangeText(cb);
+    },
+    onFocus: (view, cb) => {
+      view.setOnFocus(cb);
+    },
+    onBlur: (view, cb) => {
+      view.setOnBlur(cb);
+    },
+    onContentHeightChange: (view, cb) => {
+      view.setOnContentHeightChange(cb);
+    },
+  }) as unknown as ComponentType<TextAreaViewProps>;
+  return TextAreaHost;
+}
+
+function getSliderHost(): ComponentType<SliderViewProps> | null {
+  if (SliderHost) return SliderHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
+  const { HanzioSliderView: NativeSlider } = require('#nitro/HanzioSliderView') as {
+    HanzioSliderView: new () => HanzioSliderView;
+  };
+  SliderHost = registerView('HanzioSliderView', () => new NativeSlider(), {
+    ...viewPropsSetters,
+    minimumValue: (view, v) => {
+      view.minimumValue = v ?? 0;
+    },
+    maximumValue: (view, v) => {
+      view.maximumValue = v ?? 1;
+    },
+    step: (view, v) => {
+      view.step = v !== undefined && Number.isFinite(v) && v > 0 ? v : 0;
+    },
+    value: (view, v) => {
+      view.value = v ?? 0;
+    },
+    disabled: (view, v) => {
+      view.disabled = Boolean(v);
+    },
+    minimumTrackTintColor: (view, v) => {
+      view.minimumTrackTintColor = v ?? '';
+    },
+    maximumTrackTintColor: (view, v) => {
+      view.maximumTrackTintColor = v ?? '';
+    },
+    thumbTintColor: (view, v) => {
+      view.thumbTintColor = v ?? '';
+    },
+    accessibilityLabel: (view, v) => {
+      view.accessibilityTitle = v ?? '';
+    },
+    onValueChange: (view, cb) => {
+      view.setOnValueChange(cb);
+    },
+    onSlidingComplete: (view, cb) => {
+      view.setOnSlidingComplete(cb);
+    },
+  }) as unknown as ComponentType<SliderViewProps>;
+  return SliderHost;
+}
+
+function getPopoverHost(): ComponentType<PopoverViewProps> | null {
+  if (PopoverHost) return PopoverHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
+  const { HanzioPopoverView: NativePopover } = require('#nitro/HanzioPopoverView') as {
+    HanzioPopoverView: new () => HanzioPopoverView;
+  };
+  PopoverHost = registerView('HanzioPopoverView', () => new NativePopover(), {
+    ...viewPropsSetters,
+    open: (view, v) => {
+      view.open = Boolean(v);
+    },
+    preferredEdge: (view, v) => {
+      view.preferredEdge = v ?? 'any';
+    },
+    backgroundColor: (view, v) => {
+      view.popoverBackgroundColor = v ?? '';
+    },
+    contentWidth: (view, v) => {
+      view.contentWidth = v !== undefined && Number.isFinite(v) && v > 0 ? v : 260;
+    },
+    contentHeight: (view, v) => {
+      view.contentHeight = v !== undefined && Number.isFinite(v) && v > 0 ? v : 0;
+    },
+    onDismiss: (view, cb) => {
+      view.setOnDismiss(cb);
+    },
+  }) as unknown as ComponentType<PopoverViewProps>;
+  return PopoverHost;
 }
 
 function getBarChartHost(): ComponentType<BarChartViewProps> | null {
@@ -973,6 +1210,30 @@ export function TextFieldView({ layout, ...rest }: TextFieldViewProps) {
   return <Host {...rest} layout={{ height: 44, ...layout }} />;
 }
 
+/** Native multi-line text area. Draws no border or background. */
+export function TextAreaView({ layout, ...rest }: TextAreaViewProps) {
+  const Host = getTextAreaHost();
+  if (!Host) return null;
+  return <Host {...rest} layout={{ minHeight: 88, ...layout }} />;
+}
+
+/** Native continuous or stepped slider (`UISlider` on iOS, `SeekBar` on Android). */
+export function SliderView({ layout, ...rest }: SliderViewProps) {
+  const Host = getSliderHost();
+  if (!Host) return null;
+  return <Host {...rest} layout={{ height: 36, ...layout }} />;
+}
+
+/**
+ * Anchored native popover (`UIPopoverPresentationController` on iOS, `PopupWindow` on Android).
+ * Place it over or sized to the trigger view; its children render inside the floating popover.
+ */
+export function PopoverView(props: PopoverViewProps) {
+  const Host = getPopoverHost();
+  if (!Host) return null;
+  return <Host {...props} />;
+}
+
 export function SymbolIconView(props: SymbolIconViewProps) {
   const Host = getSymbolIconHost();
   if (!Host) return null;
@@ -1020,13 +1281,27 @@ export function preloadSymbols(symbols: SymbolPreload[]): void {
   getTools()?.preloadSymbols(symbols);
 }
 
+export function isReduceMotionEnabled(): boolean {
+  return getTools()?.isReduceMotionEnabled() ?? false;
+}
+
+/** Normalizes toast duration for native: `0` means persistent (no auto-dismiss). */
+export function normalizeToastDuration(durationMs: ShowToastOptions['durationMs']): number {
+  if (durationMs === 'persistent' || durationMs === Infinity) return 0;
+  if (durationMs === undefined || !Number.isFinite(durationMs)) return 3600;
+  if (durationMs <= 0) return 0;
+  return Math.max(800, durationMs);
+}
+
 export function showToast(options: ShowToastOptions): void {
   getTools()?.showToast(
     options.title,
     options.description ?? '',
     options.variant ?? 'default',
-    options.durationMs ?? 3600,
+    normalizeToastDuration(options.durationMs),
     options.actionTitle ?? '',
+    options.id ?? '',
+    options.placement ?? 'top',
     options.onAction,
     options.onDismiss,
   );

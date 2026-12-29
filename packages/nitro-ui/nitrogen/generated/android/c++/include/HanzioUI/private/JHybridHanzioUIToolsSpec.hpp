@@ -12,13 +12,13 @@
 #include <fbjni/fbjni.h>
 #include <stdexcept>
 #include <HanzioUI/private/JHybridHanzioUIToolsSpecJavaPart.hpp>
+#include <NitroModules/JNIConverter+Primitives.hpp>
+#include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <HanzioUI/private/JSymbolPreload.hpp>
 #include <NitroModules/JNIConverter+Array.hpp>
 #include <NitroModules/JSIConverter+JArrayClass.hpp>
 #include <NitroModules/JNIConverter+String.hpp>
 #include <NitroModules/JSIConverter+JString.hpp>
-#include <NitroModules/JNIConverter+Primitives.hpp>
-#include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <HanzioUI/private/JCallback_void.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
@@ -80,7 +80,8 @@ namespace margelo::nitro::hanzio::ui {
     void dismissKeyboard();
     void warmRenderResources();
     void preloadSymbols(const jni::local_ref<jni::JArrayClass<JSymbolPreload>>& symbols);
-    void showToast(const jni::local_ref<jni::JString>& title, const jni::local_ref<jni::JString>& description, const jni::local_ref<jni::JString>& variant, jdouble durationMs, const jni::local_ref<jni::JString>& actionTitle, const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& onAction, const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& onDismiss);
+    jboolean isReduceMotionEnabled();
+    void showToast(const jni::local_ref<jni::JString>& title, const jni::local_ref<jni::JString>& description, const jni::local_ref<jni::JString>& variant, jdouble durationMs, const jni::local_ref<jni::JString>& actionTitle, const jni::local_ref<jni::JString>& id, const jni::local_ref<jni::JString>& placement, const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& onAction, const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& onDismiss);
     void hideToast();
     void presentImageViewer(const jni::local_ref<jni::JArrayClass<jni::JString>>& urls, jdouble selectedIndex, const jni::local_ref<jni::JString>& title, const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& onDismiss);
 

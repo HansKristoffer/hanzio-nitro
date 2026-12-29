@@ -14,6 +14,9 @@ export * from '#nitro/HanzioRefreshControlView';
 export * from '#nitro/HanzioSwitchView';
 export * from '#nitro/HanzioDatePickerView';
 export * from '#nitro/HanzioTextFieldView';
+export * from '#nitro/HanzioTextAreaView';
+export * from '#nitro/HanzioSliderView';
+export * from '#nitro/HanzioPopoverView';
 export * from '#nitro/HanzioBarChartView';
 export * from '#nitro/HanzioUITools';
 
@@ -70,6 +73,7 @@ export declare class HanzioModalScreen extends View {
   presentation: string;
   detents: number[];
   showGrabber: boolean;
+  sheetBackgroundColor: string;
   setOnDismiss(listener?: () => void): void;
   dismiss(): void;
 }
@@ -173,6 +177,7 @@ export declare class HanzioTextFieldView extends View {
   public constructor();
   value: string;
   placeholder: string;
+  placeholderColor: string;
   secure: boolean;
   keyboardType: string;
   contentType: string;
@@ -182,10 +187,76 @@ export declare class HanzioTextFieldView extends View {
   disabled: boolean;
   fontSize: number;
   textColor: string;
+  maxLength: number;
+  clearButtonMode: string;
   accessibilityTitle: string;
   setOnChangeText(listener?: (text: string) => void): void;
   setOnSubmit(listener?: () => void): void;
+  setOnFocus(listener?: () => void): void;
+  setOnBlur(listener?: () => void): void;
   focus(): void;
+  blur(): void;
+}
+
+/** Native multi-line text area (`UITextView` on iOS, multi-line `EditText` on Android). */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioTextAreaView' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioTextAreaView' } })
+export declare class HanzioTextAreaView extends View {
+  public constructor();
+  value: string;
+  placeholder: string;
+  placeholderColor: string;
+  autoCapitalize: string;
+  autoCorrect: boolean;
+  disabled: boolean;
+  fontSize: number;
+  textColor: string;
+  maxLength: number;
+  minLines: number;
+  maxLines: number;
+  accessibilityTitle: string;
+  setOnChangeText(listener?: (text: string) => void): void;
+  setOnFocus(listener?: () => void): void;
+  setOnBlur(listener?: () => void): void;
+  setOnContentHeightChange(listener?: (height: number) => void): void;
+  focus(): void;
+  blur(): void;
+}
+
+/** Native continuous or stepped slider (`UISlider` on iOS, `SeekBar` on Android). */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioSliderView' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioSliderView' } })
+export declare class HanzioSliderView extends View {
+  public constructor();
+  value: number;
+  minimumValue: number;
+  maximumValue: number;
+  step: number;
+  disabled: boolean;
+  minimumTrackTintColor: string;
+  maximumTrackTintColor: string;
+  thumbTintColor: string;
+  accessibilityTitle: string;
+  setOnValueChange(listener?: (value: number) => void): void;
+  setOnSlidingComplete(listener?: (value: number) => void): void;
+}
+
+/**
+ * Anchored native popover (`UIPopoverPresentationController` on iOS, `PopupWindow` on Android).
+ * Its own layout box acts as the anchor rect; its children render inside the presented popover.
+ */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioPopoverView' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioPopoverView' } })
+export declare class HanzioPopoverView extends View {
+  public constructor();
+  readonly viewController: ViewController;
+  open: boolean;
+  preferredEdge: string;
+  popoverBackgroundColor: string;
+  contentWidth: number;
+  contentHeight: number;
+  setOnDismiss(listener?: () => void): void;
+  dismiss(): void;
 }
 
 /** Hardware-tinted cached SF Symbol rendered in a single native view. */
@@ -256,12 +327,15 @@ export declare class HanzioUITools extends HybridObject {
   dismissKeyboard(): void;
   warmRenderResources(): void;
   preloadSymbols(symbols: SymbolPreload[]): void;
+  isReduceMotionEnabled(): boolean;
   showToast(
     title: string,
     description: string,
     variant: string,
     durationMs: number,
     actionTitle: string,
+    id: string,
+    placement: string,
     onAction?: () => void,
     onDismiss?: () => void,
   ): void;

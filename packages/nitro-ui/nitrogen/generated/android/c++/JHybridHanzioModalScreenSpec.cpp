@@ -37,6 +37,7 @@ namespace margelo::nitro::hanzio::ui {
       clazz.registerHybridProperty("presentation", &JHybridHanzioModalScreenSpec::getPresentation, &JHybridHanzioModalScreenSpec::setPresentation);
       clazz.registerHybridProperty("detents", &JHybridHanzioModalScreenSpec::getDetents, &JHybridHanzioModalScreenSpec::setDetents);
       clazz.registerHybridProperty("showGrabber", &JHybridHanzioModalScreenSpec::getShowGrabber, &JHybridHanzioModalScreenSpec::setShowGrabber);
+      clazz.registerHybridProperty("sheetBackgroundColor", &JHybridHanzioModalScreenSpec::getSheetBackgroundColor, &JHybridHanzioModalScreenSpec::setSheetBackgroundColor);
       clazz.registerHybridMethod("setOnDismiss", &JHybridHanzioModalScreenSpec::setOnDismiss);
       clazz.registerHybridMethod("dismiss", &JHybridHanzioModalScreenSpec::dismiss);
       clazz.registerHybridConstructor(&JHybridHanzioModalScreenSpec::constructor);
@@ -109,6 +110,15 @@ namespace margelo::nitro::hanzio::ui {
   void JHybridHanzioModalScreenSpec::setShowGrabber(jboolean showGrabber) {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jboolean /* showGrabber */)>("setShowGrabber");
     __method(_javaPart, CxxPart::getClass(), showGrabber);
+  }
+  jni::local_ref<jni::JString> JHybridHanzioModalScreenSpec::getSheetBackgroundColor() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<jni::JString>()>("getSheetBackgroundColor");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridHanzioModalScreenSpec::setSheetBackgroundColor(const jni::local_ref<jni::JString>& sheetBackgroundColor) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* sheetBackgroundColor */)>("setSheetBackgroundColor");
+    __method(_javaPart, CxxPart::getClass(), sheetBackgroundColor);
   }
 
   // Methods
