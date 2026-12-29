@@ -72,7 +72,9 @@ jobs:
           fi
           exit_code=0
           bunx --no-install @hanskristoffer/nitro-ota pr-report "${args[@]}" > "$RESULT_DIR/report.json" || exit_code=$?
-          jq -r '.markdown' "$RESULT_DIR/report.json" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -s "$RESULT_DIR/report.json" ]]; then
+            jq -r '.markdown' "$RESULT_DIR/report.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
           exit "$exit_code"
 
       - uses: actions/upload-artifact@v4

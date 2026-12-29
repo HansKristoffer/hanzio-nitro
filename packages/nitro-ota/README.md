@@ -14,13 +14,20 @@ Self-hosted, ECDSA P-256 (`ES256`) signed Over-The-Air (OTA) updates for NitroUI
 
 ## 1. One-time storage & keygen setup
 
-Create an R2 (or S3-compatible) bucket behind a public HTTPS custom domain (e.g. `https://ota.example.com`). From your app's folder, install the package and generate a production signing keypair (and optionally a separate preview keypair for `pull_request` previews):
+Create an R2 (or S3-compatible) bucket behind a public HTTPS custom domain (e.g. `https://ota.example.com`). From your app's folder, install the package and run `init` to generate signing keys, write `ota.json`, register the module in `app.json`, and gitignore stamped `hanzio-ota.json` files in one step:
 
 ```bash
 bun add @hanskristoffer/nitro-ota
-bunx --no-install @hanskristoffer/nitro-ota keygen --key-id k1 --out-dir ./ota-keys
-bunx --no-install @hanskristoffer/nitro-ota keygen --key-id preview-1 --out-dir ./ota-keys
+bunx --no-install @hanskristoffer/nitro-ota init \
+  --app myapp \
+  --base-url https://ota.example.com \
+  --keys-dir ~/ota-keys-myapp \
+  --initial-major 1 \
+  --ios-store-url https://apps.apple.com/app/id000000000 \
+  --android-store-url https://play.google.com/store/apps/details?id=com.example.app
 ```
+
+(Or generate keys individually with `bunx --no-install @hanskristoffer/nitro-ota keygen --key-id k1 --out-dir ./ota-keys`.)
 
 Always pass `--no-install` and run the CLI from the app's folder. It handles your signing key, and plain `bunx` downloads and runs the newest version from npm when it can't find a local one.
 
@@ -75,35 +82,39 @@ That version patched NitroUI 0.4.0. Delete `patches/nitro-ui-runtime@0.4.0.patch
 
 ## 3. App boot, PostHog telemetry & update check
 
-```ts
-import { getOta } from '@hanskristoffer/nitro-ota';
+Use `useOtaUpdates` from `@hanskristoffer/nitro-ota/react` (or `createOtaUpdater` from `@hanskristoffer/nitro-ota` outside React) to confirm boot, emit telemetry, check on launch & foreground with cooldown/deduplication, download updates, and handle mandatory reloads:
 
-// Call inside a root useEffect after first successful React commit:
-const ota = getOta();
-ota.markReady();
-const state = ota.getState();
-posthog.register({ ota_version: state.version, ota_major: state.major, ota_channel: state.channel });
-posthog.capture('ota_boot', state);
+```tsx
+import { subscribeAppState } from '@hanskristoffer/nitro-device';
+import { formatOtaVersionSuffix, getOta, reportOtaBootError } from '@hanskristoffer/nitro-ota';
+import { useOtaUpdates } from '@hanskristoffer/nitro-ota/react';
 
-// Background check on launch / foreground:
-const result = await ota.check();
-switch (result.status) {
-  case 'store-update-required':
-    // Render non-dismissable "Update in App Store / Play Store" screen (result.storeUrl)
-    break;
-  case 'ota-available':
-    await ota.download(result.release.sha256);
-    if (result.release.mandatory) ota.reload();
-    break;
-  case 'revert-to-embedded':
-    ota.stageRevertToEmbedded();
-    if (result.mandatory) ota.reload();
-    break;
-  case 'up-to-date':
-  case 'disabled':
-    break;
+function AppShell() {
+  const { storeUpdate } = useOtaUpdates({
+    onBoot: (state) => {
+      posthog.register({ ota_version: state.version, ota_major: state.major, ota_channel: state.channel });
+      posthog.capture('ota_boot', state);
+    },
+    onUpdateReady: (reload) => {
+      toast.show({ label: 'Update Available', actionLabel: 'Restart', onActionPress: reload });
+    },
+    subscribeForeground: (onForeground) =>
+      subscribeAppState((appState) => {
+        if (appState === 'active') onForeground();
+      }),
+  });
+
+  if (storeUpdate) {
+    return <StoreUpdateScreen storeUrl={storeUpdate.storeUrl} />;
+  }
+  // ...
 }
+
+// Version string for Settings: e.g. "MyApp v2.0 · OTA 2.3" (empty suffix in debug/unstamped builds)
+const versionLabel = `MyApp v2.0${formatOtaVersionSuffix(getOta().getState())}`;
 ```
+
+For full manual control, call `ota.markReady()`, `ota.getState()`, `ota.check()`, `ota.download(sha256)`, `ota.stageRevertToEmbedded()`, and `ota.reload()` directly.
 
 ### Errors at startup
 
@@ -113,7 +124,7 @@ Errors that an error boundary catches only count if you pass them on from there:
 
 ```tsx
 componentDidCatch(error: Error) {
-  getOta().reportBootError(error.message); // same time limit
+  reportOtaBootError(error, getOta()); // same time limit
 }
 ```
 

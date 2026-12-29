@@ -253,12 +253,29 @@ function hashPackageNativeTree(pkgDir: string, platform: OtaPlatform): string {
   return digest.digest('hex');
 }
 
+function packageRootName(specifier: string): string {
+  if (specifier.startsWith('@')) {
+    const [scope, name] = specifier.split('/');
+    return scope && name ? `${scope}/${name}` : specifier;
+  }
+  return specifier.split('/')[0] ?? specifier;
+}
+
 function resolvePackageDir(pkgName: string, fromFile: string): string | null {
+  const req = createRequire(fromFile);
   try {
-    const req = createRequire(fromFile);
     const resolved = req.resolve(`${pkgName}/package.json`);
     return realpathSync(dirname(resolved));
   } catch {
+    const rootName = packageRootName(pkgName);
+    if (rootName !== pkgName) {
+      try {
+        const resolved = req.resolve(`${rootName}/package.json`);
+        return realpathSync(dirname(resolved));
+      } catch {
+        return null;
+      }
+    }
     return null;
   }
 }

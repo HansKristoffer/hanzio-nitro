@@ -13,6 +13,7 @@ import {
 import {
   decideCommand,
   fingerprintCommand,
+  initCommand,
   inspectCommand,
   keygenCommand,
   prReportCommand,
@@ -28,6 +29,7 @@ function printHelp(): void {
   console.log(`nitro-ota — Self-hosted OTA CLI for NitroUI
 
 Commands:
+  init           --app slug --base-url https://... --keys-dir dir [--initial-major n] [--channel ch] [--ios-store-url url] [--android-store-url url] [--no-preview-key] [--root dir]
   keygen         --out-dir dir [--key-id k1]
   fingerprint    --platform ios|android [--root dir] [--json]
   decide         --platform ios|android [--channel ch] [--base sha] [--head sha] [--impact-paths a,b] [--ota-only] [--root dir] [--json]
@@ -50,6 +52,31 @@ async function main(): Promise<void> {
     case 'help':
       printHelp();
       return;
+
+    case 'init': {
+      const app = strFlag(flags, 'app');
+      const baseUrl = strFlag(flags, 'base-url');
+      const keysDir = strFlag(flags, 'keys-dir');
+      if (!app) throw new Error('init: specify --app <slug>');
+      if (!baseUrl) throw new Error('init: specify --base-url <https://...>');
+      if (!keysDir) throw new Error('init: specify --keys-dir <dir> (outside the repo)');
+      const res = initCommand({
+        root,
+        app,
+        baseUrl,
+        keysDir,
+        channel: strFlag(flags, 'channel'),
+        productionChannel: strFlag(flags, 'production-channel'),
+        initialMajor: intFlag(flags, 'initial-major'),
+        iosStoreUrl: strFlag(flags, 'ios-store-url'),
+        androidStoreUrl: strFlag(flags, 'android-store-url'),
+        keyId: strFlag(flags, 'key-id'),
+        previewKeyId: strFlag(flags, 'preview-key-id'),
+        withPreviewKey: !boolFlag(flags, 'no-preview-key'),
+      });
+      console.log(JSON.stringify(res, null, 2));
+      return;
+    }
 
     case 'keygen': {
       const outDir = strFlag(flags, 'out-dir');

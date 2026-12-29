@@ -1,4 +1,5 @@
 export type { CommandRuntime } from './manifests';
+export { initCommand, type InitOptions, type InitResult } from './init';
 export {
   decideCommand,
   inspectCommand,

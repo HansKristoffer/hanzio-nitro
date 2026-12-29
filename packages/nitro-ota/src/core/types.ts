@@ -246,7 +246,8 @@ export type OtaPrBlockReason =
   | 'reverted-to-older-major'
   | 'retired-major'
   | 'shallow-git-history'
-  | 'bundle-or-config-error';
+  | 'bundle-or-config-error'
+  | 'manifest-fetch-error';
 
 export interface OtaPrPlatformReport {
   platform: OtaPlatform;

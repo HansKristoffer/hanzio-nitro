@@ -73,6 +73,18 @@ export {
   selectOtaAction,
 };
 
+export {
+  checkForOtaUpdate,
+  createOtaUpdater,
+  formatOtaVersionSuffix,
+  reportOtaBootError,
+  type OtaCheckOutcome,
+  type OtaPendingUpdate,
+  type OtaStoreUpdateRequirement,
+  type OtaUpdater,
+  type OtaUpdaterOptions,
+} from './updater';
+
 export type {
   OtaAvailableRelease,
   OtaCheckResult,

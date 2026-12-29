@@ -1,0 +1,211 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  checkForOtaUpdate,
+  createMockOta,
+  createOtaUpdater,
+  formatOtaVersionSuffix,
+  reportOtaBootError,
+  type OtaState,
+} from '../src/index';
+
+function makeState(overrides: Partial<OtaState> = {}): OtaState {
+  return {
+    version: '2.0',
+    major: 2,
+    activeSha256: null,
+    fingerprint: 'fp2',
+    channel: 'production',
+    defaultChannel: 'production',
+    allowDevMenu: false,
+    pinnedSha256: null,
+    installId: 'install-1',
+    launchStatus: 'embedded',
+    rolledBackSha256: null,
+    rolledBackVersion: null,
+    stagedTargetSha256: null,
+    ...overrides,
+  };
+}
+
+describe('OTA updater helpers', () => {
+  test('formatOtaVersionSuffix formats disabled, embedded, OTA, staging, and preview states', () => {
+    expect(formatOtaVersionSuffix(makeState({ launchStatus: 'disabled', major: 0 }))).toBe('');
+    expect(formatOtaVersionSuffix(makeState())).toBe(' · 2.0 embedded');
+    expect(
+      formatOtaVersionSuffix(makeState({ launchStatus: 'ok', version: '2.3', activeSha256: 'abc' })),
+    ).toBe(' · OTA 2.3');
+    expect(
+      formatOtaVersionSuffix(
+        makeState({ launchStatus: 'ok', version: '2.3', activeSha256: 'abc', channel: 'staging' }),
+      ),
+    ).toBe(' · OTA 2.3 · staging');
+    expect(
+      formatOtaVersionSuffix(
+        makeState({ launchStatus: 'ok', version: '2.pr-12.1', activeSha256: 'abc', channel: 'pr-12' }),
+      ),
+    ).toBe(' · OTA 2.pr-12.1');
+  });
+
+  test('reportOtaBootError forwards errors safely without throwing', () => {
+    const reasons: string[] = [];
+    reportOtaBootError(
+      new Error('first paint failed'),
+      createMockOta({ reportBootError: (reason) => reasons.push(reason) }),
+    );
+    expect(reasons).toEqual(['first paint failed']);
+
+    expect(() =>
+      reportOtaBootError(
+        'boom',
+        createMockOta({
+          reportBootError: () => {
+            throw new Error('native unavailable');
+          },
+        }),
+      ),
+    ).not.toThrow();
+  });
+
+  test('checkForOtaUpdate downloads optional updates, skips alreadyStaged, and reloads mandatory', async () => {
+    const downloaded: string[] = [];
+    let reloaded = 0;
+
+    const optionalOta = createMockOta({
+      getState: () => makeState(),
+      check: async () => ({
+        status: 'ota-available',
+        release: {
+          version: '2.1',
+          major: 2,
+          minor: 1,
+          gitSha: 'a'.repeat(40),
+          sha256: 'b'.repeat(64),
+          size: 42,
+          mandatory: false,
+          alreadyStaged: false,
+        },
+      }),
+      download: async (sha) => {
+        downloaded.push(sha);
+        return true;
+      },
+      reload: () => {
+        reloaded += 1;
+      },
+    });
+
+    expect(await checkForOtaUpdate(optionalOta)).toEqual({
+      kind: 'update-ready',
+      update: { kind: 'ota', version: '2.1', sha256: 'b'.repeat(64) },
+      alreadyStaged: false,
+    });
+    expect(downloaded).toEqual(['b'.repeat(64)]);
+    expect(reloaded).toBe(0);
+
+    const mandatoryStaged = createMockOta({
+      getState: () => makeState(),
+      check: async () => ({
+        status: 'ota-available',
+        release: {
+          version: '2.2',
+          major: 2,
+          minor: 2,
+          gitSha: 'a'.repeat(40),
+          sha256: 'c'.repeat(64),
+          size: 42,
+          mandatory: true,
+          alreadyStaged: true,
+        },
+      }),
+      download: async () => {
+        throw new Error('should not re-download when alreadyStaged');
+      },
+      reload: () => {
+        reloaded += 1;
+      },
+    });
+
+    expect(await checkForOtaUpdate(mandatoryStaged)).toEqual({ kind: 'reloading' });
+    expect(reloaded).toBe(1);
+  });
+
+  test('createOtaUpdater enforces cooldown, deduplicates prompts per release, and tracks storeUpdate', async () => {
+    let clock = 1_000;
+    let checkCalls = 0;
+    let mode: 'ota' | 'store' | 'up-to-date' = 'ota';
+    const prompts: string[] = [];
+    const storeUpdates: Array<number | null> = [];
+
+    const ota = createMockOta({
+      getState: () => makeState(),
+      check: async () => {
+        checkCalls += 1;
+        if (mode === 'store') {
+          return { status: 'store-update-required', minMajor: 3, storeUrl: 'https://apps.apple.com/app/id1' };
+        }
+        if (mode === 'up-to-date') return { status: 'up-to-date' };
+        return {
+          status: 'ota-available',
+          release: {
+            version: '2.1',
+            major: 2,
+            minor: 1,
+            gitSha: 'a'.repeat(40),
+            sha256: 'sha21',
+            size: 100,
+            mandatory: false,
+            alreadyStaged: checkCalls > 1,
+          },
+        };
+      },
+      download: async () => true,
+    });
+
+    const updater = createOtaUpdater({
+      ota,
+      recheckIntervalMs: 30_000,
+      now: () => clock,
+      onUpdateReady: (_reload, update) => {
+        prompts.push(update.kind === 'ota' ? update.sha256 : 'embedded');
+      },
+      onStoreUpdateChange: (req) => {
+        storeUpdates.push(req?.minMajor ?? null);
+      },
+    });
+
+    // First check downloads and prompts once.
+    await updater.check(true);
+    expect(checkCalls).toBe(1);
+    expect(prompts).toEqual(['sha21']);
+    expect(updater.getPendingUpdate()).toEqual({ kind: 'ota', version: '2.1', sha256: 'sha21' });
+
+    // Within cooldown: non-forced check is skipped.
+    clock += 5_000;
+    expect(await updater.check(false)).toBeNull();
+    expect(checkCalls).toBe(1);
+
+    // After cooldown: same release does not re-prompt.
+    clock += 30_000;
+    await updater.check(false);
+    expect(checkCalls).toBe(2);
+    expect(prompts).toEqual(['sha21']);
+
+    // Forced store update transitions state once.
+    mode = 'store';
+    clock += 30_000;
+    await updater.check(false);
+    expect(updater.getStoreUpdate()).toEqual({
+      minMajor: 3,
+      storeUrl: 'https://apps.apple.com/app/id1',
+    });
+    expect(storeUpdates).toEqual([3]);
+
+    // Clearing store update notifies once.
+    mode = 'up-to-date';
+    clock += 30_000;
+    await updater.check(false);
+    expect(updater.getStoreUpdate()).toBeNull();
+    expect(updater.getPendingUpdate()).toBeNull();
+    expect(storeUpdates).toEqual([3, null]);
+  });
+});

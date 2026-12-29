@@ -26,6 +26,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./react": "./src/react.ts",
     "./cli": "./src/cli/index.ts",
     "./package.json": "./package.json"
   },
@@ -50,10 +51,14 @@
   },
   "peerDependencies": {
     "nitro-core": ">=1.0.0-alpha.nightly.137",
-    "nitro-ui-runtime": ">=0.7.0"
+    "nitro-ui-runtime": ">=0.7.0",
+    "react": ">=19.0.0"
   },
   "peerDependenciesMeta": {
     "nitro-ui-runtime": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     }
   }
