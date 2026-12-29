@@ -23,6 +23,7 @@
 #include <HanzioUI/private/HybridHanzioSegmentedControlViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioActivityIndicatorViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioSwipeActionsViewSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioBarChartViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioUIToolsSpecSwift.hpp>
 
 namespace margelo::nitro::hanzio::ui::swift_bridge {
@@ -349,6 +350,20 @@ namespace margelo::nitro::hanzio::ui::swift_bridge {
   }
 
   std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioSwipeActionsView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSwipeActionsViewSpec_& value) {
+    return value;
+  }
+
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBarChartViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBarChartViewSpec_(void* NON_NULL pointer) {
+    return std::make_shared<margelo::nitro::hanzio::ui::HybridHanzioBarChartViewSpecSwift>(::HanzioUI::HybridHanzioBarChartViewSpec_cxx::fromUnsafe(pointer));
+  }
+
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBarChartViewSpec_(const std::shared_ptr<HybridObject>& value) {
+    auto wrapper = std::dynamic_pointer_cast<margelo::nitro::hanzio::ui::HybridHanzioBarChartViewSpecSwift>(value);
+    if (!wrapper) throw std::runtime_error("HybridHanzioBarChartViewSpec is not implemented in Swift");
+    return wrapper->getSwiftPart().toUnsafe();
+  }
+
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioBarChartView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBarChartViewSpec_& value) {
     return value;
   }
 

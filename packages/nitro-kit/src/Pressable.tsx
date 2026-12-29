@@ -1,6 +1,6 @@
 import type { ViewProps } from '@nucss/nitro-ui';
 import type { ViewRef } from 'nitro-ui-renderer';
-import { useEffect, useMemo, useRef, type Ref } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type Ref } from 'react';
 import { cn, isNitroRuntimeAvailable } from './runtime';
 
 type GestureRecognizerItem = NonNullable<ViewProps['gestureRecognizers']>[number];
@@ -60,7 +60,7 @@ export function Pressable({
   const onLongPressRef = useRef(onLongPress);
   const disabledRef = useRef(effectiveDisabled);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onPressRef.current = onPress;
     onLongPressRef.current = onLongPress;
     disabledRef.current = effectiveDisabled;
@@ -99,6 +99,15 @@ export function Pressable({
     }
     return list;
   }, [hasTap, hasLong, longPressDurationMs]);
+
+  useEffect(() => {
+    if (!recognizers) return;
+    return () => {
+      for (const gesture of recognizers) {
+        gesture.dispose();
+      }
+    };
+  }, [recognizers]);
 
   if (!isNitroRuntimeAvailable()) return null;
 

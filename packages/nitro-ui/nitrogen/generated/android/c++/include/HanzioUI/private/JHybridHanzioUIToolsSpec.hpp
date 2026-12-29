@@ -78,7 +78,10 @@ namespace margelo::nitro::hanzio::ui {
   public:
     // Methods
     void dismissKeyboard();
+    void warmRenderResources();
     void preloadSymbols(const jni::local_ref<jni::JArrayClass<JSymbolPreload>>& symbols);
+    void showToast(const jni::local_ref<jni::JString>& title, const jni::local_ref<jni::JString>& description, const jni::local_ref<jni::JString>& variant, jdouble durationMs, const jni::local_ref<jni::JString>& actionTitle, const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& onAction, const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& onDismiss);
+    void hideToast();
     void presentImageViewer(const jni::local_ref<jni::JArrayClass<jni::JString>>& urls, jdouble selectedIndex, const jni::local_ref<jni::JString>& title, const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& onDismiss);
 
   public:

@@ -71,6 +71,8 @@ namespace HanzioUI { class HybridHanzioActivityIndicatorViewSpec_cxx; }
 namespace HanzioUI { class HybridHanzioSwipeActionsViewSpec_cxx; }
 // Forward declaration of `SwipeAction` to properly resolve imports.
 namespace HanzioUI { class SwipeAction; }
+// Forward declaration of `HybridHanzioBarChartViewSpec_cxx` to properly resolve imports.
+namespace HanzioUI { class HybridHanzioBarChartViewSpec_cxx; }
 // Forward declaration of `HybridHanzioUIToolsSpec_cxx` to properly resolve imports.
 namespace HanzioUI { class HybridHanzioUIToolsSpec_cxx; }
 // Forward declaration of `SymbolPreload` to properly resolve imports.
@@ -112,6 +114,8 @@ namespace margelo::nitro::hanzio::ui { class HybridHanzioSegmentedControlViewSpe
 namespace margelo::nitro::hanzio::ui { class HybridHanzioActivityIndicatorViewSpecSwift; }
 // Forward declaration of `HybridHanzioSwipeActionsViewSpecSwift` to properly resolve imports.
 namespace margelo::nitro::hanzio::ui { class HybridHanzioSwipeActionsViewSpecSwift; }
+// Forward declaration of `HybridHanzioBarChartViewSpecSwift` to properly resolve imports.
+namespace margelo::nitro::hanzio::ui { class HybridHanzioBarChartViewSpecSwift; }
 // Forward declaration of `HybridHanzioUIToolsSpecSwift` to properly resolve imports.
 namespace margelo::nitro::hanzio::ui { class HybridHanzioUIToolsSpecSwift; }
 
@@ -272,6 +276,14 @@ namespace margelo::nitro::hanzio::ui::swift_bridge {
   std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSwipeActionsViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSwipeActionsViewSpec_(void* NON_NULL pointer);
   void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSwipeActionsViewSpec_(const std::shared_ptr<HybridObject>& value);
   std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioSwipeActionsView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSwipeActionsViewSpec_& value);
+  using std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBarChartViewSpec_ = std::shared_ptr<margelo::nitro::hanzio::ui::HybridHanzioBarChartViewSpecSwift>;
+  using std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioBarChartViewSpec_ = std::weak_ptr<margelo::nitro::hanzio::ui::HybridHanzioBarChartViewSpecSwift>;
+  inline std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioBarChartViewSpec_ weakify_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBarChartViewSpec_(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBarChartViewSpec_& value) {
+    return value;
+  }
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBarChartViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBarChartViewSpec_(void* NON_NULL pointer);
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBarChartViewSpec_(const std::shared_ptr<HybridObject>& value);
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioBarChartView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBarChartViewSpec_& value);
   using std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioUIToolsSpec_ = std::shared_ptr<margelo::nitro::hanzio::ui::HybridHanzioUIToolsSpecSwift>;
   using std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioUIToolsSpec_ = std::weak_ptr<margelo::nitro::hanzio::ui::HybridHanzioUIToolsSpecSwift>;
   inline std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioUIToolsSpec_ weakify_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioUIToolsSpec_(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioUIToolsSpec_& value) {

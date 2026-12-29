@@ -11,6 +11,7 @@ import {
 } from 'react';
 import type {
   HanzioActivityIndicatorView,
+  HanzioBarChartView,
   HanzioContextMenuView,
   HanzioDatePickerView,
   HanzioHeaderBar,
@@ -32,6 +33,7 @@ import type {
 
 export type {
   HanzioActivityIndicatorView,
+  HanzioBarChartView,
   HanzioContextMenuView,
   HanzioDatePickerView,
   HanzioHeaderBar,
@@ -287,6 +289,29 @@ export interface ActivityIndicatorViewProps extends SharedViewProps {
   color?: string;
 }
 
+export interface BarChartViewProps extends SharedViewProps {
+  /** Compact JSON payload `{ maxValue?: number, sections?: number, buckets: [{ segments: [{ value: number, color: string }] }] }`. */
+  dataJson: string;
+  /** Currently selected column index, or `-1` for none. */
+  selectedIndex?: number;
+  /** CSS color for horizontal gridlines. */
+  gridColor?: string;
+  /** CSS color for the dashed vertical selection rule. */
+  ruleColor?: string;
+  /** Fired when the user taps or drags across bars (`-1` when deselected). */
+  onSelectIndex?: (index: number) => void;
+}
+
+export interface ShowToastOptions {
+  title: string;
+  description?: string;
+  variant?: 'default' | 'success' | 'danger';
+  durationMs?: number;
+  actionTitle?: string;
+  onAction?: () => void;
+  onDismiss?: () => void;
+}
+
 export interface SwipeActionsViewProps extends SharedViewProps {
   actions: SwipeActionInput[];
   actionsBackground?: string;
@@ -360,6 +385,7 @@ declare module 'nitro-ui-renderer' {
     HanzioSwitchView: { view: HanzioSwitchView; props: SwitchViewProps };
     HanzioDatePickerView: { view: HanzioDatePickerView; props: InternalDatePickerHostProps };
     HanzioTextFieldView: { view: HanzioTextFieldView; props: TextFieldViewProps };
+    HanzioBarChartView: { view: HanzioBarChartView; props: BarChartViewProps };
   }
 }
 
@@ -377,6 +403,7 @@ let RefreshControlHost: ComponentType<RefreshControlViewProps & SharedViewProps>
 let SwitchHost: ComponentType<SwitchViewProps> | null = null;
 let DatePickerHost: ComponentType<InternalDatePickerHostProps> | null = null;
 let TextFieldHost: ComponentType<TextFieldViewProps> | null = null;
+let BarChartHost: ComponentType<BarChartViewProps> | null = null;
 let cachedTools: HanzioUITools | null | undefined;
 
 function getRenderer(): typeof import('nitro-ui-renderer') {
@@ -768,6 +795,34 @@ function getTextFieldHost(): ComponentType<TextFieldViewProps> | null {
   return TextFieldHost;
 }
 
+function getBarChartHost(): ComponentType<BarChartViewProps> | null {
+  if (BarChartHost) return BarChartHost;
+  if (!isNitroRuntime()) return null;
+  const { registerView, viewPropsSetters } = getRenderer();
+  const { HanzioBarChartView: NativeBarChart } = require('#nitro/HanzioBarChartView') as {
+    HanzioBarChartView: new () => HanzioBarChartView;
+  };
+  BarChartHost = registerView('HanzioBarChartView', () => new NativeBarChart(), {
+    ...viewPropsSetters,
+    dataJson: (view, v) => {
+      view.dataJson = v ?? '';
+    },
+    selectedIndex: (view, v) => {
+      view.selectedIndex = v ?? -1;
+    },
+    gridColor: (view, v) => {
+      view.gridColor = v ?? '';
+    },
+    ruleColor: (view, v) => {
+      view.ruleColor = v ?? '';
+    },
+    onSelectIndex: (view, cb) => {
+      view.setOnSelectIndex(cb);
+    },
+  }) as unknown as ComponentType<BarChartViewProps>;
+  return BarChartHost;
+}
+
 function getTools(): HanzioUITools | null {
   if (cachedTools !== undefined) return cachedTools;
   if (!isNitroRuntime()) {
@@ -942,12 +997,43 @@ export function SwipeActionsView({ actions, ...rest }: SwipeActionsViewProps) {
   return <Host actions={normalizeSwipeActions(actions)} {...rest} />;
 }
 
+export function BarChartView({ onSelectIndex, ...rest }: BarChartViewProps) {
+  const Host = getBarChartHost();
+  if (!Host) return null;
+  const latest = useRef(onSelectIndex);
+  useLayoutEffect(() => {
+    latest.current = onSelectIndex;
+  });
+  const stableSelect = useMemo(() => (index: number) => latest.current?.(index), []);
+  return <Host {...rest} onSelectIndex={stableSelect} />;
+}
+
 export function dismissKeyboard(): void {
   getTools()?.dismissKeyboard();
 }
 
+export function warmRenderResources(): void {
+  getTools()?.warmRenderResources();
+}
+
 export function preloadSymbols(symbols: SymbolPreload[]): void {
   getTools()?.preloadSymbols(symbols);
+}
+
+export function showToast(options: ShowToastOptions): void {
+  getTools()?.showToast(
+    options.title,
+    options.description ?? '',
+    options.variant ?? 'default',
+    options.durationMs ?? 3600,
+    options.actionTitle ?? '',
+    options.onAction,
+    options.onDismiss,
+  );
+}
+
+export function hideToast(): void {
+  getTools()?.hideToast();
 }
 
 export interface PresentImageViewerOptions {

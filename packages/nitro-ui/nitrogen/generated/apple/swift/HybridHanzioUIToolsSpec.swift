@@ -17,7 +17,10 @@ public protocol HybridHanzioUIToolsSpec_protocol: HybridHanzioUIToolsSpec_base, 
 
   // Methods
   func dismissKeyboard() throws -> Void
+  func warmRenderResources() throws -> Void
   func preloadSymbols(symbols: [SymbolPreload]) throws -> Void
+  func showToast(title: String, description: String, variant: String, durationMs: Double, actionTitle: String, onAction: (any Callback<(), Void>)?, onDismiss: (any Callback<(), Void>)?) throws -> Void
+  func hideToast() throws -> Void
   func presentImageViewer(urls: [String], selectedIndex: Double, title: String, onDismiss: (any Callback<(), Void>)?) throws -> Void
 
   // Static Properties

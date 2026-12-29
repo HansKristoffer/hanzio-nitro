@@ -108,6 +108,10 @@ final class HeaderBarView: UIView, UISearchResultsUpdating {
     didFinishExpand = true
     // NitroUI's List opts out, and would then start behind the bar and never collapse the title.
     scrollView.contentInsetAdjustmentBehavior = .automatic
+    controller?.setContentScrollView(scrollView, for: .top)
+    if #available(iOS 26.0, *) {
+      scrollView.topEdgeEffect.style = .soft
+    }
     scrollView.layoutIfNeeded()
     guard !scrollView.isDragging, scrollView.contentOffset.y <= 0 else { return }
     // Pulled down further than any title is high. The bar grows, and with it the inset.
