@@ -1,6 +1,6 @@
 {
   "name": "@hanskristoffer/nitro-video",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Inline hardware-accelerated native video HybridView (AVPlayerLayer on iOS, VideoView on Android) for NitroUI.",
   "type": "module",
   "license": "MIT",

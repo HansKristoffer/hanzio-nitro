@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.8.0...v0.9.0) (2026-12-29)
+
+
+### Features
+
+* **sync:** support native off-thread POST requests and async request descriptors ([fbc6332](https://github.com/HansKristoffer/hanzio-nitro/commit/fbc633286632bd5b3d585ee75f52ab982925e296))
+* **sync:** support native off-thread POST requests and async request descriptors ([573ab51](https://github.com/HansKristoffer/hanzio-nitro/commit/573ab51f58ca871d5968143d2b8cc72d9b70b539))
+* **ui,kit,blur:** add native TextArea, Slider, Popover, kit primitives, and interaction polish ([#28](https://github.com/HansKristoffer/hanzio-nitro/issues/28)) ([b97c1ba](https://github.com/HansKristoffer/hanzio-nitro/commit/b97c1ba3dad9016e233a4461cd62014d3ab418c8))
+
 ## [0.8.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.7.0...v0.8.0) (2026-12-29)
 
 

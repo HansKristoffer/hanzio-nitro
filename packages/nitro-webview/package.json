@@ -1,6 +1,6 @@
 {
   "name": "@hanskristoffer/nitro-webview",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Inline native WKWebView (iOS) and android.webkit.WebView (Android) HybridView for NitroUI with postMessage bridge and URL interception.",
   "type": "module",
   "license": "MIT",
