@@ -138,9 +138,36 @@ public final class HybridHanzioUIToolsSpec_cxx {
     }
   }
 
+  public final func warmRenderResources() -> bridge.Result_void {
+    do {
+      try __implementation.warmRenderResources()
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
   public final func preloadSymbols(symbols: [SymbolPreload]) -> bridge.Result_void {
     do {
       try __implementation.preloadSymbols(symbols: symbols)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func showToast(title: String, description: String, variant: String, durationMs: Double, actionTitle: String, onAction: (margelo.nitro.hanzio.ui.swift_bridge.Callback_void)?, onDismiss: (margelo.nitro.hanzio.ui.swift_bridge.Callback_void)?) -> bridge.Result_void {
+    do {
+      try __implementation.showToast(title: title, description: description, variant: variant, durationMs: durationMs, actionTitle: actionTitle, onAction: onAction.map { $0 }, onDismiss: onDismiss.map { $0 })
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func hideToast() -> bridge.Result_void {
+    do {
+      try __implementation.hideToast()
       return bridge.Result_void.withValue()
     } catch {
       return bridge.Result_void.withError(error.toCpp())

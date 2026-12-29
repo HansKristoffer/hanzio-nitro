@@ -37,7 +37,19 @@ abstract class HybridHanzioUIToolsSpec: HybridObject() {
 
   @DoNotStrip
   @Keep
+  abstract fun warmRenderResources(): Unit
+
+  @DoNotStrip
+  @Keep
   abstract fun preloadSymbols(symbols: Array<SymbolPreload>): Unit
+
+  @DoNotStrip
+  @Keep
+  abstract fun showToast(title: String, description: String, variant: String, durationMs: Double, actionTitle: String, onAction: Callback<() -> Unit>?, onDismiss: Callback<() -> Unit>?): Unit
+
+  @DoNotStrip
+  @Keep
+  abstract fun hideToast(): Unit
 
   @DoNotStrip
   @Keep

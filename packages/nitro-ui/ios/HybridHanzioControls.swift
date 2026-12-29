@@ -33,6 +33,7 @@ final class HybridHanzioSymbolIconView: HybridHanzioSymbolIconViewSpec {
     try super.init()
     view.contentMode = .scaleAspectFit
     view.layer.contentsGravity = .resizeAspect
+    view.tintAdjustmentMode = .normal
     view.isUserInteractionEnabled = false
   }
 
@@ -243,8 +244,17 @@ final class SegmentedControlHostView: UIView {
     var selectedAttrs: [NSAttributedString.Key: Any] = [.foregroundColor: selectedForeground]
     if fontSize > 0 {
       let base = CGFloat(fontSize)
-      normalAttrs[.font] = UIFont.systemFont(ofSize: base, weight: .regular)
-      selectedAttrs[.font] = UIFont.systemFont(ofSize: base, weight: .semibold)
+      let metrics = UIFontMetrics(forTextStyle: .subheadline)
+      let normalFont = metrics.scaledFont(
+        for: UIFont.systemFont(ofSize: base, weight: .regular),
+        maximumPointSize: base + 3
+      )
+      let selectedFont = metrics.scaledFont(
+        for: UIFont.systemFont(ofSize: base, weight: .semibold),
+        maximumPointSize: base + 3
+      )
+      normalAttrs[.font] = normalFont
+      selectedAttrs[.font] = selectedFont
     }
     control.setTitleTextAttributes(normalAttrs, for: .normal)
     control.setTitleTextAttributes(selectedAttrs, for: .selected)
@@ -323,6 +333,17 @@ final class ActivityIndicatorHostView: UIView {
 
   required init?(coder: NSCoder) {
     fatalError("init(coder:) has not been implemented")
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    let minSide = min(bounds.width, bounds.height)
+    if minSide > 0 && minSide < 20 {
+      let scale = max(0.5, minSide / 20.0)
+      spinner.transform = CGAffineTransform(scaleX: scale, y: scale)
+    } else if spinner.transform != .identity {
+      spinner.transform = .identity
+    }
   }
 
   override func didMoveToWindow() {

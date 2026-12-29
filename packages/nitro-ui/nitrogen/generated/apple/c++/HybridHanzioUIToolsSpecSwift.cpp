@@ -27,8 +27,29 @@ namespace margelo::nitro::hanzio::ui {
     }
   }
 
+  void HybridHanzioUIToolsSpecSwift::warmRenderResources() {
+    auto __result = _swiftPart.warmRenderResources();
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
   void HybridHanzioUIToolsSpecSwift::preloadSymbols(const swift::Array<::HanzioUI::SymbolPreload>& symbols) {
     auto __result = _swiftPart.preloadSymbols(symbols);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
+  void HybridHanzioUIToolsSpecSwift::showToast(const swift::String& title, const swift::String& description, const swift::String& variant, double durationMs, const swift::String& actionTitle, const swift::Optional<Callback<void()>>& onAction, const swift::Optional<Callback<void()>>& onDismiss) {
+    auto __result = _swiftPart.showToast(title, description, variant, durationMs, actionTitle, onAction, onDismiss);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
+  void HybridHanzioUIToolsSpecSwift::hideToast() {
+    auto __result = _swiftPart.hideToast();
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());
     }
@@ -54,7 +75,10 @@ namespace margelo::nitro::hanzio::ui {
   const std::shared_ptr<const HybridClass>& HybridHanzioUIToolsSpecSwift::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerHybridMethod("dismissKeyboard", &HybridHanzioUIToolsSpecSwift::dismissKeyboard);
+      clazz.registerHybridMethod("warmRenderResources", &HybridHanzioUIToolsSpecSwift::warmRenderResources);
       clazz.registerHybridMethod("preloadSymbols", &HybridHanzioUIToolsSpecSwift::preloadSymbols);
+      clazz.registerHybridMethod("showToast", &HybridHanzioUIToolsSpecSwift::showToast);
+      clazz.registerHybridMethod("hideToast", &HybridHanzioUIToolsSpecSwift::hideToast);
       clazz.registerHybridMethod("presentImageViewer", &HybridHanzioUIToolsSpecSwift::presentImageViewer);
       clazz.registerHybridConstructor(&HybridHanzioUIToolsSpecSwift::constructor);
     });

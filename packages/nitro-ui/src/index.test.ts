@@ -1,11 +1,13 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 import {
   ActivityIndicatorView,
+  BarChartView,
   ContextMenuView,
   DatePickerView,
   dismissKeyboard,
   HeaderBar,
   HeaderButtons,
+  hideToast,
   MenuButton,
   ModalScreen,
   normalizeHeaderButtons,
@@ -15,10 +17,12 @@ import {
   presentImageViewer,
   RefreshControlView,
   SegmentedControlView,
+  showToast,
   SwipeActionsView,
   SwitchView,
   SymbolIconView,
   TextFieldView,
+  warmRenderResources,
 } from './index';
 
 describe('@hanskristoffer/nitro-ui', () => {
@@ -36,6 +40,7 @@ describe('@hanskristoffer/nitro-ui', () => {
     expect(SwitchView({ value: true })).toBeNull();
     expect(DatePickerView({ value: new Date(0) })).toBeNull();
     expect(TextFieldView({ value: '' })).toBeNull();
+    expect(BarChartView({ dataJson: '{}' })).toBeNull();
   });
 
   test('normalizes menu items and swipe actions with safe defaults', () => {
@@ -106,7 +111,10 @@ describe('@hanskristoffer/nitro-ui', () => {
   test('utility helpers no-op cleanly outside native host', () => {
     let dismissed = false;
     dismissKeyboard();
+    warmRenderResources();
     preloadSymbols([{ name: 'flame.fill', size: 20, color: '#ff6600' }]);
+    showToast({ title: 'Saved', variant: 'success' });
+    hideToast();
     presentImageViewer({
       urls: ['https://example.com/a.jpg'],
       onDismiss: () => {

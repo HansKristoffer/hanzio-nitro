@@ -70,5 +70,6 @@
 #include <HanzioUI/private/HybridHanzioActivityIndicatorViewSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/HybridHanzioSwipeActionsViewSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/SwipeAction-Swift.hpp>
+#include <HanzioUI/private/HybridHanzioBarChartViewSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/HybridHanzioUIToolsSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/SymbolPreload-Swift.hpp>

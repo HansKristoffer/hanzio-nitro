@@ -15,6 +15,20 @@
         "language": "swift"
       }
     },
+    "HanzioBarChartView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioBarChartView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioBarChartView"
+        },
+        "language": "swift"
+      }
+    },
     "HanzioContextMenuView": {
       "android": {
         "implementation": {

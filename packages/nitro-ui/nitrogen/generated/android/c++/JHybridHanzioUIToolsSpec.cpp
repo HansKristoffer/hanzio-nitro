@@ -33,7 +33,10 @@ namespace margelo::nitro::hanzio::ui {
   const std::shared_ptr<const HybridClass>& JHybridHanzioUIToolsSpec::Class::get() {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerHybridMethod("dismissKeyboard", &JHybridHanzioUIToolsSpec::dismissKeyboard);
+      clazz.registerHybridMethod("warmRenderResources", &JHybridHanzioUIToolsSpec::warmRenderResources);
       clazz.registerHybridMethod("preloadSymbols", &JHybridHanzioUIToolsSpec::preloadSymbols);
+      clazz.registerHybridMethod("showToast", &JHybridHanzioUIToolsSpec::showToast);
+      clazz.registerHybridMethod("hideToast", &JHybridHanzioUIToolsSpec::hideToast);
       clazz.registerHybridMethod("presentImageViewer", &JHybridHanzioUIToolsSpec::presentImageViewer);
       clazz.registerHybridConstructor(&JHybridHanzioUIToolsSpec::constructor);
     });
@@ -81,9 +84,21 @@ namespace margelo::nitro::hanzio::ui {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void()>("dismissKeyboard");
     __method(_javaPart, CxxPart::getClass());
   }
+  void JHybridHanzioUIToolsSpec::warmRenderResources() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void()>("warmRenderResources");
+    __method(_javaPart, CxxPart::getClass());
+  }
   void JHybridHanzioUIToolsSpec::preloadSymbols(const jni::local_ref<jni::JArrayClass<JSymbolPreload>>& symbols) {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JArrayClass<JSymbolPreload>> /* symbols */)>("preloadSymbols");
     __method(_javaPart, CxxPart::getClass(), symbols);
+  }
+  void JHybridHanzioUIToolsSpec::showToast(const jni::local_ref<jni::JString>& title, const jni::local_ref<jni::JString>& description, const jni::local_ref<jni::JString>& variant, jdouble durationMs, const jni::local_ref<jni::JString>& actionTitle, const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& onAction, const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& onDismiss) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JString> /* title */, jni::alias_ref<jni::JString> /* description */, jni::alias_ref<jni::JString> /* variant */, jdouble /* durationMs */, jni::alias_ref<jni::JString> /* actionTitle */, jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>> /* onAction */, jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>> /* onDismiss */)>("showToast");
+    __method(_javaPart, CxxPart::getClass(), title, description, variant, durationMs, actionTitle, onAction, onDismiss);
+  }
+  void JHybridHanzioUIToolsSpec::hideToast() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void()>("hideToast");
+    __method(_javaPart, CxxPart::getClass());
   }
   void JHybridHanzioUIToolsSpec::presentImageViewer(const jni::local_ref<jni::JArrayClass<jni::JString>>& urls, jdouble selectedIndex, const jni::local_ref<jni::JString>& title, const jni::local_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>>& onDismiss) {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<jni::JArrayClass<jni::JString>> /* urls */, jdouble /* selectedIndex */, jni::alias_ref<jni::JString> /* title */, jni::alias_ref<JOptional<JCallback<margelo::nitro::hanzio::ui::JCallback_void::JavaPart>>> /* onDismiss */)>("presentImageViewer");

@@ -20,6 +20,7 @@ target_sources(HanzioUI PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void_std__string_std__string.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHeaderButton.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridHanzioActivityIndicatorViewSpec.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridHanzioBarChartViewSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridHanzioContextMenuViewSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridHanzioDatePickerViewSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridHanzioHeaderBarSpec.cpp"

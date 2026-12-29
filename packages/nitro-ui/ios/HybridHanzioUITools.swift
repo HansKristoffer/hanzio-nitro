@@ -14,9 +14,69 @@ final class HybridHanzioUITools: HybridHanzioUIToolsSpec {
     }
   }
 
+  func warmRenderResources() throws {
+    DispatchQueue.global(qos: .userInitiated).async {
+      let paragraph = NSMutableParagraphStyle()
+      paragraph.minimumLineHeight = 22
+      paragraph.maximumLineHeight = 22
+      let bounds = CGSize(width: 320, height: CGFloat.greatestFiniteMagnitude)
+      for weight in [UIFont.Weight.regular, .medium, .semibold, .bold] {
+        let text = NSAttributedString(
+          string: "Ag",
+          attributes: [
+            .font: UIFont.systemFont(ofSize: 16, weight: weight),
+            .paragraphStyle: paragraph,
+          ]
+        )
+        _ = text.boundingRect(
+          with: bounds,
+          options: [.usesLineFragmentOrigin, .usesFontLeading],
+          context: nil
+        )
+      }
+      let config = UIImage.SymbolConfiguration(pointSize: 14, weight: .regular)
+      guard let symbol = UIImage(systemName: "checkmark.circle", withConfiguration: config) else {
+        return
+      }
+      let format = UIGraphicsImageRendererFormat()
+      format.opaque = false
+      _ = UIGraphicsImageRenderer(size: symbol.size, format: format).image { _ in
+        symbol.withTintColor(.black, renderingMode: .alwaysOriginal).draw(at: .zero)
+      }
+    }
+  }
+
   func preloadSymbols(symbols: [SymbolPreload]) throws {
     DispatchQueue.main.async {
       HybridHanzioSymbolIconView.preload(symbols)
+    }
+  }
+
+  func showToast(
+    title: String,
+    description: String,
+    variant: String,
+    durationMs: Double,
+    actionTitle: String,
+    onAction: (any Callback<(), Void>)?,
+    onDismiss: (any Callback<(), Void>)?
+  ) throws {
+    DispatchQueue.main.async {
+      HanzioToastView.show(
+        title: title,
+        description: description,
+        variant: variant,
+        durationMs: durationMs,
+        actionTitle: actionTitle,
+        onAction: onAction,
+        onDismiss: onDismiss
+      )
+    }
+  }
+
+  func hideToast() throws {
+    DispatchQueue.main.async {
+      HanzioToastView.hide()
     }
   }
 

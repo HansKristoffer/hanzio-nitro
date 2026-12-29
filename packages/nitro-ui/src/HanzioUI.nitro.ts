@@ -14,6 +14,7 @@ export * from '#nitro/HanzioRefreshControlView';
 export * from '#nitro/HanzioSwitchView';
 export * from '#nitro/HanzioDatePickerView';
 export * from '#nitro/HanzioTextFieldView';
+export * from '#nitro/HanzioBarChartView';
 export * from '#nitro/HanzioUITools';
 
 export interface MenuItem {
@@ -235,13 +236,36 @@ export declare class HanzioSwipeActionsView extends View {
   setOnAction(listener?: (id: string) => void): void;
 }
 
-/** Native UIKit utilities: off-main-thread SF Symbol preloading, keyboard dismissal, and full-screen image viewer. */
+/** Native interactive bar / stacked-bar chart (`SwiftUI Charts` on iOS, zero-allocation `Canvas` on Android). */
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioBarChartView' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioBarChartView' } })
+export declare class HanzioBarChartView extends View {
+  public constructor();
+  dataJson: string;
+  selectedIndex: number;
+  gridColor: string;
+  ruleColor: string;
+  setOnSelectIndex(listener?: (index: number) => void): void;
+}
+
+/** Native UIKit/Android utilities: render warmup, SF Symbol preloading, native glass toast, keyboard dismissal, and image viewer. */
 @iOS({ language: 'swift', implementation: { className: 'HybridHanzioUITools' } })
 @Android({ language: 'kotlin', implementation: { className: 'HybridHanzioUITools' } })
 export declare class HanzioUITools extends HybridObject {
   public constructor();
   dismissKeyboard(): void;
+  warmRenderResources(): void;
   preloadSymbols(symbols: SymbolPreload[]): void;
+  showToast(
+    title: string,
+    description: string,
+    variant: string,
+    durationMs: number,
+    actionTitle: string,
+    onAction?: () => void,
+    onDismiss?: () => void,
+  ): void;
+  hideToast(): void;
   presentImageViewer(
     urls: string[],
     selectedIndex: number,

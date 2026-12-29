@@ -60,13 +60,17 @@ class HybridHanzioSwitchView private constructor(
   override var value: Boolean = false
     set(value) {
       field = value
-      if (control.isChecked != value) control.isChecked = value
+      if (control.isChecked != value) {
+        control.isChecked = value
+        if (!control.isLaidOut) control.jumpDrawablesToCurrentState()
+      }
     }
 
   override var disabled: Boolean = false
     set(value) {
       field = value
       control.isEnabled = !value
+      control.alpha = if (value) 0.5f else 1f
     }
 
   override var tintColor: String = ""

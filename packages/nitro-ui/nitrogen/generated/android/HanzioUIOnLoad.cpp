@@ -25,6 +25,7 @@
 #include <HanzioUI/private/JHybridHanzioSegmentedControlViewSpec.hpp>
 #include <HanzioUI/private/JHybridHanzioActivityIndicatorViewSpec.hpp>
 #include <HanzioUI/private/JHybridHanzioSwipeActionsViewSpec.hpp>
+#include <HanzioUI/private/JHybridHanzioBarChartViewSpec.hpp>
 #include <HanzioUI/private/JHybridHanzioUIToolsSpec.hpp>
 
 namespace margelo::nitro::hanzio::ui {
@@ -47,6 +48,7 @@ namespace margelo::nitro::hanzio::ui {
     margelo::nitro::hanzio::ui::JHybridHanzioSegmentedControlViewSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::ui::JHybridHanzioActivityIndicatorViewSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::ui::JHybridHanzioSwipeActionsViewSpec::CxxPart::registerNatives();
+    margelo::nitro::hanzio::ui::JHybridHanzioBarChartViewSpec::CxxPart::registerNatives();
     margelo::nitro::hanzio::ui::JHybridHanzioUIToolsSpec::CxxPart::registerNatives();
 
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioModalScreen", JHybridHanzioModalScreenSpec::Class::get());
@@ -62,6 +64,7 @@ namespace margelo::nitro::hanzio::ui {
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSegmentedControlView", JHybridHanzioSegmentedControlViewSpec::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioActivityIndicatorView", JHybridHanzioActivityIndicatorViewSpec::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSwipeActionsView", JHybridHanzioSwipeActionsViewSpec::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioBarChartView", JHybridHanzioBarChartViewSpec::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioUITools", JHybridHanzioUIToolsSpec::Class::get());
   }
 }

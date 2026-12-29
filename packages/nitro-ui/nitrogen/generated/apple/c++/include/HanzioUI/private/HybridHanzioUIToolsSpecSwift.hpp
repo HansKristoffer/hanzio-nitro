@@ -58,7 +58,10 @@ namespace margelo::nitro::hanzio::ui {
     // Properties
     // Methods
     void dismissKeyboard();
+    void warmRenderResources();
     void preloadSymbols(const swift::Array<::HanzioUI::SymbolPreload>& symbols);
+    void showToast(const swift::String& title, const swift::String& description, const swift::String& variant, double durationMs, const swift::String& actionTitle, const swift::Optional<Callback<void()>>& onAction, const swift::Optional<Callback<void()>>& onDismiss);
+    void hideToast();
     void presentImageViewer(const swift::Array<swift::String>& urls, double selectedIndex, const swift::String& title, const swift::Optional<Callback<void()>>& onDismiss);
     // Constructor
     static ::HanzioUI::HybridHanzioUIToolsSpec_cxx constructor();
