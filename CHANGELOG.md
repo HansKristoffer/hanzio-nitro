@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.5.0...v0.6.0) (2026-12-29)
+
+
+### Features
+
+* **ui,kit,device:** untitled menu sections, button role default, and startup/haptics perf ([#22](https://github.com/HansKristoffer/hanzio-nitro/issues/22)) ([b6dc751](https://github.com/HansKristoffer/hanzio-nitro/commit/b6dc7514a2b25099c103e7b7546db240ddb72ff8))
+
 ## [0.5.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.4.0...v0.5.0) (2026-12-28)
 
 
