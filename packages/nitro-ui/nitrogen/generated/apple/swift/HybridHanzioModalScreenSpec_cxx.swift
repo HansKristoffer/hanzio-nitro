@@ -166,6 +166,15 @@ public final class HybridHanzioModalScreenSpec_cxx: HybridViewSpec_cxx {
     __implementation.showGrabber = showGrabber
   }
 
+  public final func getSheetBackgroundColor() -> String {
+    let value = __implementation.sheetBackgroundColor
+    return value
+  }
+
+  public final func setSheetBackgroundColor(sheetBackgroundColor: String) -> Void {
+    __implementation.sheetBackgroundColor = sheetBackgroundColor
+  }
+
   // Methods
 
   public final func setOnDismiss(listener: (margelo.nitro.hanzio.ui.swift_bridge.Callback_void)?) -> bridge.Result_void {

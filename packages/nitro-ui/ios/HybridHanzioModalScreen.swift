@@ -45,6 +45,14 @@ final class HybridHanzioModalScreen: HybridHanzioModalScreenSpec {
     }
   }
 
+  var sheetBackgroundColor = "" {
+    didSet {
+      guard sheetBackgroundColor != oldValue else { return }
+      container.backgroundColorCss = sheetBackgroundColor
+      container.applyBackgroundColor()
+    }
+  }
+
   override init() throws {
     let content = try HybridViewController()
     viewController = content
@@ -94,6 +102,7 @@ private final class ModalScreenController: UIViewController, UIAdaptivePresentat
   var presentation = "formSheet"
   var detentFractions: [Double] = []
   var showGrabber = true
+  var backgroundColorCss = ""
   var onDismiss: (any Callback<(), Void>)?
   var wantsPresented = false
   private var notifiedDismiss = false
@@ -109,12 +118,30 @@ private final class ModalScreenController: UIViewController, UIAdaptivePresentat
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    view.backgroundColor = .systemBackground
+    applyBackgroundColor()
     addChild(content)
     content.view.frame = view.bounds
     content.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     view.addSubview(content.view)
     content.didMove(toParent: self)
+  }
+
+  func applyBackgroundColor() {
+    guard isViewLoaded else { return }
+    if let custom = hanzioCssColor(backgroundColorCss) {
+      view.backgroundColor = custom
+      return
+    }
+    if presentation == "fullScreenModal" {
+      view.backgroundColor = .systemBackground
+      return
+    }
+    // On iOS 26+, leave sheet background clear so UIKit's native Liquid Glass sheet material shows through.
+    if #available(iOS 26.0, *) {
+      view.backgroundColor = .clear
+    } else {
+      view.backgroundColor = .systemBackground
+    }
   }
 
   func presentWhenIdle() {

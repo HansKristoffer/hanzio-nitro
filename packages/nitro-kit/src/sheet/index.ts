@@ -4,6 +4,7 @@ export {
   DISMISS_HEIGHT_RATIO,
   DISMISS_VELOCITY_Y,
   rubberBandOffset,
+  sheetDismissDuration,
   shouldDismissSheet,
   shouldDragSheet,
 } from './physics';

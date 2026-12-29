@@ -63,6 +63,8 @@ namespace margelo::nitro::hanzio::ui {
     void setDetents(const swift::Array<double>& detents);
     bool getShowGrabber();
     void setShowGrabber(bool showGrabber);
+    swift::String getSheetBackgroundColor();
+    void setSheetBackgroundColor(const swift::String& sheetBackgroundColor);
     // Methods
     void setOnDismiss(const swift::Optional<Callback<void()>>& listener);
     void dismiss();

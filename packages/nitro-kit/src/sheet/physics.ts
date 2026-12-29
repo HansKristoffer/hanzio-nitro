@@ -39,3 +39,14 @@ export function shouldDismissSheet(dy: number, velocityY: number, panelHeight: n
   const threshold = Math.min(DISMISS_DISTANCE_MAX, Math.max(72, panelHeight * DISMISS_HEIGHT_RATIO));
   return dy >= threshold;
 }
+
+/**
+ * Computes a velocity-aware exit duration (seconds) so fast flicks continue out without feeling
+ * sticky, while slow drags and backdrop taps exit cleanly.
+ */
+export function sheetDismissDuration(remainingDistance: number, velocityY = 0): number {
+  const dist = Math.max(40, Number.isFinite(remainingDistance) ? remainingDistance : 360);
+  const vy = Number.isFinite(velocityY) ? Math.max(0, velocityY) : 0;
+  if (vy <= 100) return 0.2;
+  return Math.max(0.1, Math.min(0.2, dist / vy));
+}

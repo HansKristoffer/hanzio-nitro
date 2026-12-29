@@ -152,6 +152,15 @@ public final class HybridHanzioTextFieldViewSpec_cxx: HybridViewSpec_cxx {
     __implementation.placeholder = placeholder
   }
 
+  public final func getPlaceholderColor() -> String {
+    let value = __implementation.placeholderColor
+    return value
+  }
+
+  public final func setPlaceholderColor(placeholderColor: String) -> Void {
+    __implementation.placeholderColor = placeholderColor
+  }
+
   public final func getSecure() -> Bool {
     let value = __implementation.secure
     return value
@@ -233,6 +242,24 @@ public final class HybridHanzioTextFieldViewSpec_cxx: HybridViewSpec_cxx {
     __implementation.textColor = textColor
   }
 
+  public final func getMaxLength() -> Double {
+    let value = __implementation.maxLength
+    return value
+  }
+
+  public final func setMaxLength(maxLength: Double) -> Void {
+    __implementation.maxLength = maxLength
+  }
+
+  public final func getClearButtonMode() -> String {
+    let value = __implementation.clearButtonMode
+    return value
+  }
+
+  public final func setClearButtonMode(clearButtonMode: String) -> Void {
+    __implementation.clearButtonMode = clearButtonMode
+  }
+
   public final func getAccessibilityTitle() -> String {
     let value = __implementation.accessibilityTitle
     return value
@@ -262,9 +289,36 @@ public final class HybridHanzioTextFieldViewSpec_cxx: HybridViewSpec_cxx {
     }
   }
 
+  public final func setOnFocus(listener: (margelo.nitro.hanzio.ui.swift_bridge.Callback_void)?) -> bridge.Result_void {
+    do {
+      try __implementation.setOnFocus(listener: listener.map { $0 })
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func setOnBlur(listener: (margelo.nitro.hanzio.ui.swift_bridge.Callback_void)?) -> bridge.Result_void {
+    do {
+      try __implementation.setOnBlur(listener: listener.map { $0 })
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
   public final func focus() -> bridge.Result_void {
     do {
       try __implementation.focus()
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func blur() -> bridge.Result_void {
+    do {
+      try __implementation.blur()
       return bridge.Result_void.withValue()
     } catch {
       return bridge.Result_void.withError(error.toCpp())

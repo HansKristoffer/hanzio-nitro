@@ -2,18 +2,24 @@ package com.margelo.nitro.hanzio.ui
 
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.PathInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.FrameLayout
@@ -29,6 +35,7 @@ import com.margelo.nitro.renderer.NativeView
 import com.margelo.nitro.renderer.ViewOperations
 import com.margelo.nitro.renderer.ViewState
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private val warned = mutableSetOf<String>()
 
@@ -37,10 +44,89 @@ internal fun warnUnsupported(name: String, effect: String) {
   if (warned.add(name)) Log.w("HanzioUI", "$name is not supported on Android yet and $effect")
 }
 
-internal fun parseColorOrNull(raw: String): Int? {
-  if (raw.isBlank()) return null
+internal fun isReduceMotionEnabled(context: Context = AndroidHost.context): Boolean {
   return try {
-    Color.parseColor(raw.trim())
+    Settings.Global.getFloat(
+      context.contentResolver,
+      Settings.Global.ANIMATOR_DURATION_SCALE,
+      1f,
+    ) == 0f
+  } catch (_: Throwable) {
+    false
+  }
+}
+
+/**
+ * Parses CSS color strings into Android ARGB integers.
+ * Supports `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa` (CSS byte order, unlike `Color.parseColor`
+ * which treats 8-digit hex as `#AARRGGBB`), `rgb(...)`, `rgba(...)`, and Android named colors.
+ */
+internal fun parseColorOrNull(raw: String): Int? {
+  val trimmed = raw.trim()
+  if (trimmed.isEmpty()) return null
+
+  if (trimmed.startsWith("#")) {
+    val hex = trimmed.substring(1)
+    return when (hex.length) {
+      3 -> {
+        val v = hex.toLongOrNull(16) ?: return null
+        val r = (((v shr 8) and 0xF) * 17).toInt()
+        val g = (((v shr 4) and 0xF) * 17).toInt()
+        val b = ((v and 0xF) * 17).toInt()
+        Color.argb(255, r, g, b)
+      }
+      4 -> {
+        val v = hex.toLongOrNull(16) ?: return null
+        val r = (((v shr 12) and 0xF) * 17).toInt()
+        val g = (((v shr 8) and 0xF) * 17).toInt()
+        val b = (((v shr 4) and 0xF) * 17).toInt()
+        val a = ((v and 0xF) * 17).toInt()
+        Color.argb(a, r, g, b)
+      }
+      6 -> {
+        val v = hex.toLongOrNull(16) ?: return null
+        val r = ((v shr 16) and 0xFF).toInt()
+        val g = ((v shr 8) and 0xFF).toInt()
+        val b = (v and 0xFF).toInt()
+        Color.argb(255, r, g, b)
+      }
+      8 -> {
+        val v = hex.toLongOrNull(16) ?: return null
+        val r = ((v shr 24) and 0xFF).toInt()
+        val g = ((v shr 16) and 0xFF).toInt()
+        val b = ((v shr 8) and 0xFF).toInt()
+        val a = (v and 0xFF).toInt()
+        Color.argb(a, r, g, b)
+      }
+      else -> null
+    }
+  }
+
+  val lower = trimmed.lowercase()
+  if ((lower.startsWith("rgb(") || lower.startsWith("rgba(")) && lower.endsWith(")")) {
+    val open = lower.indexOf('(')
+    val inner = lower.substring(open + 1, lower.length - 1)
+    val parts = inner.split(Regex("[,\\s/]+")).filter { it.isNotEmpty() }
+    if (parts.size < 3 || parts.size > 4) return null
+    val r = parts[0].toDoubleOrNull()?.roundToInt()?.coerceIn(0, 255) ?: return null
+    val g = parts[1].toDoubleOrNull()?.roundToInt()?.coerceIn(0, 255) ?: return null
+    val b = parts[2].toDoubleOrNull()?.roundToInt()?.coerceIn(0, 255) ?: return null
+    val a = if (parts.size == 4) {
+      val rawAlpha = parts[3]
+      val parsed = if (rawAlpha.endsWith("%")) {
+        rawAlpha.dropLast(1).toDoubleOrNull()?.div(100.0)
+      } else {
+        rawAlpha.toDoubleOrNull()
+      } ?: return null
+      (parsed * 255.0).roundToInt().coerceIn(0, 255)
+    } else {
+      255
+    }
+    return Color.argb(a, r, g, b)
+  }
+
+  return try {
+    Color.parseColor(trimmed)
   } catch (_: Throwable) {
     null
   }
@@ -54,6 +140,7 @@ class HybridHanzioModalScreen private constructor(
   override var presentation: String = "formSheet"
   override var detents: DoubleArray = DoubleArray(0)
   override var showGrabber: Boolean = true
+  override var sheetBackgroundColor: String = ""
   private var onDismiss: Callback<() -> Unit>? = null
 
   init {
@@ -181,6 +268,8 @@ class HybridHanzioSymbolIconView private constructor(
 }
 
 class HybridHanzioSegmentedControlView private constructor(
+  private val container: FrameLayout,
+  private val indicator: View,
   private val row: LinearLayout,
   override val nativeState: ViewState,
 ) : HybridHanzioSegmentedControlViewSpec(), NativeView, ViewOperations by nativeState {
@@ -195,9 +284,28 @@ class HybridHanzioSegmentedControlView private constructor(
   override var appearance: String = "light"
   private var onSelectionChange: Callback<(index: Double) -> Unit>? = null
 
+  private var renderedLabels: List<String> = emptyList()
+  private var renderedApportions = false
+  private var lastAnimatedIndex = -1
+  private val segmentViews = mutableListOf<TextView>()
+
   init {
     nativeState.bind(this)
+    val density = container.resources.displayMetrics.density
+    val pad = (4f * density).toInt()
+    container.setPadding(pad, pad, pad, pad)
     row.orientation = LinearLayout.HORIZONTAL
+    container.addView(indicator, FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT))
+    container.addView(
+      row,
+      FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams.MATCH_PARENT,
+        FrameLayout.LayoutParams.MATCH_PARENT,
+      ),
+    )
+    row.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+      positionIndicator(animated = false)
+    }
   }
 
   override fun setOnSelectionChange(listener: Callback<(index: Double) -> Unit>?) {
@@ -205,57 +313,122 @@ class HybridHanzioSegmentedControlView private constructor(
   }
 
   override fun afterUpdate() {
-    val density = row.resources.displayMetrics.density
-    val pad = (4f * density).toInt()
-    row.setPadding(pad, pad, pad, pad)
-    row.removeAllViews()
+    nativeState.afterUpdate()
+    val density = container.resources.displayMetrics.density
     val trackBg = parseColorOrNull(trackColor)
       ?: if (appearance == "dark") 0xFF272B2F.toInt() else 0xFFE6E3E5.toInt()
-    row.background = GradientDrawable().apply {
+    container.background = GradientDrawable().apply {
       setColor(trackBg)
       cornerRadius = 999f * density
     }
-    val activeIdx = selectedIndex.toInt()
     val selBg = parseColorOrNull(selectedColor)
       ?: if (appearance == "dark") 0xFF454B52.toInt() else Color.WHITE
-    val activeFg = parseColorOrNull(textColor)
-      ?: if (appearance == "dark") 0xFFEDEDEE.toInt() else 0xFF2B292A.toInt()
-    val mutedFg = parseColorOrNull(mutedColor)
-      ?: if (appearance == "dark") 0xFFA4A8AF.toInt() else 0xFF6F6C6E.toInt()
+    indicator.background = GradientDrawable().apply {
+      setColor(selBg)
+      cornerRadius = 999f * density
+    }
 
-    labels.forEachIndexed { idx, label ->
-      val isActive = idx == activeIdx
+    val nextLabels = labels.toList()
+    if (nextLabels != renderedLabels || apportionsSegmentWidthsByContent != renderedApportions) {
+      renderedLabels = nextLabels
+      renderedApportions = apportionsSegmentWidthsByContent
+      rebuildSegments()
+      lastAnimatedIndex = -1
+    }
+
+    updateSegmentStyles()
+    val activeIdx = selectedIndex.toInt()
+    val shouldAnimate = lastAnimatedIndex != -1 && lastAnimatedIndex != activeIdx && row.isLaidOut
+    positionIndicator(animated = shouldAnimate)
+    lastAnimatedIndex = activeIdx
+  }
+
+  private fun rebuildSegments() {
+    row.removeAllViews()
+    segmentViews.clear()
+    val density = row.resources.displayMetrics.density
+    val hPad = (12f * density).toInt()
+    renderedLabels.forEachIndexed { idx, label ->
       val tv = TextView(row.context).apply {
         text = label
         gravity = Gravity.CENTER
-        textSize = if (fontSize > 0) fontSize.toFloat() else 14f
-        setTypeface(null, if (isActive) Typeface.BOLD else Typeface.NORMAL)
-        setTextColor(if (isActive) activeFg else mutedFg)
-        background = if (isActive) {
-          GradientDrawable().apply {
-            setColor(selBg)
-            cornerRadius = 999f * density
-          }
+        setPadding(hPad, 0, hPad, 0)
+        layoutParams = if (apportionsSegmentWidthsByContent) {
+          LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.MATCH_PARENT,
+          )
         } else {
-          null
+          LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
         }
-        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
         setOnClickListener {
           if (idx == selectedIndex.toInt()) return@setOnClickListener
           performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
           selectedIndex = idx.toDouble()
           onSelectionChange?.callOnUI(idx.toDouble())
-          afterUpdate()
+          updateSegmentStyles()
+          positionIndicator(animated = true)
+          lastAnimatedIndex = idx
         }
       }
+      segmentViews.add(tv)
       row.addView(tv)
+    }
+  }
+
+  private fun updateSegmentStyles() {
+    val activeIdx = selectedIndex.toInt()
+    val activeFg = parseColorOrNull(textColor)
+      ?: if (appearance == "dark") 0xFFEDEDEE.toInt() else 0xFF2B292A.toInt()
+    val mutedFg = parseColorOrNull(mutedColor)
+      ?: if (appearance == "dark") 0xFFA4A8AF.toInt() else 0xFF6F6C6E.toInt()
+    val size = if (fontSize > 0) fontSize.toFloat() else 14f
+
+    segmentViews.forEachIndexed { idx, tv ->
+      val isActive = idx == activeIdx
+      tv.textSize = size
+      tv.setTypeface(null, if (isActive) Typeface.BOLD else Typeface.NORMAL)
+      tv.setTextColor(if (isActive) activeFg else mutedFg)
+      tv.isSelected = isActive
+    }
+  }
+
+  private fun positionIndicator(animated: Boolean) {
+    val activeIdx = selectedIndex.toInt()
+    if (activeIdx !in segmentViews.indices) {
+      indicator.visibility = View.INVISIBLE
+      return
+    }
+    val target = segmentViews[activeIdx]
+    val targetWidth = target.width
+    if (targetWidth <= 0) return
+
+    indicator.visibility = View.VISIBLE
+    val lp = indicator.layoutParams
+    if (lp.width != targetWidth) {
+      lp.width = targetWidth
+      indicator.layoutParams = lp
+    }
+    val targetX = target.left.toFloat()
+    if (animated && !isReduceMotionEnabled(container.context)) {
+      indicator.animate()
+        .translationX(targetX)
+        .setDuration(220)
+        .setInterpolator(DecelerateInterpolator(1.6f))
+        .start()
+    } else {
+      indicator.animate().cancel()
+      indicator.translationX = targetX
     }
   }
 
   companion object : HybridHanzioSegmentedControlViewSpec.Companion {
     override fun constructor(): HybridHanzioSegmentedControlView {
-      val view = LinearLayout(AndroidHost.context)
-      return HybridHanzioSegmentedControlView(view, ViewState(view))
+      val ctx = AndroidHost.context
+      val container = FrameLayout(ctx)
+      val indicator = View(ctx)
+      val row = LinearLayout(ctx)
+      return HybridHanzioSegmentedControlView(container, indicator, row, ViewState(container))
     }
   }
 }
@@ -334,17 +507,32 @@ class HybridHanzioUITools : HybridHanzioUIToolsSpec() {
 
   override fun preloadSymbols(symbols: Array<SymbolPreload>) {}
 
+  override fun isReduceMotionEnabled(): Boolean =
+    com.margelo.nitro.hanzio.ui.isReduceMotionEnabled()
+
   override fun showToast(
     title: String,
     description: String,
     variant: String,
     durationMs: Double,
     actionTitle: String,
+    id: String,
+    placement: String,
     onAction: Callback<() -> Unit>?,
     onDismiss: Callback<() -> Unit>?,
   ) {
     mainHandler.post {
-      showAndroidToast(title, description, variant, durationMs, actionTitle, onAction, onDismiss)
+      showAndroidToast(
+        title,
+        description,
+        variant,
+        durationMs,
+        actionTitle,
+        id,
+        placement,
+        onAction,
+        onDismiss,
+      )
     }
   }
 
@@ -364,26 +552,73 @@ class HybridHanzioUITools : HybridHanzioUIToolsSpec() {
 
   companion object : HybridHanzioUIToolsSpec.Companion {
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var currentToast: View? = null
+    private var currentToast: ActiveToast? = null
     private var toastToken = 0
-    private var hideRunnable: Runnable? = null
+
+    private class ActiveToast(
+      val token: Int,
+      val id: String,
+      val view: View,
+      val isBottom: Boolean,
+      val onDismiss: Callback<() -> Unit>?,
+    ) {
+      var dismissed = false
+      var hideRunnable: Runnable? = null
+      var remainingMs: Long? = null
+      var startedAtMs: Long? = null
+
+      fun startTimer(durationMs: Long, onExpire: () -> Unit) {
+        cancelTimer()
+        val clamped = durationMs.coerceAtLeast(50L)
+        remainingMs = clamped
+        startedAtMs = SystemClock.uptimeMillis()
+        val r = Runnable {
+          if (dismissed) return@Runnable
+          onExpire()
+        }
+        hideRunnable = r
+        mainHandler.postDelayed(r, clamped)
+      }
+
+      fun pauseTimer() {
+        val rem = remainingMs ?: return
+        val start = startedAtMs ?: return
+        hideRunnable?.let { mainHandler.removeCallbacks(it) }
+        hideRunnable = null
+        val elapsed = SystemClock.uptimeMillis() - start
+        remainingMs = (rem - elapsed).coerceAtLeast(200L)
+        startedAtMs = null
+      }
+
+      fun resumeTimer(onExpire: () -> Unit) {
+        if (dismissed || hideRunnable != null) return
+        val rem = remainingMs ?: return
+        startTimer(rem, onExpire)
+      }
+
+      fun cancelTimer() {
+        hideRunnable?.let { mainHandler.removeCallbacks(it) }
+        hideRunnable = null
+        startedAtMs = null
+      }
+    }
 
     private fun hideAndroidToast() {
+      val active = currentToast ?: return
       toastToken += 1
-      hideRunnable?.let { mainHandler.removeCallbacks(it) }
-      hideRunnable = null
-      val view = currentToast ?: return
       currentToast = null
-      view.animate()
-        .alpha(0f)
-        .translationY(-view.height.toFloat() - 24f)
-        .setDuration(180)
-        .setListener(object : AnimatorListenerAdapter() {
-          override fun onAnimationEnd(animation: Animator) {
-            (view.parent as? ViewGroup)?.removeView(view)
-          }
-        })
-        .start()
+      active.dismissed = true
+      active.cancelTimer()
+      val view = active.view
+      val reduceMotion = com.margelo.nitro.hanzio.ui.isReduceMotionEnabled(view.context)
+      val exitY = if (active.isBottom) view.height.toFloat() + 24f else -view.height.toFloat() - 24f
+      val anim = view.animate().alpha(0f).setDuration(if (reduceMotion) 120 else 180)
+      if (!reduceMotion) anim.translationY(exitY)
+      anim.setListener(object : AnimatorListenerAdapter() {
+        override fun onAnimationEnd(animation: Animator) {
+          (view.parent as? ViewGroup)?.removeView(view)
+        }
+      }).start()
     }
 
     private fun showAndroidToast(
@@ -392,19 +627,33 @@ class HybridHanzioUITools : HybridHanzioUIToolsSpec() {
       variant: String,
       durationMs: Double,
       actionTitle: String,
+      id: String,
+      placement: String,
       onAction: Callback<() -> Unit>?,
       onDismiss: Callback<() -> Unit>?,
     ) {
+      // Deduplicate when a toast with the same non-empty id is already visible.
+      val existing = currentToast
+      if (id.isNotEmpty() && existing != null && !existing.dismissed && existing.id == id) {
+        return
+      }
+
       val activity = AndroidHost.activity
       val decor = activity.window?.decorView as? ViewGroup ?: return
       val density = activity.resources.displayMetrics.density
+      val reduceMotion = com.margelo.nitro.hanzio.ui.isReduceMotionEnabled(activity)
 
       toastToken += 1
       val myToken = toastToken
-      hideRunnable?.let { mainHandler.removeCallbacks(it) }
-      currentToast?.let { (it.parent as? ViewGroup)?.removeView(it) }
+      if (existing != null && !existing.dismissed) {
+        existing.dismissed = true
+        existing.cancelTimer()
+        existing.onDismiss?.callOnUI()
+        (existing.view.parent as? ViewGroup)?.removeView(existing.view)
+      }
       currentToast = null
 
+      val isBottom = placement == "bottom"
       val isDark = (activity.resources.configuration.uiMode and
         android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
         android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -466,24 +715,29 @@ class HybridHanzioUITools : HybridHanzioUIToolsSpec() {
       }
       pill.addView(textCol)
 
-      fun dismissNow(translationX: Float, translationY: Float, notify: Boolean) {
-        if (toastToken != myToken) return
-        hideRunnable?.let { mainHandler.removeCallbacks(it) }
-        hideRunnable = null
-        if (currentToast === pill) currentToast = null
-        if (notify) onDismiss?.callOnUI()
-        pill.animate()
+      val active = ActiveToast(myToken, id, pill, isBottom, onDismiss)
+
+      fun dismissNow(translationX: Float, translationY: Float, notify: Boolean, durationMs: Long = 160L) {
+        if (active.dismissed || toastToken != myToken) return
+        active.dismissed = true
+        active.cancelTimer()
+        if (currentToast === active) currentToast = null
+        if (notify) active.onDismiss?.callOnUI()
+        val anim = pill.animate()
           .alpha(0f)
-          .translationX(translationX)
-          .translationY(translationY)
-          .setDuration(180)
-          .setListener(object : AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: Animator) {
-              (pill.parent as? ViewGroup)?.removeView(pill)
-            }
-          })
-          .start()
+          .setDuration(if (reduceMotion) 120L else durationMs)
+          .setInterpolator(AccelerateInterpolator(1.2f))
+        if (!reduceMotion) {
+          anim.translationX(translationX).translationY(translationY).scaleX(0.97f).scaleY(0.97f)
+        }
+        anim.setListener(object : AnimatorListenerAdapter() {
+          override fun onAnimationEnd(animation: Animator) {
+            (pill.parent as? ViewGroup)?.removeView(pill)
+          }
+        }).start()
       }
+
+      val defaultExitY = if (isBottom) 24f * density else -24f * density
 
       if (actionTitle.isNotEmpty()) {
         val actionBtn = TextView(activity).apply {
@@ -504,40 +758,97 @@ class HybridHanzioUITools : HybridHanzioUIToolsSpec() {
           ).apply { marginStart = (12f * density).toInt() }
           setOnClickListener {
             onAction?.callOnUI()
-            dismissNow(0f, -24f * density, true)
+            dismissNow(0f, defaultExitY, true)
           }
         }
         pill.addView(actionBtn)
       }
 
-      // Swipe horizontally or upward to dismiss, or tap to dismiss.
+      // Swipe horizontally or in the dismiss vertical direction (with velocity) or tap to dismiss.
+      // Pauses auto-dismiss while held and resumes remaining time on snap-back.
       var startX = 0f
       var startY = 0f
+      var velocityTracker: VelocityTracker? = null
       pill.setOnTouchListener { v, ev ->
         when (ev.actionMasked) {
           MotionEvent.ACTION_DOWN -> {
             startX = ev.rawX
             startY = ev.rawY
+            velocityTracker?.recycle()
+            velocityTracker = VelocityTracker.obtain().apply { addMovement(ev) }
+            active.pauseTimer()
+            if (!reduceMotion) {
+              v.animate().scaleX(0.995f).scaleY(0.995f).setDuration(120).start()
+            }
             true
           }
           MotionEvent.ACTION_MOVE -> {
+            velocityTracker?.addMovement(ev)
             val dx = ev.rawX - startX
             val dy = ev.rawY - startY
             v.translationX = dx
-            v.translationY = if (dy < 0f) dy else dy * 0.2f
+            v.translationY = if (isBottom) {
+              if (dy > 0f) dy else dy * 0.25f
+            } else {
+              if (dy < 0f) dy else dy * 0.25f
+            }
             true
           }
           MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            velocityTracker?.addMovement(ev)
+            velocityTracker?.computeCurrentVelocity(1000)
+            val vx = velocityTracker?.xVelocity ?: 0f
+            val vy = velocityTracker?.yVelocity ?: 0f
+            velocityTracker?.recycle()
+            velocityTracker = null
+
             val dx = ev.rawX - startX
             val dy = ev.rawY - startY
-            val swiped = abs(dx) > v.width * 0.28f || dy < -v.height * 0.4f
-            val tapped = abs(dx) < 8f * density && abs(dy) < 8f * density
-            if (swiped || tapped) {
-              val tx = if (abs(dx) > abs(dy) && swiped) (if (dx < 0f) -v.width.toFloat() else v.width.toFloat()) else 0f
-              val ty = if (tx == 0f) -v.height.toFloat() - 24f * density else 0f
-              dismissNow(tx, ty, true)
+            val vxDp = vx / density
+            val vyDp = vy / density
+            val swipedH = abs(dx) > v.width * 0.28f || abs(vxDp) > 750f
+            val swipedV = if (isBottom) {
+              dy > v.height * 0.4f || vyDp > 550f
             } else {
-              v.animate().translationX(0f).translationY(0f).setDuration(180).start()
+              dy < -v.height * 0.4f || vyDp < -550f
+            }
+            val tapped = abs(dx) < 8f * density && abs(dy) < 8f * density
+            if (ev.actionMasked == MotionEvent.ACTION_UP && (swipedH || swipedV || tapped)) {
+              val tx = if (abs(dx) > abs(dy) && swipedH) {
+                if (dx < 0f) -v.width.toFloat() else v.width.toFloat()
+              } else {
+                0f
+              }
+              val ty = if (tx == 0f) {
+                if (isBottom) v.height.toFloat() + 24f * density else -v.height.toFloat() - 24f * density
+              } else {
+                0f
+              }
+              val remaining = if (tx != 0f) abs(tx - dx) else abs(ty - dy)
+              val speed = if (tx != 0f) abs(vx) else abs(vy)
+              val exitMs = if (speed > 100f) {
+                ((remaining / speed) * 1000f).toLong().coerceIn(110L, 180L)
+              } else {
+                160L
+              }
+              dismissNow(tx, ty, true, exitMs)
+            } else {
+              if (reduceMotion) {
+                v.translationX = 0f
+                v.translationY = 0f
+                v.scaleX = 1f
+                v.scaleY = 1f
+              } else {
+                v.animate()
+                  .translationX(0f)
+                  .translationY(0f)
+                  .scaleX(1f)
+                  .scaleY(1f)
+                  .setDuration(240)
+                  .setInterpolator(PathInterpolator(0.2f, 0f, 0f, 1f))
+                  .start()
+              }
+              active.resumeTimer { dismissNow(0f, defaultExitY, true) }
             }
             true
           }
@@ -550,33 +861,45 @@ class HybridHanzioUITools : HybridHanzioUIToolsSpec() {
         if (resId > 0) activity.resources.getDimensionPixelSize(resId) else (28f * density).toInt()
       }.getOrDefault((28f * density).toInt())
 
+      val navBarHeight = runCatching {
+        val resId = activity.resources.getIdentifier("navigation_bar_height", "dimen", "android")
+        if (resId > 0) activity.resources.getDimensionPixelSize(resId) else (24f * density).toInt()
+      }.getOrDefault((24f * density).toInt())
+
       val lp = FrameLayout.LayoutParams(
         FrameLayout.LayoutParams.MATCH_PARENT,
         FrameLayout.LayoutParams.WRAP_CONTENT,
-        Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+        (if (isBottom) Gravity.BOTTOM else Gravity.TOP) or Gravity.CENTER_HORIZONTAL,
       ).apply {
         val marginH = (16f * density).toInt()
-        setMargins(marginH, statusBarHeight + (10f * density).toInt(), marginH, 0)
+        if (isBottom) {
+          setMargins(marginH, 0, marginH, navBarHeight + (12f * density).toInt())
+        } else {
+          setMargins(marginH, statusBarHeight + (10f * density).toInt(), marginH, 0)
+        }
       }
 
       decor.addView(pill, lp)
-      currentToast = pill
+      currentToast = active
       pill.alpha = 0f
-      pill.translationY = -18f * density
-      pill.animate()
+      if (!reduceMotion) {
+        pill.translationY = if (isBottom) 18f * density else -18f * density
+      }
+      val enterAnim = pill.animate()
         .alpha(1f)
-        .translationY(0f)
-        .setDuration(220)
+        .setDuration(if (reduceMotion) 140 else 220)
         .setInterpolator(DecelerateInterpolator())
-        .start()
+      if (!reduceMotion) enterAnim.translationY(0f)
+      enterAnim.start()
 
       val announce = if (description.isEmpty()) title else "$title. $description"
       pill.announceForAccessibility(announce)
 
-      val delayMs = (if (durationMs > 0) durationMs else 3600.0).toLong().coerceAtLeast(800L)
-      val runnable = Runnable { dismissNow(0f, -24f * density, true) }
-      hideRunnable = runnable
-      mainHandler.postDelayed(runnable, delayMs)
+      // `durationMs <= 0` means persistent (no auto-dismiss).
+      if (durationMs > 0.0 && durationMs.isFinite()) {
+        val delayMs = durationMs.toLong().coerceAtLeast(800L)
+        active.startTimer(delayMs) { dismissNow(0f, defaultExitY, true) }
+      }
     }
 
     override fun constructor() = HybridHanzioUITools()

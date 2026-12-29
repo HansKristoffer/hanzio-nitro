@@ -273,7 +273,7 @@ final class HanzioLiquidGlassHostView: UIVisualEffectView {
     if HanzioLiquidGlassSupport.isSupported, #available(iOS 26.0, *) {
       hideFallbackViews()
       let nextEffect = makeGlassEffect()
-      if animatesChanges, window != nil {
+      if animatesChanges, !UIAccessibility.isReduceMotionEnabled, window != nil {
         if let duration = animationDuration {
           UIView.animate(withDuration: duration) { self.effect = nextEffect }
         } else {

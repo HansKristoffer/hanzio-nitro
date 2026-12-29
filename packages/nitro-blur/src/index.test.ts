@@ -8,6 +8,8 @@ import BlurViewDefault, {
   clampStartOffset,
   colorToRgba,
   defaultFallbackBlurForGlass,
+  easeGradientStops,
+  flattenColorOverBackground,
   getBlurCapabilities,
   glassButtonCornerRadius,
   isLiquidGlassAvailable,
@@ -147,6 +149,34 @@ describe('@hanskristoffer/nitro-blur', () => {
     expect(colorToRgba('invalid', 0x123456ff)).toBe(0x123456ff);
     expect(optionalColorToRgba(undefined)).toBeUndefined();
     expect(optionalColorToRgba('#007aff80')).toBe(0x007aff80);
+
+    // OKLCH color parsing (CSS Color 4 / Tailwind v4 tokens)
+    expect(parseColorToRgba('oklch(1 0 0)')).toBe(0xffffffff);
+    expect(parseColorToRgba('oklch(0 0 0)')).toBe(0x000000ff);
+    expect(parseColorToRgba('oklch(100% 0% 0 / 50%)')).toBe(0xffffff80);
+    expect(parseColorToRgba('oklch(0.627955 0.257683 29.233885)')).toBe(0xff0000ff);
+    expect(parseColorToRgba('oklch(bad)')).toBeNull();
+
+    // Linear-light alpha compositing for opaque fallbacks:
+    // 50% white over black in linear sRGB encodes to ~#bcbcbc (188), not gamma-biased #808080 (128).
+    const halfWhiteOverBlack = flattenColorOverBackground('#ffffff80', '#000000');
+    expect(halfWhiteOverBlack).not.toBeNull();
+    const r = (halfWhiteOverBlack! >>> 24) & 0xff;
+    expect(r).toBeGreaterThan(180);
+    expect(r).toBeLessThan(195);
+    expect(halfWhiteOverBlack! & 0xff).toBe(0xff);
+    expect(flattenColorOverBackground('#ff0000ff', '#000000')).toBe(0xff0000ff);
+    expect(flattenColorOverBackground('#ff000000', '#123456')).toBe(0x123456ff);
+    expect(flattenColorOverBackground('invalid', '#000000')).toBeNull();
+
+    // Cubic-eased multi-stop gradient (avoids Mach-band seams)
+    const stops = easeGradientStops('#000000ff', '#00000000', 5);
+    expect(stops).toHaveLength(5);
+    expect(stops[0]).toEqual({ color: 0x000000ff, location: 0 });
+    expect(stops[4]).toEqual({ color: 0x00000000, location: 1 });
+    // At t = 0.25, easeInOutCubic(0.25) = 0.0625, so alpha stays close to 255 (not linear 191).
+    expect(stops[1]!.color & 0xff).toBeGreaterThan(230);
+    expect(easeGradientStops('bad', '#000000')).toEqual([]);
   });
 
   test('clamps numeric inputs and normalizes progressive directions and glass fallbacks', () => {

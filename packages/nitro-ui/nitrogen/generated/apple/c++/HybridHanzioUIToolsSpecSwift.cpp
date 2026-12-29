@@ -41,8 +41,16 @@ namespace margelo::nitro::hanzio::ui {
     }
   }
 
-  void HybridHanzioUIToolsSpecSwift::showToast(const swift::String& title, const swift::String& description, const swift::String& variant, double durationMs, const swift::String& actionTitle, const swift::Optional<Callback<void()>>& onAction, const swift::Optional<Callback<void()>>& onDismiss) {
-    auto __result = _swiftPart.showToast(title, description, variant, durationMs, actionTitle, onAction, onDismiss);
+  bool HybridHanzioUIToolsSpecSwift::isReduceMotionEnabled() {
+    auto __result = _swiftPart.isReduceMotionEnabled();
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+    return std::move(__result.value());
+  }
+
+  void HybridHanzioUIToolsSpecSwift::showToast(const swift::String& title, const swift::String& description, const swift::String& variant, double durationMs, const swift::String& actionTitle, const swift::String& id, const swift::String& placement, const swift::Optional<Callback<void()>>& onAction, const swift::Optional<Callback<void()>>& onDismiss) {
+    auto __result = _swiftPart.showToast(title, description, variant, durationMs, actionTitle, id, placement, onAction, onDismiss);
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());
     }
@@ -77,6 +85,7 @@ namespace margelo::nitro::hanzio::ui {
       clazz.registerHybridMethod("dismissKeyboard", &HybridHanzioUIToolsSpecSwift::dismissKeyboard);
       clazz.registerHybridMethod("warmRenderResources", &HybridHanzioUIToolsSpecSwift::warmRenderResources);
       clazz.registerHybridMethod("preloadSymbols", &HybridHanzioUIToolsSpecSwift::preloadSymbols);
+      clazz.registerHybridMethod("isReduceMotionEnabled", &HybridHanzioUIToolsSpecSwift::isReduceMotionEnabled);
       clazz.registerHybridMethod("showToast", &HybridHanzioUIToolsSpecSwift::showToast);
       clazz.registerHybridMethod("hideToast", &HybridHanzioUIToolsSpecSwift::hideToast);
       clazz.registerHybridMethod("presentImageViewer", &HybridHanzioUIToolsSpecSwift::presentImageViewer);

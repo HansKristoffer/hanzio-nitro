@@ -65,6 +65,9 @@
 #include <HanzioUI/private/HybridHanzioSwitchViewSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/HybridHanzioDatePickerViewSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/HybridHanzioTextFieldViewSpec_cxx-Swift.hpp>
+#include <HanzioUI/private/HybridHanzioTextAreaViewSpec_cxx-Swift.hpp>
+#include <HanzioUI/private/HybridHanzioSliderViewSpec_cxx-Swift.hpp>
+#include <HanzioUI/private/HybridHanzioPopoverViewSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/HybridHanzioSymbolIconViewSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/HybridHanzioSegmentedControlViewSpec_cxx-Swift.hpp>
 #include <HanzioUI/private/HybridHanzioActivityIndicatorViewSpec_cxx-Swift.hpp>

@@ -53,6 +53,136 @@ function parseRgbChannel(raw: string): number | null {
   return clampByte(num);
 }
 
+function srgbChannelToLinear(channel: number): number {
+  const normalized = channel / 255;
+  return normalized <= 0.04045
+    ? normalized / 12.92
+    : Math.pow((normalized + 0.055) / 1.055, 2.4);
+}
+
+function linearChannelToSrgb(channel: number): number {
+  const clamped = Math.max(0, Math.min(1, channel));
+  const encoded =
+    clamped <= 0.0031308
+      ? clamped * 12.92
+      : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
+  return encoded * 255;
+}
+
+function parseOklchScaled(raw: string, percentScale: number): number | null {
+  const s = raw.trim();
+  const isPercent = s.endsWith('%');
+  const num = Number(isPercent ? s.slice(0, -1) : s);
+  if (!Number.isFinite(num)) return null;
+  return isPercent ? num * percentScale : num;
+}
+
+function parseOklchToRgba(inner: string): number | null {
+  const parts = inner.split(/[\s/]+/).filter(Boolean);
+  if (parts.length < 3 || parts.length > 4) return null;
+  const lightness = parseOklchScaled(parts[0]!, 0.01);
+  const chroma = parseOklchScaled(parts[1]!, 0.004);
+  const hueRaw = parts[2]!.replace(/deg$/, '');
+  const hueDeg = Number(hueRaw);
+  const alpha = parts.length === 4 ? parseAlpha(parts[3]!) : 255;
+  if (lightness === null || chroma === null || !Number.isFinite(hueDeg) || alpha === null) {
+    return null;
+  }
+
+  const hueRad = (hueDeg * Math.PI) / 180;
+  const labA = chroma * Math.cos(hueRad);
+  const labB = chroma * Math.sin(hueRad);
+
+  const lPrime = lightness + 0.3963377774 * labA + 0.2158037573 * labB;
+  const mPrime = lightness - 0.1055613458 * labA - 0.0638541728 * labB;
+  const sPrime = lightness - 0.0894841775 * labA - 1.291485548 * labB;
+
+  const l = lPrime ** 3;
+  const m = mPrime ** 3;
+  const s = sPrime ** 3;
+
+  const linearR = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+  const linearG = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+  const linearB = -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s;
+
+  return packRgba(
+    linearChannelToSrgb(linearR),
+    linearChannelToSrgb(linearG),
+    linearChannelToSrgb(linearB),
+    alpha,
+  );
+}
+
+/**
+ * Alpha-composites a translucent foreground color over an opaque background in linear-light sRGB
+ * space and returns an opaque `0xRRGGBBFF` integer (or `null` if either color cannot be parsed).
+ * Blending in linear light avoids darkened/muddy fallbacks when light tints sit over dark surfaces.
+ */
+export function flattenColorOverBackground(
+  foreground: ColorValue,
+  background: ColorValue,
+): number | null {
+  const fg = parseColorToRgba(foreground);
+  const bg = parseColorToRgba(background);
+  if (fg === null || bg === null) return null;
+
+  const fgR = (fg >>> 24) & 0xff;
+  const fgG = (fg >>> 16) & 0xff;
+  const fgB = (fg >>> 8) & 0xff;
+  const alpha = (fg & 0xff) / 255;
+
+  const bgR = (bg >>> 24) & 0xff;
+  const bgG = (bg >>> 16) & 0xff;
+  const bgB = (bg >>> 8) & 0xff;
+
+  const composite = (f: number, b: number) =>
+    linearChannelToSrgb(alpha * srgbChannelToLinear(f) + (1 - alpha) * srgbChannelToLinear(b));
+
+  return packRgba(composite(fgR, bgR), composite(fgG, bgG), composite(fgB, bgB), 255);
+}
+
+export interface EasedGradientStop {
+  readonly color: number;
+  readonly location: number;
+}
+
+/**
+ * Generates cubic-eased (`easeInOutCubic`) multi-stop RGBA colors between `fromColor` and
+ * `toColor` in linear-light sRGB, eliminating the hard "Mach band" edge of 2-stop linear fades.
+ */
+export function easeGradientStops(
+  fromColor: ColorValue,
+  toColor: ColorValue,
+  steps = 8,
+): EasedGradientStop[] {
+  const from = parseColorToRgba(fromColor);
+  const to = parseColorToRgba(toColor);
+  if (from === null || to === null) return [];
+
+  const count = Math.max(2, Math.min(32, Math.round(Number.isFinite(steps) ? steps : 8)));
+  const fr = srgbChannelToLinear((from >>> 24) & 0xff);
+  const fg = srgbChannelToLinear((from >>> 16) & 0xff);
+  const fb = srgbChannelToLinear((from >>> 8) & 0xff);
+  const fa = (from & 0xff) / 255;
+
+  const tr = srgbChannelToLinear((to >>> 24) & 0xff);
+  const tg = srgbChannelToLinear((to >>> 16) & 0xff);
+  const tb = srgbChannelToLinear((to >>> 8) & 0xff);
+  const ta = (to & 0xff) / 255;
+
+  const stops: EasedGradientStop[] = [];
+  for (let i = 0; i < count; i++) {
+    const t = i / (count - 1);
+    const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const r = linearChannelToSrgb(fr + (tr - fr) * eased);
+    const g = linearChannelToSrgb(fg + (tg - fg) * eased);
+    const b = linearChannelToSrgb(fb + (tb - fb) * eased);
+    const a = (fa + (ta - fa) * eased) * 255;
+    stops.push({ color: packRgba(r, g, b, a), location: t });
+  }
+  return stops;
+}
+
 function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   const hue = (((h % 360) + 360) % 360) / 360;
   const sat = Math.max(0, Math.min(1, s));
@@ -150,6 +280,11 @@ export function parseColorToRgba(color: ColorValue): number | null {
     }
     const [r, g, b] = hslToRgb(h, s, l);
     return packRgba(r, g, b, a);
+  }
+
+  const oklchMatch = /^oklch\(([^)]+)\)$/.exec(trimmed);
+  if (oklchMatch) {
+    return parseOklchToRgba(oklchMatch[1]!);
   }
 
   return null;

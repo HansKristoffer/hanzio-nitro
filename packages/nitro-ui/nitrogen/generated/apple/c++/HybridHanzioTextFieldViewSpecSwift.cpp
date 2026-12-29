@@ -34,6 +34,14 @@ namespace margelo::nitro::hanzio::ui {
     return _swiftPart.setPlaceholder(placeholder);
   }
 
+  swift::String HybridHanzioTextFieldViewSpecSwift::getPlaceholderColor() {
+    return _swiftPart.getPlaceholderColor();
+  }
+
+  void HybridHanzioTextFieldViewSpecSwift::setPlaceholderColor(const swift::String& placeholderColor) {
+    return _swiftPart.setPlaceholderColor(placeholderColor);
+  }
+
   bool HybridHanzioTextFieldViewSpecSwift::getSecure() {
     return _swiftPart.getSecure();
   }
@@ -106,6 +114,22 @@ namespace margelo::nitro::hanzio::ui {
     return _swiftPart.setTextColor(textColor);
   }
 
+  double HybridHanzioTextFieldViewSpecSwift::getMaxLength() {
+    return _swiftPart.getMaxLength();
+  }
+
+  void HybridHanzioTextFieldViewSpecSwift::setMaxLength(double maxLength) {
+    return _swiftPart.setMaxLength(maxLength);
+  }
+
+  swift::String HybridHanzioTextFieldViewSpecSwift::getClearButtonMode() {
+    return _swiftPart.getClearButtonMode();
+  }
+
+  void HybridHanzioTextFieldViewSpecSwift::setClearButtonMode(const swift::String& clearButtonMode) {
+    return _swiftPart.setClearButtonMode(clearButtonMode);
+  }
+
   swift::String HybridHanzioTextFieldViewSpecSwift::getAccessibilityTitle() {
     return _swiftPart.getAccessibilityTitle();
   }
@@ -130,8 +154,29 @@ namespace margelo::nitro::hanzio::ui {
     }
   }
 
+  void HybridHanzioTextFieldViewSpecSwift::setOnFocus(const swift::Optional<Callback<void()>>& listener) {
+    auto __result = _swiftPart.setOnFocus(listener);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
+  void HybridHanzioTextFieldViewSpecSwift::setOnBlur(const swift::Optional<Callback<void()>>& listener) {
+    auto __result = _swiftPart.setOnBlur(listener);
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
   void HybridHanzioTextFieldViewSpecSwift::focus() {
     auto __result = _swiftPart.focus();
+    if (__result.hasError()) [[unlikely]] {
+      std::rethrow_exception(__result.error());
+    }
+  }
+
+  void HybridHanzioTextFieldViewSpecSwift::blur() {
+    auto __result = _swiftPart.blur();
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());
     }
@@ -151,6 +196,7 @@ namespace margelo::nitro::hanzio::ui {
     static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
       clazz.registerHybridProperty("value", &HybridHanzioTextFieldViewSpecSwift::getValue, &HybridHanzioTextFieldViewSpecSwift::setValue);
       clazz.registerHybridProperty("placeholder", &HybridHanzioTextFieldViewSpecSwift::getPlaceholder, &HybridHanzioTextFieldViewSpecSwift::setPlaceholder);
+      clazz.registerHybridProperty("placeholderColor", &HybridHanzioTextFieldViewSpecSwift::getPlaceholderColor, &HybridHanzioTextFieldViewSpecSwift::setPlaceholderColor);
       clazz.registerHybridProperty("secure", &HybridHanzioTextFieldViewSpecSwift::getSecure, &HybridHanzioTextFieldViewSpecSwift::setSecure);
       clazz.registerHybridProperty("keyboardType", &HybridHanzioTextFieldViewSpecSwift::getKeyboardType, &HybridHanzioTextFieldViewSpecSwift::setKeyboardType);
       clazz.registerHybridProperty("contentType", &HybridHanzioTextFieldViewSpecSwift::getContentType, &HybridHanzioTextFieldViewSpecSwift::setContentType);
@@ -160,10 +206,15 @@ namespace margelo::nitro::hanzio::ui {
       clazz.registerHybridProperty("disabled", &HybridHanzioTextFieldViewSpecSwift::getDisabled, &HybridHanzioTextFieldViewSpecSwift::setDisabled);
       clazz.registerHybridProperty("fontSize", &HybridHanzioTextFieldViewSpecSwift::getFontSize, &HybridHanzioTextFieldViewSpecSwift::setFontSize);
       clazz.registerHybridProperty("textColor", &HybridHanzioTextFieldViewSpecSwift::getTextColor, &HybridHanzioTextFieldViewSpecSwift::setTextColor);
+      clazz.registerHybridProperty("maxLength", &HybridHanzioTextFieldViewSpecSwift::getMaxLength, &HybridHanzioTextFieldViewSpecSwift::setMaxLength);
+      clazz.registerHybridProperty("clearButtonMode", &HybridHanzioTextFieldViewSpecSwift::getClearButtonMode, &HybridHanzioTextFieldViewSpecSwift::setClearButtonMode);
       clazz.registerHybridProperty("accessibilityTitle", &HybridHanzioTextFieldViewSpecSwift::getAccessibilityTitle, &HybridHanzioTextFieldViewSpecSwift::setAccessibilityTitle);
       clazz.registerHybridMethod("setOnChangeText", &HybridHanzioTextFieldViewSpecSwift::setOnChangeText);
       clazz.registerHybridMethod("setOnSubmit", &HybridHanzioTextFieldViewSpecSwift::setOnSubmit);
+      clazz.registerHybridMethod("setOnFocus", &HybridHanzioTextFieldViewSpecSwift::setOnFocus);
+      clazz.registerHybridMethod("setOnBlur", &HybridHanzioTextFieldViewSpecSwift::setOnBlur);
       clazz.registerHybridMethod("focus", &HybridHanzioTextFieldViewSpecSwift::focus);
+      clazz.registerHybridMethod("blur", &HybridHanzioTextFieldViewSpecSwift::blur);
       clazz.registerHybridConstructor(&HybridHanzioTextFieldViewSpecSwift::constructor);
     });
     return hybridClass;

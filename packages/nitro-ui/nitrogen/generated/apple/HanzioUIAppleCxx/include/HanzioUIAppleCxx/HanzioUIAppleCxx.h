@@ -61,6 +61,12 @@ namespace HanzioUI { class HybridHanzioSwitchViewSpec_cxx; }
 namespace HanzioUI { class HybridHanzioDatePickerViewSpec_cxx; }
 // Forward declaration of `HybridHanzioTextFieldViewSpec_cxx` to properly resolve imports.
 namespace HanzioUI { class HybridHanzioTextFieldViewSpec_cxx; }
+// Forward declaration of `HybridHanzioTextAreaViewSpec_cxx` to properly resolve imports.
+namespace HanzioUI { class HybridHanzioTextAreaViewSpec_cxx; }
+// Forward declaration of `HybridHanzioSliderViewSpec_cxx` to properly resolve imports.
+namespace HanzioUI { class HybridHanzioSliderViewSpec_cxx; }
+// Forward declaration of `HybridHanzioPopoverViewSpec_cxx` to properly resolve imports.
+namespace HanzioUI { class HybridHanzioPopoverViewSpec_cxx; }
 // Forward declaration of `HybridHanzioSymbolIconViewSpec_cxx` to properly resolve imports.
 namespace HanzioUI { class HybridHanzioSymbolIconViewSpec_cxx; }
 // Forward declaration of `HybridHanzioSegmentedControlViewSpec_cxx` to properly resolve imports.
@@ -106,6 +112,12 @@ namespace margelo::nitro::hanzio::ui { class HybridHanzioSwitchViewSpecSwift; }
 namespace margelo::nitro::hanzio::ui { class HybridHanzioDatePickerViewSpecSwift; }
 // Forward declaration of `HybridHanzioTextFieldViewSpecSwift` to properly resolve imports.
 namespace margelo::nitro::hanzio::ui { class HybridHanzioTextFieldViewSpecSwift; }
+// Forward declaration of `HybridHanzioTextAreaViewSpecSwift` to properly resolve imports.
+namespace margelo::nitro::hanzio::ui { class HybridHanzioTextAreaViewSpecSwift; }
+// Forward declaration of `HybridHanzioSliderViewSpecSwift` to properly resolve imports.
+namespace margelo::nitro::hanzio::ui { class HybridHanzioSliderViewSpecSwift; }
+// Forward declaration of `HybridHanzioPopoverViewSpecSwift` to properly resolve imports.
+namespace margelo::nitro::hanzio::ui { class HybridHanzioPopoverViewSpecSwift; }
 // Forward declaration of `HybridHanzioSymbolIconViewSpecSwift` to properly resolve imports.
 namespace margelo::nitro::hanzio::ui { class HybridHanzioSymbolIconViewSpecSwift; }
 // Forward declaration of `HybridHanzioSegmentedControlViewSpecSwift` to properly resolve imports.
@@ -244,6 +256,30 @@ namespace margelo::nitro::hanzio::ui::swift_bridge {
   std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextFieldViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextFieldViewSpec_(void* NON_NULL pointer);
   void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextFieldViewSpec_(const std::shared_ptr<HybridObject>& value);
   std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioTextFieldView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextFieldViewSpec_& value);
+  using std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextAreaViewSpec_ = std::shared_ptr<margelo::nitro::hanzio::ui::HybridHanzioTextAreaViewSpecSwift>;
+  using std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextAreaViewSpec_ = std::weak_ptr<margelo::nitro::hanzio::ui::HybridHanzioTextAreaViewSpecSwift>;
+  inline std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextAreaViewSpec_ weakify_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextAreaViewSpec_(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextAreaViewSpec_& value) {
+    return value;
+  }
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextAreaViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextAreaViewSpec_(void* NON_NULL pointer);
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextAreaViewSpec_(const std::shared_ptr<HybridObject>& value);
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioTextAreaView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioTextAreaViewSpec_& value);
+  using std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSliderViewSpec_ = std::shared_ptr<margelo::nitro::hanzio::ui::HybridHanzioSliderViewSpecSwift>;
+  using std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioSliderViewSpec_ = std::weak_ptr<margelo::nitro::hanzio::ui::HybridHanzioSliderViewSpecSwift>;
+  inline std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioSliderViewSpec_ weakify_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSliderViewSpec_(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSliderViewSpec_& value) {
+    return value;
+  }
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSliderViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSliderViewSpec_(void* NON_NULL pointer);
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSliderViewSpec_(const std::shared_ptr<HybridObject>& value);
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioSliderView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSliderViewSpec_& value);
+  using std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioPopoverViewSpec_ = std::shared_ptr<margelo::nitro::hanzio::ui::HybridHanzioPopoverViewSpecSwift>;
+  using std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioPopoverViewSpec_ = std::weak_ptr<margelo::nitro::hanzio::ui::HybridHanzioPopoverViewSpecSwift>;
+  inline std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioPopoverViewSpec_ weakify_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioPopoverViewSpec_(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioPopoverViewSpec_& value) {
+    return value;
+  }
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioPopoverViewSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioPopoverViewSpec_(void* NON_NULL pointer);
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioPopoverViewSpec_(const std::shared_ptr<HybridObject>& value);
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioPopoverView_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioPopoverViewSpec_& value);
   using std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSymbolIconViewSpec_ = std::shared_ptr<margelo::nitro::hanzio::ui::HybridHanzioSymbolIconViewSpecSwift>;
   using std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioSymbolIconViewSpec_ = std::weak_ptr<margelo::nitro::hanzio::ui::HybridHanzioSymbolIconViewSpecSwift>;
   inline std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioSymbolIconViewSpec_ weakify_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSymbolIconViewSpec_(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioSymbolIconViewSpec_& value) {
@@ -291,4 +327,5 @@ namespace margelo::nitro::hanzio::ui::swift_bridge {
   }
   std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioUIToolsSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioUIToolsSpec_(void* NON_NULL pointer);
   void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioUIToolsSpec_(const std::shared_ptr<HybridObject>& value);
+  using Result_bool = Result<bool, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>;
 } // namespace margelo::nitro::hanzio::ui::swift_bridge

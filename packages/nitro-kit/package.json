@@ -16,6 +16,11 @@
   "exports": {
     ".": "./src/index.ts",
     "./sheet": "./src/sheet/index.ts",
+    "./dialog": "./src/dialog/index.ts",
+    "./otp": "./src/otp/index.ts",
+    "./skeleton": "./src/skeleton/index.ts",
+    "./tabs": "./src/tabs/index.ts",
+    "./accordion": "./src/accordion/index.ts",
     "./auth": "./src/auth/index.ts",
     "./query": "./src/query/index.ts",
     "./bundler": "./src/bundler/index.ts",

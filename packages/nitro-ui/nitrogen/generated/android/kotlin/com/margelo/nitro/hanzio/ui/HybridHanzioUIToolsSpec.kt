@@ -45,7 +45,11 @@ abstract class HybridHanzioUIToolsSpec: HybridObject() {
 
   @DoNotStrip
   @Keep
-  abstract fun showToast(title: String, description: String, variant: String, durationMs: Double, actionTitle: String, onAction: Callback<() -> Unit>?, onDismiss: Callback<() -> Unit>?): Unit
+  abstract fun isReduceMotionEnabled(): Boolean
+
+  @DoNotStrip
+  @Keep
+  abstract fun showToast(title: String, description: String, variant: String, durationMs: Double, actionTitle: String, id: String, placement: String, onAction: Callback<() -> Unit>?, onDismiss: Callback<() -> Unit>?): Unit
 
   @DoNotStrip
   @Keep

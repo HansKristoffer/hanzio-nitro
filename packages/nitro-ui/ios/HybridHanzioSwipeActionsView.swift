@@ -96,18 +96,26 @@ final class SwipeActionsHostView: UIView, UIGestureRecognizerDelegate {
     contentContainer.frame = bounds.offsetBy(dx: openOffset, dy: 0)
   }
 
-  func close(animated: Bool) {
+  func close(animated: Bool, velocity: CGFloat = 0) {
     if Self.openRow === self { Self.openRow = nil }
-    setOffset(0, animated: animated)
+    setOffset(0, animated: animated, velocity: velocity)
   }
 
-  private func setOffset(_ offset: CGFloat, animated: Bool) {
+  private func setOffset(_ offset: CGFloat, animated: Bool, velocity: CGFloat = 0) {
+    let distance = max(1, abs(offset - openOffset))
     openOffset = offset
     let update = {
       self.contentContainer.frame = self.bounds.offsetBy(dx: offset, dy: 0)
     }
-    if animated {
-      UIView.animate(withDuration: 0.24, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0) {
+    if animated && !hanzioIsReduceMotionEnabled() {
+      let initialVelocity = min(12, abs(velocity) / distance)
+      UIView.animate(
+        withDuration: 0.28,
+        delay: 0,
+        usingSpringWithDamping: 0.94,
+        initialSpringVelocity: initialVelocity,
+        options: [.allowUserInteraction, .beginFromCurrentState]
+      ) {
         update()
       }
     } else {
@@ -172,9 +180,9 @@ final class SwipeActionsHostView: UIView, UIGestureRecognizerDelegate {
       }
       if openOffset < -trayWidth * 0.4 || vx < -350 {
         Self.openRow = self
-        setOffset(-trayWidth, animated: true)
+        setOffset(-trayWidth, animated: true, velocity: vx)
       } else {
-        close(animated: true)
+        close(animated: true, velocity: vx)
       }
     default:
       break

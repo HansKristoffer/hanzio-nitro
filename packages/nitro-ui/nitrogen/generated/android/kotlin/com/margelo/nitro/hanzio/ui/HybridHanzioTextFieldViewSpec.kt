@@ -45,6 +45,12 @@ abstract class HybridHanzioTextFieldViewSpec: com.margelo.nitro.renderer.HybridV
   @get:Keep
   @set:DoNotStrip
   @set:Keep
+  abstract var placeholderColor: String
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
   abstract var secure: Boolean
 
   @get:DoNotStrip
@@ -99,6 +105,18 @@ abstract class HybridHanzioTextFieldViewSpec: com.margelo.nitro.renderer.HybridV
   @get:Keep
   @set:DoNotStrip
   @set:Keep
+  abstract var maxLength: Double
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var clearButtonMode: String
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
   abstract var accessibilityTitle: String
 
   // Methods
@@ -112,7 +130,19 @@ abstract class HybridHanzioTextFieldViewSpec: com.margelo.nitro.renderer.HybridV
 
   @DoNotStrip
   @Keep
+  abstract fun setOnFocus(listener: Callback<() -> Unit>?): Unit
+
+  @DoNotStrip
+  @Keep
+  abstract fun setOnBlur(listener: Callback<() -> Unit>?): Unit
+
+  @DoNotStrip
+  @Keep
   abstract fun focus(): Unit
+
+  @DoNotStrip
+  @Keep
+  abstract fun blur(): Unit
 
   // Default implementation of `HybridObject.toString()`
   override fun toString(): String {

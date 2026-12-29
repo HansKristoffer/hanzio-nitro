@@ -17,6 +17,9 @@
 #include <HanzioUI/private/HybridHanzioSwitchViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioDatePickerViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioTextFieldViewSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioTextAreaViewSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioSliderViewSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioPopoverViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioSymbolIconViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioSegmentedControlViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioActivityIndicatorViewSpecSwift.hpp>
@@ -38,6 +41,9 @@ namespace margelo::nitro::hanzio::ui {
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSwitchView", HybridHanzioSwitchViewSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioDatePickerView", HybridHanzioDatePickerViewSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioTextFieldView", HybridHanzioTextFieldViewSpecSwift::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioTextAreaView", HybridHanzioTextAreaViewSpecSwift::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSliderView", HybridHanzioSliderViewSpecSwift::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioPopoverView", HybridHanzioPopoverViewSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSymbolIconView", HybridHanzioSymbolIconViewSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSegmentedControlView", HybridHanzioSegmentedControlViewSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioActivityIndicatorView", HybridHanzioActivityIndicatorViewSpecSwift::Class::get());

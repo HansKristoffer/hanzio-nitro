@@ -18,6 +18,7 @@ public protocol HybridHanzioModalScreenSpec_protocol: HybridHanzioModalScreenSpe
   var presentation: String { get set }
   var detents: [Double] { get set }
   var showGrabber: Bool { get set }
+  var sheetBackgroundColor: String { get set }
 
   // Methods
   func setOnDismiss(listener: (any Callback<(), Void>)?) throws -> Void

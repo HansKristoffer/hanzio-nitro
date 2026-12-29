@@ -7,9 +7,33 @@ import {
   stripSecureCookiePrefix,
 } from './auth';
 import { orpcHermesPlugin, rewriteOrpcRestDestructuring } from './bundler';
-import { clearMemoryKVStores, cn, createKVStore, imageCacheKey, isNitroRuntimeAvailable } from './index';
+import {
+  Accordion,
+  clearMemoryKVStores,
+  cn,
+  computePressScale,
+  computeScrollEdgeOpacities,
+  createKVStore,
+  DEFAULT_PRESS_SCALE,
+  Dialog,
+  getOtpSlots,
+  imageCacheKey,
+  isNitroRuntimeAvailable,
+  OtpInput,
+  sanitizeOtpValue,
+  Skeleton,
+  SkeletonGroup,
+  Tabs,
+  toggleAccordionValue,
+} from './index';
 import { createKVPersister, createMMKVPersister } from './query';
-import { backdropOpacityForDrag, rubberBandOffset, shouldDismissSheet, shouldDragSheet } from './sheet';
+import {
+  backdropOpacityForDrag,
+  rubberBandOffset,
+  sheetDismissDuration,
+  shouldDismissSheet,
+  shouldDragSheet,
+} from './sheet';
 
 afterEach(() => {
   clearMemoryKVStores();
@@ -51,6 +75,109 @@ describe('@hanskristoffer/nitro-kit core', () => {
     expect(a.getString('k')).toBeUndefined();
     expect(a.getAllKeys()).toEqual(['m']);
   });
+  test('computePressScale normalizes press depth by width and clamps small targets', () => {
+    expect(computePressScale(DEFAULT_PRESS_SCALE, 300)).toBeCloseTo(0.985, 5);
+    // Narrower buttons scale more than wide cards so optical depression stays consistent.
+    const smallBtn = computePressScale(DEFAULT_PRESS_SCALE, 44);
+    const wideCard = computePressScale(DEFAULT_PRESS_SCALE, 380);
+    expect(smallBtn).toBeLessThan(wideCard);
+    expect(smallBtn).toBeGreaterThanOrEqual(0.9);
+    expect(wideCard).toBeLessThan(1);
+    // Clamped floor protects tiny icons from shrinking too aggressively.
+    expect(computePressScale(DEFAULT_PRESS_SCALE, 16)).toBe(0.9);
+    // ignoreCoefficient returns the raw base scale.
+    expect(computePressScale(0.96, 44, true)).toBeCloseTo(0.96, 5);
+    expect(computePressScale(1, 100)).toBe(1);
+  });
+
+  test('computeScrollEdgeOpacities handles auto, explicit visibility, no-overflow, and inverted lists', () => {
+    // At top of a scrollable list: start hidden, end visible.
+    expect(
+      computeScrollEdgeOpacities({ offset: 0, contentSize: 600, containerSize: 300, threshold: 24 }),
+    ).toEqual({ start: 0, end: 1 });
+    // Halfway through fade threshold.
+    expect(
+      computeScrollEdgeOpacities({ offset: 12, contentSize: 600, containerSize: 300, threshold: 24 }),
+    ).toEqual({ start: 0.5, end: 1 });
+    // At bottom of scrollable list: start visible, end hidden.
+    expect(
+      computeScrollEdgeOpacities({ offset: 300, contentSize: 600, containerSize: 300, threshold: 24 }),
+    ).toEqual({ start: 1, end: 0 });
+    // Content fits container: both edges hidden.
+    expect(
+      computeScrollEdgeOpacities({ offset: 0, contentSize: 200, containerSize: 300, threshold: 24 }),
+    ).toEqual({ start: 0, end: 0 });
+    // Inverted list swaps start and end.
+    expect(
+      computeScrollEdgeOpacities({
+        offset: 0,
+        contentSize: 600,
+        containerSize: 300,
+        threshold: 24,
+        inverted: true,
+      }),
+    ).toEqual({ start: 1, end: 0 });
+    // Explicit visibility modes.
+    expect(computeScrollEdgeOpacities({ offset: 0, visibility: 'both' })).toEqual({ start: 1, end: 1 });
+    expect(computeScrollEdgeOpacities({ offset: 100, visibility: 'none' })).toEqual({ start: 0, end: 0 });
+    expect(computeScrollEdgeOpacities({ offset: 0, visibility: 'start' })).toEqual({ start: 1, end: 0 });
+    expect(computeScrollEdgeOpacities({ offset: 0, visibility: 'end' })).toEqual({ start: 0, end: 1 });
+  });
+
+  test('new UI primitives are Bun-test safe outside Nitro runtime', () => {
+    expect(Dialog({ open: false, onClose: () => {}, children: null })).toBeNull();
+    expect(Dialog({ open: true, onClose: () => {}, children: null })).toBeNull();
+    expect(typeof OtpInput).toBe('function');
+    expect(typeof Skeleton).toBe('function');
+    expect(typeof SkeletonGroup).toBe('function');
+    expect(typeof Tabs).toBe('function');
+    expect(typeof Tabs.List).toBe('function');
+    expect(typeof Tabs.Trigger).toBe('function');
+    expect(typeof Tabs.Indicator).toBe('function');
+    expect(typeof Tabs.Content).toBe('function');
+    expect(typeof Accordion).toBe('function');
+    expect(typeof Accordion.Item).toBe('function');
+    expect(typeof Accordion.Trigger).toBe('function');
+    expect(typeof Accordion.Content).toBe('function');
+  });
+
+  test('sanitizeOtpValue and getOtpSlots handle pastes, filtering, and active caret state', () => {
+    expect(sanitizeOtpValue('12-34 5678', 6)).toBe('123456');
+    expect(sanitizeOtpValue('ab12CD!', 4, 'alphanumeric')).toBe('ab12');
+    expect(sanitizeOtpValue('A1B2C3', 4, /[A-Z]/)).toBe('ABC');
+
+    const slots = getOtpSlots('42', 4, true);
+    expect(slots).toEqual([
+      { index: 0, char: '4', isActive: false, isFilled: true, hasFakeCaret: false },
+      { index: 1, char: '2', isActive: false, isFilled: true, hasFakeCaret: false },
+      { index: 2, char: '', isActive: true, isFilled: false, hasFakeCaret: true },
+      { index: 3, char: '', isActive: false, isFilled: false, hasFakeCaret: false },
+    ]);
+
+    // When full and focused, last slot is active with no fake caret.
+    const full = getOtpSlots('4291', 4, true);
+    expect(full[3]).toEqual({
+      index: 3,
+      char: '1',
+      isActive: true,
+      isFilled: true,
+      hasFakeCaret: false,
+    });
+
+    // When unfocused, no slot is active.
+    expect(getOtpSlots('42', 4, false).every((s) => !s.isActive && !s.hasFakeCaret)).toBe(true);
+  });
+
+  test('toggleAccordionValue handles single, multiple, and non-collapsible modes', () => {
+    expect(toggleAccordionValue([], 'a', 'single', true)).toEqual(['a']);
+    expect(toggleAccordionValue(['a'], 'b', 'single', true)).toEqual(['b']);
+    expect(toggleAccordionValue(['a'], 'a', 'single', true)).toEqual([]);
+    expect(toggleAccordionValue(['a'], 'a', 'single', false)).toEqual(['a']);
+
+    expect(toggleAccordionValue(['a'], 'b', 'multiple', true)).toEqual(['a', 'b']);
+    expect(toggleAccordionValue(['a', 'b'], 'a', 'multiple', true)).toEqual(['b']);
+    expect(toggleAccordionValue(['a'], 'a', 'multiple', false)).toEqual(['a']);
+  });
 });
 
 describe('@hanskristoffer/nitro-kit/sheet physics', () => {
@@ -84,6 +211,12 @@ describe('@hanskristoffer/nitro-kit/sheet physics', () => {
     expect(shouldDragSheet(0, -10, 0)).toBe(false);
     expect(shouldDragSheet(12, 10, 0)).toBe(false);
     expect(shouldDragSheet(0, 10, 40)).toBe(false);
+  });
+  test('computes velocity-aware exit duration for flick dismiss', () => {
+    expect(sheetDismissDuration(300, 0)).toBe(0.2);
+    expect(sheetDismissDuration(300, 2000)).toBeCloseTo(0.15, 5);
+    expect(sheetDismissDuration(300, 5000)).toBe(0.1);
+    expect(sheetDismissDuration(300, 500)).toBe(0.2);
   });
 });
 

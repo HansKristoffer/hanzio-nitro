@@ -113,6 +113,20 @@
         "language": "swift"
       }
     },
+    "HanzioPopoverView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioPopoverView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioPopoverView"
+        },
+        "language": "swift"
+      }
+    },
     "HanzioRefreshControlView": {
       "android": {
         "implementation": {
@@ -137,6 +151,20 @@
       "apple": {
         "implementation": {
           "className": "HybridHanzioSegmentedControlView"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioSliderView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioSliderView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioSliderView"
         },
         "language": "swift"
       }
@@ -179,6 +207,20 @@
       "apple": {
         "implementation": {
           "className": "HybridHanzioSymbolIconView"
+        },
+        "language": "swift"
+      }
+    },
+    "HanzioTextAreaView": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioTextAreaView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioTextAreaView"
         },
         "language": "swift"
       }
