@@ -1331,3 +1331,13 @@ export function presentImageViewer(options: PresentImageViewerOptions): void {
     options.onDismiss,
   );
 }
+
+export {
+  BlurDrawer,
+  useBlurDrawer,
+  type BlurDrawerProps,
+  type BlurDrawerRef,
+  type BlurDrawerSide,
+  type BlurDrawerTint,
+} from './BlurDrawer';
+export type { HanzioBlurDrawer } from './HanzioUI.nitro';

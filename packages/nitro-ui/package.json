@@ -1,7 +1,7 @@
 {
   "name": "@hanskristoffer/nitro-ui",
   "version": "0.9.0",
-  "description": "Native OS UI components for NitroUI: ModalScreen (UISheetPresentationController), ContextMenuView, MenuButton, HeaderButtons, HeaderBar, SwitchView, DatePickerView, TextFieldView, RefreshControlView, SymbolIconView (SF Symbols), SwipeActionsView, SegmentedControlView, ActivityIndicatorView, and full-screen ImageViewer.",
+  "description": "Native OS UI components for NitroUI: BlurDrawer, ModalScreen (UISheetPresentationController), ContextMenuView, MenuButton, HeaderButtons, HeaderBar, SwitchView, DatePickerView, TextFieldView, RefreshControlView, SymbolIconView (SF Symbols), SwipeActionsView, SegmentedControlView, ActivityIndicatorView, and full-screen ImageViewer.",
   "type": "module",
   "license": "MIT",
   "author": "Kristoffer Hansen",
@@ -27,7 +27,8 @@
     "android",
     "nitrogen/generated",
     "nitro.json",
-    "LICENSE"
+    "LICENSE",
+    "BlurDrawer.LICENSE"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit"

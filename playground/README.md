@@ -30,6 +30,10 @@ changes. The separate `native-check` fixture still regenerates its projects.
   the first row and drag down. On iOS compare the UIKit detents with the gesture sheet.
 - Hold the glass button on supported iOS devices. Force the solid fallback to
   compare it with older iOS versions and Android.
+- In Drawer, swipe right and check that the notebook list covers the header and back
+  button. Android Back should close the menu and leave you on the same screen.
+  Scroll the list and select a notebook. Switch sides and try a left swipe. Open it
+  again while typing a quick note, then tap outside or use the footer to return to the draft.
 - Edit the headline, dismiss the keyboard, disable the slider and move it after re-enabling.
 - Switch between single and stacked bars and scrub across the chart.
 - Compare taps with long presses and toggle press feedback.

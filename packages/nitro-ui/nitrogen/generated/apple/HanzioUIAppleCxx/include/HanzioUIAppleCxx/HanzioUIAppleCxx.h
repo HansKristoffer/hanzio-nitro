@@ -83,6 +83,10 @@ namespace HanzioUI { class HybridHanzioBarChartViewSpec_cxx; }
 namespace HanzioUI { class HybridHanzioUIToolsSpec_cxx; }
 // Forward declaration of `SymbolPreload` to properly resolve imports.
 namespace HanzioUI { class SymbolPreload; }
+// Forward declaration of `HybridHanzioBlurDrawerSpec_cxx` to properly resolve imports.
+namespace HanzioUI { class HybridHanzioBlurDrawerSpec_cxx; }
+// Forward declaration of `BlurDrawerOptions` to properly resolve imports.
+namespace HanzioUI { class BlurDrawerOptions; }
 #include <NitroModules/HybridObject.hpp>
 // Forward declaration of `HybridViewSpecSwift` to properly resolve imports.
 namespace margelo::nitro::renderer { class HybridViewSpecSwift; }
@@ -130,6 +134,8 @@ namespace margelo::nitro::hanzio::ui { class HybridHanzioSwipeActionsViewSpecSwi
 namespace margelo::nitro::hanzio::ui { class HybridHanzioBarChartViewSpecSwift; }
 // Forward declaration of `HybridHanzioUIToolsSpecSwift` to properly resolve imports.
 namespace margelo::nitro::hanzio::ui { class HybridHanzioUIToolsSpecSwift; }
+// Forward declaration of `HybridHanzioBlurDrawerSpecSwift` to properly resolve imports.
+namespace margelo::nitro::hanzio::ui { class HybridHanzioBlurDrawerSpecSwift; }
 
 namespace margelo::nitro::hanzio::ui::swift_bridge {
   using std__shared_ptr_margelo__nitro__renderer__HybridViewSpec_ = std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift>;
@@ -328,4 +334,15 @@ namespace margelo::nitro::hanzio::ui::swift_bridge {
   std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioUIToolsSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioUIToolsSpec_(void* NON_NULL pointer);
   void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioUIToolsSpec_(const std::shared_ptr<HybridObject>& value);
   using Result_bool = Result<bool, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>;
+  using std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBlurDrawerSpec_ = std::shared_ptr<margelo::nitro::hanzio::ui::HybridHanzioBlurDrawerSpecSwift>;
+  using std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioBlurDrawerSpec_ = std::weak_ptr<margelo::nitro::hanzio::ui::HybridHanzioBlurDrawerSpecSwift>;
+  inline std__weak_ptr_margelo__nitro__hanzio__ui__HybridHanzioBlurDrawerSpec_ weakify_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBlurDrawerSpec_(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBlurDrawerSpec_& value) {
+    return value;
+  }
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBlurDrawerSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBlurDrawerSpec_(void* NON_NULL pointer);
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBlurDrawerSpec_(const std::shared_ptr<HybridObject>& value);
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioBlurDrawer_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBlurDrawerSpec_& value);
+  using Callback_void_bool_double = Callback<void(bool, double)>;
+  Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag> callSync_Callback_void_bool_double(const Callback_void_bool_double& callback, bool param0, double param1) noexcept;
+  Callback_void_bool_double create_Callback_void_bool_double(std::function<Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>(bool param0, double param1)> closure);
 } // namespace margelo::nitro::hanzio::ui::swift_bridge

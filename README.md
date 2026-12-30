@@ -18,7 +18,7 @@ source edits in a consumer without publishing a version.
 | [`@hanskristoffer/nitro-photos`](packages/nitro-photos) | Native single-image picker (`PHPickerViewController` on iOS) returning `{ uri, base64, width, height, mimeType }`, with `quality`, `maxDimension` and `includeBase64` options. | PhotosUI |
 | [`@hanskristoffer/nitro-apple-auth`](packages/nitro-apple-auth) | Native Sign in with Apple (`ASAuthorizationController` on iOS; `isAvailable() === false` on Android). | AuthenticationServices |
 | [`@hanskristoffer/nitro-widgets`](packages/nitro-widgets) | iOS WidgetKit App Group JSON bridge (off-main-thread deduplicated `setWidgetData`, `hasInstalledWidget`, `reloadWidgets`) and generic `ActivityKit` Live Activities (`startLiveActivity`, `updateLiveActivity`, `endLiveActivity`, `endAllLiveActivities`, `dismissEndedLiveActivities`, APNs push token & push-to-start listeners) with Unix-ms APNs-safe timestamps and a standalone `HanzioWidgetModels` SwiftPM target for Widget Extensions. | WidgetKit, ActivityKit |
-| [`@hanskristoffer/nitro-ui`](packages/nitro-ui) | Native OS UI controls & sheets: `<ModalScreen>` (`UISheetPresentationController` with fractional `detents`), `<PopoverView>` (`UIPopoverPresentationController` / `PopupWindow`), `<ContextMenuView>`, `<MenuButton>`, `<HeaderButtons>`, `<HeaderBar>` (large title, subtitle and search field), `<SwitchView>`, `<SliderView>`, `<DatePickerView>`, `<TextFieldView>`, `<TextAreaView>`, `<RefreshControlView>`, `<SymbolIconView>` (cached SF Symbols + `preloadSymbols`), `<SwipeActionsView>`, `<SegmentedControlView>`, `<ActivityIndicatorView>`, `dismissKeyboard`, `isReduceMotionEnabled`, `showToast`, and full-screen pinch-zoom `presentImageViewer`. | UIKit |
+| [`@hanskristoffer/nitro-ui`](packages/nitro-ui) | Native OS UI controls & sheets: [`<BlurDrawer>`](#blur-drawer), `<ModalScreen>` (`UISheetPresentationController` with fractional `detents`), `<PopoverView>` (`UIPopoverPresentationController` / `PopupWindow`), `<ContextMenuView>`, `<MenuButton>`, `<HeaderButtons>`, `<HeaderBar>` (large title, subtitle and search field), `<SwitchView>`, `<SliderView>`, `<DatePickerView>`, `<TextFieldView>`, `<TextAreaView>`, `<RefreshControlView>`, `<SymbolIconView>` (cached SF Symbols + `preloadSymbols`), `<SwipeActionsView>`, `<SegmentedControlView>`, `<ActivityIndicatorView>`, `dismissKeyboard`, `isReduceMotionEnabled`, `showToast`, and full-screen pinch-zoom `presentImageViewer`. | UIKit |
 | [`@hanskristoffer/nitro-qr`](packages/nitro-qr) | Opt-in native QR/barcode scanner `<QrScannerView>` (`AVCaptureSession` running off main thread) + `getCameraPermissionStatus` / `requestCameraPermission` (kept separate because it requires `NSCameraUsageDescription`). | AVFoundation (Camera) |
 | [`@hanskristoffer/nitro-kit`](packages/nitro-kit) | Pure TypeScript + `@nucss/nitro-ui` primitives: morphing floating `<Tray.Root>` ([`./tray`](#morphing-tray)), interactive `PanGestureRecognizer` `<Sheet>` + drag physics (`./sheet`), `<Dialog>` (`./dialog`), `<OtpInput>` (`./otp`), `<Skeleton>` & `<SkeletonGroup>` (`./skeleton`), headless `<Tabs>` (`./tabs`), `<Accordion>` (`./accordion`), `<Pressable>` with width-normalized native press scale, `useScrollEdgeFade`, `<RemoteImage>` with LRU `ImageLoader`, Better Auth cookie-jar plugin (`./auth`), MMKV/KV TanStack Query persister (`./query`), durable MMKV offline write queue with foreground + network auto-flush (`./queue`), cold/warm deep-link listener (`./deeplink`), Hermes-safe `fetchWithTimeout`/`abortAfter` (`./network`), `useAppForeground` (`./lifecycle`), and Rolldown `orpcHermesPlugin` / `workspaceAliasesPlugin` (`./bundler`). | None (JS/TS only) |
 | [`@hanskristoffer/nitro-ota`](packages/nitro-ota) | Self-hosted ECDSA P-256 (`ES256`) signed OTA updates for iOS & Android backed by static R2/S3 files: CLI-owned `<major>.<minor>` versioning, global `majors.json`, fast-forward `gitSha` ancestry checks, forced store upgrades (`minMajor`), foreground-watchdog & render-error crash rollback, content-addressed `sha256` storage, isolated `pr-<number>` preview signing key & dev switcher, `pr-report` sticky PR comments, and reusable GitHub Actions workflow templates. | CryptoKit, Foundation / `java.security` |
@@ -34,7 +34,7 @@ Every package builds for Android, but these parts only work on iOS. Photo and QR
 | `nitro-device` | Push tokens, notification taps, app shortcuts and the review prompt. `requestPushPermission` returns the current status without asking, and `openInAppBrowser` opens the browser app. |
 | `nitro-photos` | The picker. Check `isPhotoPickerAvailable()`. |
 | `nitro-qr` | The scanner. Check `isQrScannerAvailable()`. |
-| `nitro-ui` | `SymbolIconView`, the actions in `SwipeActionsView`, `presentImageViewer`, the `presentation`, `detents`, `showGrabber` and `backgroundColor` of `ModalScreen`, `clearButtonMode` of `TextFieldView`, the `systemImage` and `subtitle` of menu items, the `menuTitle` of `ContextMenuView`, `placement`, `separate` and `prominent` of `HeaderButtons`, `largeTitle` of `HeaderBar`, and `RefreshControlView`. |
+| `nitro-ui` | `SymbolIconView`, the actions in `SwipeActionsView`, `presentImageViewer`, the `presentation`, `detents`, `showGrabber` and `backgroundColor` of `ModalScreen`, `clearButtonMode` of `TextFieldView`, the `systemImage` and `subtitle` of menu items, the `menuTitle` of `ContextMenuView`, `placement`, `separate` and `prominent` of `HeaderButtons`, `largeTitle` of `HeaderBar`, and `RefreshControlView`. On Android 11 and older, `BlurDrawer` shows the tint without the blur. |
 | `nitro-apple-auth`, `nitro-widgets` | Everything, since these are Apple features. Check `isAppleSignInAvailable()` and `isLiveActivitySupported()`. |
 
 ## Usage in a NitroUI app
@@ -148,6 +148,73 @@ override func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
 ### Testing in Bun (without native binaries)
 
 Every package guards native Nitro module loading behind `'NitroModulesProxy' in globalThis` (`isNitroRuntimeAvailable()`), so unit tests run directly with `bun test` without mocking `nitro-core`. `@hanskristoffer/nitro-device` also exports `setDeviceAdapter` / `resetDeviceAdapter` for deterministic test overrides.
+
+### Blur drawer
+
+To blur the native header too, wrap the navigator in `BlurDrawer`. The stack owns the
+title and back button. A drawer mounted inside a screen only covers that screen’s content.
+The menu slides over the stationary stack and the footer fades in without sliding.
+Use `bottomFade` to fade a long menu out behind the footer.
+
+```tsx
+import { BlurDrawer, useBlurDrawer } from '@hanskristoffer/nitro-ui';
+import { Pressable } from '@hanskristoffer/nitro-kit';
+import { Text } from '@nucss/nitro-ui';
+
+function MenuToggle() {
+  const { toggle, isOpen } = useBlurDrawer();
+  return (
+    <Pressable onPress={toggle}>
+      <Text>{isOpen ? 'Close menu' : 'Open menu'}</Text>
+    </Pressable>
+  );
+}
+
+function Home() {
+  return (
+    <>
+      <MenuToggle />
+      <Content />
+    </>
+  );
+}
+
+function AppStack() {
+  return (
+    <Stack.Navigator
+      layout={({ children }) => (
+        <BlurDrawer drawer={<Menu />} footer={<MenuBar />} bottomFade={84}>
+          {children}
+        </BlurDrawer>
+      )}
+    >
+      <Stack.Screen name="Home" component={Home} />
+    </Stack.Navigator>
+  );
+}
+```
+
+The screen, menu and footer share `useBlurDrawer()`. Its `open()`, `close()` and `toggle()`
+are also available on a `BlurDrawerRef`. Use `defaultOpen` for the initial position or
+`open` with `onOpenChange` to control it. `onTransitionEnd` reports the settled state.
+Subscribe to `onProgress` only if you need per-frame updates. Progress runs from 0 to 1
+and can exceed 1 when the user pulls past the end.
+
+- `side` defaults to `"left"`. Set `"right"` to mirror the gesture, blur and panel.
+  `drawerWidth` defaults to `"80%"`. `slideDistance` defaults to 40% of the view width, up to 172 points.
+- `edgeWidth` limits where a swipe can start. It defaults to `"full"`. Set
+  `gestureEnabled={false}` to disable swipes or `closeOnPressOutside={false}` to ignore outside taps.
+- `tint` accepts `"auto"`, `"light"`, `"dark"` or a pair of translucent CSS colors
+  such as `{ near: '#222b', far: '#2223' }`. `blurRadius` defaults to 24 and `blurFalloff`
+  to 0.3, the share left at the far edge. iOS approximates 0–24 with public UIKit materials.
+- `overKeyboard` defaults to true. Place the drawer near the root to cover the full screen.
+  iOS relies on detecting UIKit’s keyboard window, which may change between OS versions.
+  Set `overKeyboard={false}` to keep the overlay in the app window. Android can blur the
+  keyboard uniformly only when the device allows cross-window blur.
+
+Try [Drawer in the playground](playground/src/Drawer.tsx). Adapted from
+[Mehdi Davoodi’s expo-blur-drawer](https://github.com/mahdidavoodi7/expo-blur-drawer)
+under the [MIT license](packages/nitro-ui/BlurDrawer.LICENSE).
 
 ### Fading blur with glass buttons
 

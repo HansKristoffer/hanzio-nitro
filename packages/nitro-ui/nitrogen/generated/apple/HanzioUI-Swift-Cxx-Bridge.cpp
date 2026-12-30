@@ -28,6 +28,7 @@
 #include <HanzioUI/private/HybridHanzioSwipeActionsViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioBarChartViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioUIToolsSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioBlurDrawerSpecSwift.hpp>
 
 namespace margelo::nitro::hanzio::ui::swift_bridge {
   std__shared_ptr_margelo__nitro__renderer__HybridViewSpec_ create_std__shared_ptr_margelo__nitro__renderer__HybridViewSpec_(void* NON_NULL pointer) {
@@ -420,5 +421,37 @@ namespace margelo::nitro::hanzio::ui::swift_bridge {
     auto wrapper = std::dynamic_pointer_cast<margelo::nitro::hanzio::ui::HybridHanzioUIToolsSpecSwift>(value);
     if (!wrapper) throw std::runtime_error("HybridHanzioUIToolsSpec is not implemented in Swift");
     return wrapper->getSwiftPart().toUnsafe();
+  }
+
+  std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBlurDrawerSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBlurDrawerSpec_(void* NON_NULL pointer) {
+    return std::make_shared<margelo::nitro::hanzio::ui::HybridHanzioBlurDrawerSpecSwift>(::HanzioUI::HybridHanzioBlurDrawerSpec_cxx::fromUnsafe(pointer));
+  }
+
+  void* NON_NULL get_std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBlurDrawerSpec_(const std::shared_ptr<HybridObject>& value) {
+    auto wrapper = std::dynamic_pointer_cast<margelo::nitro::hanzio::ui::HybridHanzioBlurDrawerSpecSwift>(value);
+    if (!wrapper) throw std::runtime_error("HybridHanzioBlurDrawerSpec is not implemented in Swift");
+    return wrapper->getSwiftPart().toUnsafe();
+  }
+
+  std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_HanzioBlurDrawer_to_View(const std__shared_ptr_margelo__nitro__hanzio__ui__HybridHanzioBlurDrawerSpec_& value) {
+    return value;
+  }
+
+  Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag> callSync_Callback_void_bool_double(const Callback_void_bool_double& callback, bool param0, double param1) noexcept {
+    try {
+      callback.callSync(param0, param1);
+      return Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>::withValue();
+    } catch (...) {
+      return Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>::withError(std::current_exception());
+    }
+  }
+
+  Callback_void_bool_double create_Callback_void_bool_double(std::function<Result<void, margelo::nitro::hanzio::ui::swift_bridge::ResultTag>(bool param0, double param1)> closure) {
+    return Callback_void_bool_double::make([closure = std::move(closure)](bool param0, double param1) -> void {
+      auto __result = closure(param0, param1);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    });
   }
 } // namespace margelo::nitro::hanzio::ui::swift_bridge

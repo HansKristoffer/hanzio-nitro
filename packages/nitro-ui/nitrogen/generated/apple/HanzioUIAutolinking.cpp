@@ -26,6 +26,7 @@
 #include <HanzioUI/private/HybridHanzioSwipeActionsViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioBarChartViewSpecSwift.hpp>
 #include <HanzioUI/private/HybridHanzioUIToolsSpecSwift.hpp>
+#include <HanzioUI/private/HybridHanzioBlurDrawerSpecSwift.hpp>
 
 namespace margelo::nitro::hanzio::ui {
   void registerHybridClasses() {
@@ -50,5 +51,6 @@ namespace margelo::nitro::hanzio::ui {
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioSwipeActionsView", HybridHanzioSwipeActionsViewSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioBarChartView", HybridHanzioBarChartViewSpecSwift::Class::get());
     HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioUITools", HybridHanzioUIToolsSpecSwift::Class::get());
+    HybridClassRegistry::registerHybridClass("hanzio.ui.HanzioBlurDrawer", HybridHanzioBlurDrawerSpecSwift::Class::get());
   }
 } // namespace margelo::nitro::hanzio::ui

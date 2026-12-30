@@ -33,7 +33,7 @@ namespace margelo::nitro::hanzio::ui {
     struct JFunction_cxx : jni::JavaClass<JFunction_cxx> {
       static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/hanzio/ui/Callback_void_double$Function_cxx;";
       static jni::local_ref<JFunction_cxx> create(jni::alias_ref<JCallback<JavaPart>> callback);
-      JNIRetainedValue<void>::Type invoke(JNIRetainedValue<jdouble>::Type index) const;
+      JNIRetainedValue<void>::Type invoke(JNIRetainedValue<jdouble>::Type progress) const;
     };
 
   public:
@@ -43,9 +43,9 @@ namespace margelo::nitro::hanzio::ui {
     static void registerNatives();
 
   private:
-    void callSync_cxx(jdouble index);
-    jni::local_ref<JTypedPromise<void>> callAsync_cxx(jdouble index);
-    void callAndForget_cxx(jdouble index);
+    void callSync_cxx(jdouble progress);
+    jni::local_ref<JTypedPromise<void>> callAsync_cxx(jdouble progress);
+    void callAndForget_cxx(jdouble progress);
 
   private:
     friend HybridBase;

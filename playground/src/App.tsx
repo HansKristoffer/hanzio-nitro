@@ -7,6 +7,7 @@ import {
   useNavigation,
   type StackNavigationProp,
 } from 'nitro-ui-navigation';
+import { Drawer, DrawerLayout } from './Drawer';
 import { Charts, Gestures, Glass, Inputs } from './Examples';
 import { Page } from './Layout';
 import { Sheets } from './Sheets';
@@ -14,6 +15,7 @@ import { Sheets } from './Sheets';
 const examples = {
   Sheets: { detail: 'Height, scrolling and dismissal', component: Sheets },
   Glass: { detail: 'Liquid Glass and solid fallback', component: Glass },
+  Drawer: { detail: 'Progressive blur, swipes and keyboard', component: Drawer },
   Inputs: { detail: 'Keyboard, switch and slider', component: Inputs },
   Charts: { detail: 'Tap and scrub through bars', component: Charts },
   Gestures: { detail: 'Tap, hold and press feedback', component: Gestures },
@@ -59,7 +61,14 @@ function Catalog() {
 export function App() {
   return (
     <NavigationContainer>
-      <Stack.Navigator initialRouteName="Playground">
+      <Stack.Navigator
+        initialRouteName="Playground"
+        layout={({ state, children }) => (
+          <DrawerLayout active={state.routes[state.index]?.name === 'Drawer'}>
+            {children}
+          </DrawerLayout>
+        )}
+      >
         <Stack.Screen name="Playground" component={Catalog} />
         {names.map((name) => (
           <Stack.Screen key={name} name={name} component={examples[name].component} />

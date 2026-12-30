@@ -29,6 +29,20 @@
         "language": "swift"
       }
     },
+    "HanzioBlurDrawer": {
+      "android": {
+        "implementation": {
+          "className": "HybridHanzioBlurDrawer"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHanzioBlurDrawer"
+        },
+        "language": "swift"
+      }
+    },
     "HanzioContextMenuView": {
       "android": {
         "implementation": {

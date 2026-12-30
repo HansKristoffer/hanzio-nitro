@@ -347,3 +347,32 @@ export declare class HanzioUITools extends HybridObject {
     onDismiss?: () => void,
   ): void;
 }
+
+export * from '#nitro/HanzioBlurDrawer';
+
+/** Apply the target state and its gesture acknowledgement in the same native update. */
+export interface BlurDrawerOptions {
+  readonly isOpen: boolean;
+  readonly eventCount: number;
+  readonly fromRight: boolean;
+  readonly gestureEnabled: boolean;
+  readonly edgeWidth: number;
+  readonly slideDistance: number;
+  readonly blurRadius: number;
+  readonly blurFalloff: number;
+  readonly tintNear: string;
+  readonly tintFar: string;
+  readonly bottomFade: number;
+  readonly overKeyboard: boolean;
+  readonly closeOnPressOutside: boolean;
+}
+
+@iOS({ language: 'swift', implementation: { className: 'HybridHanzioBlurDrawer' } })
+@Android({ language: 'kotlin', implementation: { className: 'HybridHanzioBlurDrawer' } })
+export declare class HanzioBlurDrawer extends View {
+  public constructor();
+  configure(options: BlurDrawerOptions): void;
+  setOnStateChange(listener?: (isOpen: boolean, eventCount: number) => void): void;
+  setOnTransitionEnd(listener?: (isOpen: boolean) => void): void;
+  setOnProgress(listener?: (progress: number) => void): void;
+}
