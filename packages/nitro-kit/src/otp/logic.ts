@@ -8,6 +8,10 @@ export interface OtpSlotState {
   readonly hasFakeCaret: boolean;
 }
 
+export function otpLength(requested: number): number {
+  return Number.isFinite(requested) ? Math.max(1, Math.floor(requested)) : 6;
+}
+
 /**
  * Strips disallowed characters and clamps an OTP string (including full-code pastes and SMS
  * autofill) to `maxLength`.
@@ -17,7 +21,6 @@ export function sanitizeOtpValue(
   maxLength: number,
   pattern: OtpPattern = 'numeric',
 ): string {
-  const limit = Math.max(1, Math.floor(Number.isFinite(maxLength) ? maxLength : 6));
   if (!raw) return '';
   let filtered: string;
   if (pattern === 'numeric') {
@@ -25,20 +28,18 @@ export function sanitizeOtpValue(
   } else if (pattern === 'alphanumeric') {
     filtered = raw.replace(/[^a-zA-Z0-9]+/g, '');
   } else {
-    filtered = [...raw].filter((ch) => pattern.test(ch)).join('');
+    // Stateful flags would carry the previous character's match into the next test.
+    const matcher = new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, ''));
+    filtered = [...raw].filter((ch) => matcher.test(ch)).join('');
   }
-  return filtered.slice(0, limit);
+  return filtered.slice(0, otpLength(maxLength));
 }
 
 /**
  * Computes per-slot render state for an OTP input of `maxLength` digits.
  */
-export function getOtpSlots(
-  value: string,
-  maxLength: number,
-  isFocused: boolean,
-): OtpSlotState[] {
-  const limit = Math.max(1, Math.floor(Number.isFinite(maxLength) ? maxLength : 6));
+export function getOtpSlots(value: string, maxLength: number, isFocused: boolean): OtpSlotState[] {
+  const limit = otpLength(maxLength);
   const activeIndex = isFocused ? Math.min(value.length, limit - 1) : -1;
   const slots: OtpSlotState[] = [];
   for (let i = 0; i < limit; i++) {

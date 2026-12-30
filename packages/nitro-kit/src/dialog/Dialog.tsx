@@ -1,9 +1,9 @@
 import type { ViewRef } from 'nitro-ui-renderer';
-import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable } from '../Pressable';
-import { cn, isNitroRuntimeAvailable } from '../runtime';
+import { afterPaint, cn, isNitroRuntimeAvailable } from '../runtime';
 
-type NativeAnimator = ReturnType<ViewRef['animate']>;
+const EXIT_MS = 150;
 
 export interface DialogProps {
   open: boolean;
@@ -23,26 +23,36 @@ export interface DialogProps {
   backdropClassName?: string;
   /** Class applied to the outer centering container (e.g. horizontal padding). */
   containerClassName?: string;
+  /** Mount above native navigation chrome for the whole enter and exit transition. */
+  renderContainer?: (content: ReactNode) => ReactNode;
 }
 
-function stopActive(ref: { current: NativeAnimator | null }) {
-  if (ref.current) {
-    ref.current.stopAnimation(true);
-    ref.current = null;
-  }
-}
-
-/**
- * Centered modal dialog primitive for NitroUI + `@nucss/nitro-ui`.
- * Zero frame-1 flash (`useLayoutEffect` pre-positioning), critically-damped scale+fade enter,
- * fast asymmetric ease-in exit, interruptible native animators, and keyboard avoidance.
- */
+/** Keep the surface mounted for the same exit on backdrop, action and controlled closes. */
 export function Dialog(props: DialogProps) {
-  if (!props.open || !isNitroRuntimeAvailable()) return null;
-  return <NativeDialog {...props} />;
+  return isNitroRuntimeAvailable() ? <NativeDialog {...props} /> : null;
 }
 
-function NativeDialog({
+function NativeDialog(props: DialogProps) {
+  const [present, setPresent] = useState(props.open);
+  useLayoutEffect(() => {
+    if (props.open) setPresent(true);
+    else if (present) {
+      const { Keyboard } = require('nitro-ui-renderer') as typeof import('nitro-ui-renderer');
+      void Keyboard.dismiss().catch((error) =>
+        console.warn('Dialog keyboard dismissal failed', error),
+      );
+      if (props.animated === false) return setPresent(false);
+      const timer = setTimeout(() => setPresent(false), EXIT_MS);
+      return () => clearTimeout(timer);
+    }
+  }, [props.open, props.animated, present]);
+
+  if (!props.open && (!present || props.animated === false)) return null;
+  const surface = <DialogSurface {...props} />;
+  return props.renderContainer ? props.renderContainer(surface) : surface;
+}
+
+function DialogSurface({
   open,
   onClose,
   children,
@@ -55,97 +65,55 @@ function NativeDialog({
   containerClassName,
 }: DialogProps) {
   const { View } = require('@nucss/nitro-ui') as typeof import('@nucss/nitro-ui');
-  const { AnimationCurve, Keyboard, useKeyboardInset } =
+  const { AnimationCurve, useKeyboardInset } =
     require('nitro-ui-renderer') as typeof import('nitro-ui-renderer');
 
   const keyboard = useKeyboardInset();
   const panelRef = useRef<ViewRef | null>(null);
   const backdropRef = useRef<ViewRef | null>(null);
-  const panelAnimRef = useRef<NativeAnimator | null>(null);
-  const backdropAnimRef = useRef<NativeAnimator | null>(null);
-  const closingRef = useRef(false);
-  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onCloseRef = useRef(onClose);
-  const animatedRef = useRef(animated);
+  const firstPaint = useRef(true);
 
   useLayoutEffect(() => {
-    onCloseRef.current = onClose;
-    animatedRef.current = animated;
-  });
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    closingRef.current = false;
-    if (!animatedRef.current) return;
-
     const panel = panelRef.current;
     const backdrop = backdropRef.current;
-    if (panel) {
-      stopActive(panelAnimRef);
+    if (!panel || !backdrop) return;
+
+    const opacity = open ? 1 : 0;
+    const scale = open ? 1 : 0.96;
+    const position = () => {
+      panel.opacity = opacity;
+      panel.setScale(scale, scale, 1);
+    };
+    if (firstPaint.current && animated) {
       panel.opacity = 0;
       panel.setScale(0.95, 0.95, 1);
-      const spring = panel.animateSpring(0.32, 0.95, () => {
-        panel.opacity = 1;
-        panel.setScale(1, 1, 1);
-      });
-      panelAnimRef.current = spring;
-      spring.startAnimation();
-    }
-    if (backdrop) {
-      stopActive(backdropAnimRef);
       backdrop.opacity = 0;
-      const fade = backdrop.animate(0.2, AnimationCurve.EaseOut, () => {
-        backdrop.opacity = 1;
-      });
-      backdropAnimRef.current = fade;
-      fade.startAnimation();
     }
-  }, [open, AnimationCurve]);
-
-  useEffect(() => {
-    return () => {
-      stopActive(panelAnimRef);
-      stopActive(backdropAnimRef);
-      if (closeTimerRef.current !== null) {
-        clearTimeout(closeTimerRef.current);
-        closeTimerRef.current = null;
-      }
-    };
-  }, []);
-
-  const requestClose = useCallback(() => {
-    if (closingRef.current) return;
-    closingRef.current = true;
-    void Keyboard.dismiss();
-
-    const panel = panelRef.current;
-    const backdrop = backdropRef.current;
-    if (panel && animatedRef.current) {
-      stopActive(panelAnimRef);
-      stopActive(backdropAnimRef);
-      const exit = panel.animate(0.15, AnimationCurve.EaseIn, () => {
-        panel.opacity = 0;
-        panel.setScale(0.96, 0.96, 1);
-      });
-      panelAnimRef.current = exit;
-      exit.startAnimation();
-      if (backdrop) {
-        const fade = backdrop.animate(0.14, AnimationCurve.EaseOut, () => {
-          backdrop.opacity = 0;
-        });
-        backdropAnimRef.current = fade;
-        fade.startAnimation();
-      }
-      if (closeTimerRef.current !== null) clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = setTimeout(() => {
-        closeTimerRef.current = null;
-        onCloseRef.current();
-      }, 150);
+    firstPaint.current = false;
+    if (!animated) {
+      position();
+      backdrop.opacity = opacity;
       return;
     }
 
-    onCloseRef.current();
-  }, [AnimationCurve, Keyboard]);
+    const move = open
+      ? panel.animateSpring(0.32, 0.95, position)
+      : panel.animate(EXIT_MS / 1000, AnimationCurve.EaseOut, position);
+    const fade = backdrop.animate(open ? 0.2 : EXIT_MS / 1000, AnimationCurve.EaseOut, () => {
+      backdrop.opacity = opacity;
+    });
+    const start = () => {
+      move.startAnimation();
+      fade.startAnimation();
+    };
+    const cancelStart = open ? afterPaint(start) : undefined;
+    if (!open) start();
+    return () => {
+      cancelStart?.();
+      move.stopAnimation(true);
+      fade.stopAnimation(true);
+    };
+  }, [open, animated, AnimationCurve]);
 
   return (
     <View
@@ -154,19 +122,22 @@ function NativeDialog({
         position: 'absolute',
         top: 0,
         right: 0,
-        bottom: avoidKeyboard ? keyboard : 0,
+        bottom: 0,
+        paddingBottom: avoidKeyboard ? keyboard : 0,
         left: 0,
       }}
     >
       <Pressable
         ref={backdropRef}
-        onPress={dismissOnBackdropPress ? requestClose : undefined}
-        accessibilityLabel="Dismiss"
+        onPress={open && dismissOnBackdropPress ? onClose : undefined}
+        aria-hidden={!open || !dismissOnBackdropPress}
+        accessibilityLabel={dismissOnBackdropPress ? 'Dismiss' : undefined}
         className={backdropClassName}
         layout={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
       />
       <View
         ref={panelRef}
+        inert={!open}
         role="dialog"
         aria-modal={true}
         aria-label={accessibilityLabel}

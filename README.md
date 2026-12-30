@@ -34,7 +34,7 @@ Every package builds for Android, but these parts only work on iOS. Photo and QR
 | `nitro-device` | Push tokens, notification taps, app shortcuts and the review prompt. `requestPushPermission` returns the current status without asking, and `openInAppBrowser` opens the browser app. |
 | `nitro-photos` | The picker. Check `isPhotoPickerAvailable()`. |
 | `nitro-qr` | The scanner. Check `isQrScannerAvailable()`. |
-| `nitro-ui` | `SymbolIconView`, the actions in `SwipeActionsView`, `presentImageViewer`, the `presentation`, `detents`, `showGrabber` and `backgroundColor` of `ModalScreen`, `clearButtonMode` of `TextFieldView`, the `systemImage` and `subtitle` of menu items, the `menuTitle` of `ContextMenuView`, `placement`, `separate` and `prominent` of `HeaderButtons`, `largeTitle` of `HeaderBar`, and `RefreshControlView`. On Android 11 and older, `BlurDrawer` shows the tint without the blur. |
+| `nitro-ui` | `SymbolIconView`, `systemImage` in `SwipeActionsView` (actions use text labels), `presentImageViewer`, `pageSheet`, `formSheet`, `detents` and `showGrabber` of `ModalScreen`, `clearButtonMode` of `TextFieldView`, the `systemImage` and `subtitle` of menu items, the `menuTitle` of `ContextMenuView`, `placement`, `separate` and `prominent` of `HeaderButtons`, `largeTitle` of `HeaderBar`, and `RefreshControlView`. On Android 11 and older, `BlurDrawer` shows the tint without the blur. |
 | `nitro-apple-auth`, `nitro-widgets` | Everything, since these are Apple features. Check `isAppleSignInAvailable()` and `isLiveActivitySupported()`. |
 
 ## Usage in a NitroUI app
@@ -50,6 +50,18 @@ Register each native package in your app's `app.json` under `modules` (if NitroU
 ```bash
 bun run nitro-ui prepare
 ```
+
+### Overlays
+
+Use `<ModalScreen presentation="fullScreenModal" backgroundColor="#00000000">` for a custom overlay above the native toolbar. The presented `viewController` owns its bounds, safe areas and keyboard inset. A transparent presentation lets the content animate its own entrance and exit.
+
+Use the kit's `renderContainer` prop on `Dialog` and `Sheet` to wrap their content in this host for the full transition. On Android, `Sheet` supports drag dismissal. On iOS, use `pageSheet` with `detents` for the system sheet. Include a full-height option for large text. At accessibility sizes the sheet uses the largest offered height, even if the user changes text size while it is open.
+
+### Swipe actions
+
+Wrap an opaque row in `SwipeActionsView` and set `resetKey` to the item's stable ID. A short swipe reveals the buttons. A full swipe runs the **first** action, so put a reversible action first. Tapping the row closes the buttons.
+
+Use the same IDs and handler for an accessible `MenuButton` in the row. iOS renders optional SF Symbols above each title. Android uses text buttons and exposes the actions to TalkBack.
 
 ### Android haptics
 
@@ -299,7 +311,7 @@ import { ScrollView } from 'nitro-ui-renderer';
 <HeaderBar largeTitle subtitle="9 units" searchPlaceholder="Search units" onSearchChange={setQuery} />
 ```
 
-The title comes from the screen's `title` option. The subtitle needs iOS 26 or Android. With `largeTitle` the screen's scroll view or `List` starts below the header, so don't add padding for it.
+The title comes from the screen's `title` option. The subtitle needs iOS 26 or Android. With `largeTitle` the screen's scroll view or `List` starts below the header, so don't add padding for it. At accessibility text sizes iOS uses the inline title to avoid clipping. Changing the search text on iOS brings the first result below the header. Focusing the field alone keeps your place.
 
 ### Form controls
 

@@ -106,6 +106,10 @@ private final class ModalScreenController: UIViewController, UIAdaptivePresentat
   var onDismiss: (any Callback<(), Void>)?
   var wantsPresented = false
   private var notifiedDismiss = false
+  // Transparent presentations supply their own backdrop and transition.
+  private var isOverlay: Bool {
+    presentation == "fullScreenModal" && hanzioCssColor(backgroundColorCss)?.cgColor.alpha == 0
+  }
 
   init(content: UIViewController) {
     self.content = content
@@ -155,16 +159,26 @@ private final class ModalScreenController: UIViewController, UIAdaptivePresentat
     }
     notifiedDismiss = false
     switch presentation {
-    case "fullScreenModal": modalPresentationStyle = .fullScreen
+    case "fullScreenModal": modalPresentationStyle = isOverlay ? .overFullScreen : .fullScreen
     case "pageSheet": modalPresentationStyle = .pageSheet
     default: modalPresentationStyle = .formSheet
     }
     presentationController?.delegate = self
-    updateSheet()
-    presenter.present(self, animated: true)
+    updateSheet(for: presenter.traitCollection)
+    presenter.present(self, animated: !isOverlay)
   }
 
-  func updateSheet() {
+  override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+    super.traitCollectionDidChange(previous)
+    guard let previous, viewIfLoaded?.window != nil,
+          previous.preferredContentSizeCategory.isAccessibilityCategory !=
+            traitCollection.preferredContentSizeCategory.isAccessibilityCategory else { return }
+    // Resize in the same pass as the text. A separate detent animation briefly
+    // squeezes the larger labels behind the footer.
+    updateSheet()
+  }
+
+  func updateSheet(for traits: UITraitCollection? = nil) {
     guard let sheet = sheetPresentationController else { return }
     sheet.prefersGrabberVisible = showGrabber
     sheet.prefersEdgeAttachedInCompactHeight = true
@@ -172,7 +186,7 @@ private final class ModalScreenController: UIViewController, UIAdaptivePresentat
     if detentFractions.isEmpty {
       sheet.detents = [.large()]
     } else {
-      sheet.detents = detentFractions.enumerated().map { idx, fraction in
+      let detents: [UISheetPresentationController.Detent] = detentFractions.enumerated().map { idx, fraction in
         if fraction >= 0.99 { return .large() }
         if abs(fraction - 0.5) < 0.01 { return .medium() }
         let clamped = max(0.15, min(1.0, fraction))
@@ -180,12 +194,19 @@ private final class ModalScreenController: UIViewController, UIAdaptivePresentat
           ctx.maximumDetentValue * CGFloat(clamped)
         }
       }
+      // At accessibility sizes the header and footer can take up the entire short sheet.
+      let expanded = (traits ?? traitCollection).preferredContentSizeCategory.isAccessibilityCategory
+      sheet.detents = expanded ? Array(detents.suffix(1)) : detents
     }
   }
 
   func dismissShowingSnapshot() {
     wantsPresented = false
     guard presentingViewController != nil else { return }
+    if isOverlay {
+      dismiss(animated: false)
+      return
+    }
     if let snapshot = view.snapshotView(afterScreenUpdates: false) {
       snapshot.frame = view.bounds
       snapshot.autoresizingMask = [.flexibleWidth, .flexibleHeight]

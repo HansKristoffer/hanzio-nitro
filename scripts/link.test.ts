@@ -157,3 +157,34 @@ test('linked sources share the app React runtime and renderer subpaths', async (
     await bundle.close();
   }
 });
+
+test('Bun isolated installs share the renderer’s nested nitro-core across linked packages', async () => {
+  const { app, local, run } = fixture();
+  const isolated = join(app, 'node_modules/.bun/renderer/node_modules');
+  const renderer = join(isolated, 'nitro-ui-renderer');
+  await Bun.write(join(renderer, 'package.json'), '{}');
+  await Bun.write(join(renderer, 'index.js'), "export { default } from 'nitro-core'");
+  await Bun.write(join(isolated, 'nitro-core/index.js'), 'export default {}');
+  symlinkSync(renderer, join(app, 'node_modules/nitro-ui-renderer'));
+  await Bun.write(join(local, 'nitro-kit/index.js'), "export { default } from 'nitro-core'");
+  const input = join(app, 'app.js');
+  await Bun.write(input, `
+    import core from 'nitro-ui-renderer';
+    import kit from '@hanskristoffer/nitro-kit';
+    console.log(core === kit);
+  `);
+  expect(run('link').exitCode).toBe(0);
+  const cached = join(app, '.hanzio-local/link.ts');
+  await Bun.write(cached, '// old plugin');
+  expect(run('link').exitCode).toBe(0);
+  expect(readFileSync(cached, 'utf8')).toBe(readFileSync(join(import.meta.dir, 'link.ts'), 'utf8'));
+  const bundle = await rolldown({ input, plugins: [peers(app)] });
+  try {
+    const { output } = await bundle.generate({});
+    expect(output[0].moduleIds.filter((id) => id.includes('/nitro-core/'))).toEqual([
+      join(isolated, 'nitro-core/index.js'),
+    ]);
+  } finally {
+    await bundle.close();
+  }
+});

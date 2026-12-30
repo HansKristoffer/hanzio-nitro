@@ -134,9 +134,9 @@ function TabsTrigger({ value, onPress, children, ...rest }: TabsTriggerProps) {
   );
 
   const handlePress = useCallback(() => {
-    ctx.setValue(value);
+    if (!isSelected) ctx.setValue(value);
     onPress?.();
-  }, [ctx.setValue, value, onPress]);
+  }, [ctx.setValue, value, onPress, isSelected]);
 
   return (
     <Pressable
@@ -156,80 +156,101 @@ export interface TabsIndicatorProps extends ViewProps {
   animated?: boolean;
 }
 
-/**
- * Sliding indicator that tracks the active `<Tabs.Trigger>` frame.
- * Snaps immediately on first measurement (`hasMeasured` guard) and springs with a critically-damped
- * interruptible `Animator` on subsequent tab changes.
- */
-function TabsIndicator({ animated: localAnimated, layout, ...rest }: TabsIndicatorProps) {
+function TabsIndicator(props: TabsIndicatorProps) {
+  return isNitroRuntimeAvailable() ? <NativeIndicator {...props} /> : null;
+}
+
+/** Measure after native layout, then move one indicator between the real trigger frames. */
+function NativeIndicator({ animated, layout, style, ...rest }: TabsIndicatorProps) {
+  const { View } = require('@nucss/nitro-ui') as typeof import('@nucss/nitro-ui');
+  const { useRootContext } = require('nitro-ui-renderer') as typeof import('nitro-ui-renderer');
+  const controller = useRootContext();
   const ctx = useContext(TabsContext);
   if (!ctx) throw new Error('Tabs.Indicator must be rendered inside <Tabs>');
 
   const indicatorRef = useRef<ViewRef | null>(null);
   const animRef = useRef<NativeAnimator | null>(null);
-  const hasMeasuredRef = useRef(false);
-  const shouldAnimate = localAnimated ?? ctx.animated;
+  const last = useRef<{ value: string; frame: ReturnType<ViewRef['getFrame']> } | null>(null);
+  const shouldAnimate = animated ?? ctx.animated;
 
-  useEffect(() => {
-    if (!isNitroRuntimeAvailable()) return;
+  const position = useCallback(() => {
+    const indicator = indicatorRef.current;
+    if (!indicator) return;
+    const trigger = ctx.getTriggerNode(ctx.value)?.getFrame();
+    const previous = last.current;
+    if (!trigger || trigger.width <= 0) {
+      animRef.current?.stopAnimation(true);
+      animRef.current = null;
+      last.current = null;
+      indicator.opacity = 0;
+      return;
+    }
 
-    const position = () => {
-      const indicator = indicatorRef.current;
-      const trigger = ctx.getTriggerNode(ctx.value);
-      if (!indicator || !trigger) return;
-      const frame = trigger.getFrame();
-      if (frame.width <= 0) return;
-
-      if (animRef.current) {
-        animRef.current.stopAnimation(true);
-        animRef.current = null;
-      }
-
-      const applyTarget = () => {
-        const currentFrame = indicator.getFrame();
-        indicator.setFrame({
-          x: frame.x,
-          y: currentFrame.y,
-          width: frame.width,
-          height: currentFrame.height > 0 ? currentFrame.height : frame.height,
-        });
-        indicator.opacity = 1;
-      };
-
-      if (!hasMeasuredRef.current || !shouldAnimate) {
-        hasMeasuredRef.current = true;
-        applyTarget();
-        return;
-      }
-
-      const spring = indicator.animateSpring(0.28, 0.95, applyTarget);
-      animRef.current = spring;
-      spring.startAnimation();
+    const current = indicator.getFrame();
+    const frame = {
+      x: trigger.x,
+      y: current.y,
+      width: trigger.width,
+      height: current.height || trigger.height,
     };
+    const changed = previous && previous.value !== ctx.value;
+    if (
+      !changed &&
+      previous &&
+      shouldAnimate &&
+      current.width > 0 &&
+      previous.frame.x === frame.x &&
+      previous.frame.y === frame.y &&
+      previous.frame.width === frame.width &&
+      previous.frame.height === frame.height
+    )
+      return;
 
-    const id = setTimeout(position, 0);
-    return () => clearTimeout(id);
-  }, [ctx.value, ctx.layoutVersion, ctx.getTriggerNode, shouldAnimate]);
+    animRef.current?.stopAnimation(true);
+    animRef.current = null;
+    last.current = { value: ctx.value, frame };
+    indicator.opacity = 1;
+    if (!previous || !changed || !shouldAnimate) {
+      indicator.setFrame(frame);
+      return;
+    }
 
+    // A layout pass can reset an absolutely positioned indicator's width.
+    if (!current.width) indicator.setFrame(previous.frame);
+    const spring = indicator.animateSpring(0.28, 0.95, () => indicator.setFrame(frame));
+    animRef.current = spring;
+    spring.startAnimation();
+  }, [ctx.getTriggerNode, ctx.value, shouldAnimate]);
+
+  useLayoutEffect(() => {
+    // On mount the triggers can still have their previous layout, for example
+    // when larger text just switched a vertical list back to a tab bar.
+    if (last.current) return position();
+    const frame = requestAnimationFrame(position);
+    return () => cancelAnimationFrame(frame);
+  });
   useEffect(() => {
+    let frame: number | undefined;
+    const subscription = controller.addOnSizeChangedListener(() => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(position);
+    });
     return () => {
-      if (animRef.current) {
-        animRef.current.stopAnimation(true);
-        animRef.current = null;
-      }
+      subscription.remove();
+      if (frame !== undefined) cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [controller, position]);
 
-  if (!isNitroRuntimeAvailable()) return null;
-  const { View } = require('@nucss/nitro-ui') as typeof import('@nucss/nitro-ui');
+  useLayoutEffect(() => () => animRef.current?.stopAnimation(true), []);
 
   return (
     <View
+      {...rest}
       ref={indicatorRef}
       isUserInteractionEnabled={false}
+      aria-hidden
       layout={{ position: 'absolute', left: 0, bottom: 0, height: 2, ...layout }}
-      style={{ opacity: 0 }}
-      {...rest}
+      style={{ ...style, opacity: 0 }}
     />
   );
 }
@@ -241,7 +262,7 @@ export interface TabsContentProps extends ViewProps {
   children: ReactNode;
 }
 
-function TabsContent({ value, forceMount = false, children, ...rest }: TabsContentProps) {
+function TabsContent({ value, forceMount = false, children, layout, ...rest }: TabsContentProps) {
   const ctx = useContext(TabsContext);
   if (!ctx) throw new Error('Tabs.Content must be rendered inside <Tabs>');
   const isSelected = ctx.value === value;
@@ -251,10 +272,10 @@ function TabsContent({ value, forceMount = false, children, ...rest }: TabsConte
   const { View } = require('@nucss/nitro-ui') as typeof import('@nucss/nitro-ui');
   return (
     <View
-      role="tabpanel"
-      style={!isSelected ? { opacity: 0 } : undefined}
-      layout={!isSelected ? { display: 'none' } : undefined}
       {...rest}
+      role="tabpanel"
+      inert={!isSelected || rest.inert}
+      layout={isSelected ? layout : { ...layout, display: 'none' }}
     >
       {children}
     </View>

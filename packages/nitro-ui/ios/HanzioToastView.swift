@@ -62,10 +62,23 @@ final class HanzioToastView: UIVisualEffectView {
       toast.centerXAnchor.constraint(equalTo: window.centerXAnchor),
       toast.widthAnchor.constraint(lessThanOrEqualToConstant: 440),
     ]
+    // Reserve room for a readable action without squeezing the message.
+    if !actionTitle.isEmpty {
+      let width = toast.widthAnchor.constraint(equalTo: window.safeAreaLayoutGuide.widthAnchor, constant: -32)
+      width.priority = UILayoutPriority(999)
+      constraints.append(width)
+    }
     if isBottom {
-      constraints.append(toast.bottomAnchor.constraint(equalTo: window.safeAreaLayoutGuide.bottomAnchor, constant: -12))
+      // The window's own keyboard guide can have a zero frame. Its content
+      // controller tracks the keyboard and falls back to the bottom safe area.
+      let keyboard = window.rootViewController?.viewIfLoaded?.keyboardLayoutGuide
+      let bottom = keyboard?.topAnchor ?? window.safeAreaLayoutGuide.bottomAnchor
+      constraints.append(toast.bottomAnchor.constraint(equalTo: bottom, constant: -12))
     } else {
-      constraints.append(toast.topAnchor.constraint(equalTo: window.safeAreaLayoutGuide.topAnchor, constant: 8))
+      // Window safe areas exclude the status bar but include the app's Back button.
+      let top = navigationBarBottom(in: window.rootViewController, window: window) ?? 0
+      let offset = max(0, top - window.safeAreaInsets.top) + 8
+      constraints.append(toast.topAnchor.constraint(equalTo: window.safeAreaLayoutGuide.topAnchor, constant: offset))
     }
     NSLayoutConstraint.activate(constraints)
 
@@ -120,6 +133,21 @@ final class HanzioToastView: UIVisualEffectView {
       .first { $0.isKeyWindow }
   }
 
+  private static func navigationBarBottom(in controller: UIViewController?, window: UIWindow) -> CGFloat? {
+    guard let controller, controller.viewIfLoaded?.window === window else { return nil }
+    if let presented = controller.presentedViewController {
+      return navigationBarBottom(in: presented, window: window)
+    }
+    if let navigation = controller as? UINavigationController, !navigation.isNavigationBarHidden {
+      let bar = navigation.navigationBar
+      return bar.convert(bar.bounds, to: window).maxY
+    }
+    for child in controller.children.reversed() {
+      if let bottom = navigationBarBottom(in: child, window: window) { return bottom }
+    }
+    return nil
+  }
+
   private init(
     token: Int,
     toastId: String,
@@ -140,6 +168,7 @@ final class HanzioToastView: UIVisualEffectView {
 
     if #available(iOS 26.0, *) {
       effect = UIGlassEffect()
+      contentView.backgroundColor = UIColor.systemBackground.withAlphaComponent(0.55)
     } else {
       effect = UIBlurEffect(style: .systemThickMaterial)
     }
@@ -179,16 +208,18 @@ final class HanzioToastView: UIVisualEffectView {
 
     let titleLabel = UILabel()
     titleLabel.text = title
-    titleLabel.font = .systemFont(ofSize: 14, weight: .semibold)
+    titleLabel.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: 14, weight: .semibold))
+    titleLabel.adjustsFontForContentSizeCategory = true
     titleLabel.textColor = .label
-    titleLabel.numberOfLines = 2
+    titleLabel.numberOfLines = 3
     textStack.addArrangedSubview(titleLabel)
 
     if !description.isEmpty {
       let descLabel = UILabel()
       descLabel.text = description
-      descLabel.font = .systemFont(ofSize: 13, weight: .regular)
-      descLabel.textColor = .secondaryLabel
+      descLabel.font = .preferredFont(forTextStyle: .footnote)
+      descLabel.adjustsFontForContentSizeCategory = true
+      descLabel.textColor = .label.withAlphaComponent(0.72)
       descLabel.numberOfLines = 2
       textStack.addArrangedSubview(descLabel)
     }
@@ -205,9 +236,12 @@ final class HanzioToastView: UIVisualEffectView {
       config.cornerStyle = .capsule
       config.baseForegroundColor = .label
       config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 14)
+      let actionFont = UIFontMetrics(forTextStyle: .footnote).scaledFont(
+        for: .systemFont(ofSize: 13, weight: .semibold), maximumPointSize: 22
+      )
       config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
         var attrs = $0
-        attrs.font = .systemFont(ofSize: 13, weight: .semibold)
+        attrs.font = actionFont
         return attrs
       }
       let button = UIButton(
@@ -221,15 +255,17 @@ final class HanzioToastView: UIVisualEffectView {
       )
       button.setContentHuggingPriority(.required, for: .horizontal)
       button.setContentCompressionResistancePriority(.required, for: .horizontal)
+      button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
       row.addArrangedSubview(button)
     }
 
     contentView.addSubview(row)
+    let verticalInset: CGFloat = actionTitle.isEmpty ? 10 : 6
     NSLayoutConstraint.activate([
       row.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
       row.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: actionTitle.isEmpty ? -18 : -10),
-      row.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 10),
-      row.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -10),
+      row.topAnchor.constraint(equalTo: contentView.topAnchor, constant: verticalInset),
+      row.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -verticalInset),
       row.heightAnchor.constraint(greaterThanOrEqualToConstant: 34),
     ])
 

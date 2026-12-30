@@ -3,9 +3,8 @@ import type { ViewRef } from 'nitro-ui-renderer';
 import type { ScrollView as NativeScrollView } from 'nitro-ui-renderer/hybrids';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 
-type NativeAnimator = ReturnType<ViewRef['animate']>;
 import { Pressable } from '../Pressable';
-import { cn, isNitroRuntimeAvailable } from '../runtime';
+import { afterPaint, cn, isNitroRuntimeAvailable } from '../runtime';
 import {
   backdropOpacityForDrag,
   rubberBandOffset,
@@ -14,10 +13,14 @@ import {
   shouldDragSheet,
 } from './physics';
 
+type NativeAnimator = ReturnType<ViewRef['animate']>;
+
 export interface SheetProps {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
+  /** Mount the sheet above native navigation, with the host's own safe areas. */
+  renderContainer?: (content: ReactNode) => ReactNode;
   /** Optional sticky header rendered above the scrollable body (receives `close` callback). */
   renderHeader?: (close: () => void) => ReactNode;
   /** Optional sticky footer rendered below the scrollable body (receives `close` callback). */
@@ -56,7 +59,8 @@ export interface SheetProps {
  */
 export function Sheet(props: SheetProps) {
   if (!props.open || !isNitroRuntimeAvailable()) return null;
-  return <NativeSheet {...props} />;
+  const sheet = <NativeSheet {...props} />;
+  return props.renderContainer ? props.renderContainer(sheet) : sheet;
 }
 
 function stopActive(ref: { current: NativeAnimator | null }) {
@@ -117,7 +121,8 @@ function NativeSheet({
     animatedRef.current = animated;
   });
 
-  // Position off-screen synchronously before first paint (zero frame-1 flash) and spring in.
+  // Keep the header in the viewport during entry. On Android a fully
+  // off-screen header won't load its images until the next layout pass.
   useLayoutEffect(() => {
     if (!open) return;
     dismissingRef.current = false;
@@ -127,25 +132,24 @@ function NativeSheet({
 
     const panel = panelRef.current;
     const backdrop = backdropRef.current;
-    if (panel) {
-      stopActive(panelAnimatorRef);
-      const startOffset = Math.max(panel.getFrame().height, 360);
-      panel.setTranslation(0, startOffset, 0);
-      const slideIn = panel.animateSpring(0.36, 0.96, () => {
+    if (!panel || !backdrop) return;
+    panel.opacity = 0;
+    backdrop.opacity = 0;
+    return afterPaint(() => {
+      if (dismissingRef.current) return;
+      panel.setTranslation(0, 32, 0);
+      const slideIn = panel.animate(0.24, AnimationCurve.EaseOut, () => {
+        panel.opacity = 1;
         panel.setTranslation(0, 0, 0);
       });
       panelAnimatorRef.current = slideIn;
       slideIn.startAnimation();
-    }
-    if (backdrop) {
-      stopActive(backdropAnimatorRef);
-      backdrop.opacity = 0;
       const fadeIn = backdrop.animate(0.22, AnimationCurve.EaseOut, () => {
         backdrop.opacity = 1;
       });
       backdropAnimatorRef.current = fadeIn;
       fadeIn.startAnimation();
-    }
+    });
   }, [open, AnimationCurve]);
 
   useEffect(() => {
@@ -171,8 +175,7 @@ function NativeSheet({
       if (panel && animatedRef.current) {
         stopActive(panelAnimatorRef);
         stopActive(backdropAnimatorRef);
-        const height = Math.max(panel.getFrame().height, 360);
-        const targetY = height + 40;
+        const targetY = (panel.getFrame().height || 360) + 8;
         const remaining = Math.max(40, targetY - Math.max(0, currentOffsetY));
         const duration = sheetDismissDuration(remaining, releaseVelocityY);
         const slideOut = panel.animate(duration, AnimationCurve.EaseIn, () => {
@@ -235,6 +238,7 @@ function NativeSheet({
         // Cancel any in-flight enter/snap-back spring so the finger catches the sheet cleanly.
         stopActive(panelAnimatorRef);
         stopActive(backdropAnimatorRef);
+        panel.opacity = 1;
       }
 
       if (
@@ -319,7 +323,7 @@ function NativeSheet({
           // As in CSS, the absolutely positioned backdrop would otherwise cover the panel.
           position: 'relative',
           maxHeight: '88%',
-          paddingBottom: Math.max(insets.bottom, 16) + keyboard,
+          paddingBottom: Math.max(insets.bottom + 12, 16) + keyboard,
         }}
       >
         {showGrabber ? (

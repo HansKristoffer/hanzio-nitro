@@ -2,7 +2,10 @@ package com.margelo.nitro.hanzio.ui
 
 import android.app.DatePickerDialog
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -11,12 +14,12 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.DatePicker
+import android.widget.Button
+import android.widget.CalendarView
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.SeekBar
 import android.widget.Switch
-import android.widget.TextView
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -127,8 +130,8 @@ class HybridHanzioDatePickerView private constructor(
 ) : HybridHanzioDatePickerViewSpec(), NativeView, ViewOperations by nativeState {
   private var onValueChange: Callback<(value: Double) -> Unit>? = null
   private var shownDisplay = ""
-  private var button: TextView? = null
-  private var inline: DatePicker? = null
+  private var button: Button? = null
+  private var inline: CalendarView? = null
 
   override var value: Double = 0.0
   override var minimumValue: Double? = null
@@ -160,9 +163,11 @@ class HybridHanzioDatePickerView private constructor(
   private fun calendar() = Calendar.getInstance().apply { timeInMillis = value.toLong() }
 
   private fun addButton() {
-    val text = TextView(container.context).apply {
-      gravity = Gravity.CENTER_VERTICAL or Gravity.END
-      textSize = 16f
+    val text = Button(container.context, null, android.R.attr.borderlessButtonStyle).apply {
+      isAllCaps = false
+      isSingleLine = true
+      textSize = 15f
+      setPadding(0, 0, 0, 0)
       setOnClickListener { openDialog() }
     }
     button = text
@@ -170,10 +175,11 @@ class HybridHanzioDatePickerView private constructor(
   }
 
   private fun addInline() {
-    val picker = DatePicker(container.context)
-    val day = calendar()
-    picker.init(day.get(Calendar.YEAR), day.get(Calendar.MONTH), day.get(Calendar.DAY_OF_MONTH)) {
-      _, year, month, dayOfMonth -> pick(year, month, dayOfMonth)
+    // DatePicker includes a second, tall year-and-day header. Use the native
+    // calendar alone so six-week months fit without a nested vertical scroll.
+    val picker = CalendarView(container.context)
+    picker.setOnDateChangeListener { _, year, month, dayOfMonth ->
+      pick(year, month, dayOfMonth)
     }
     inline = picker
     container.addView(picker, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -182,20 +188,20 @@ class HybridHanzioDatePickerView private constructor(
   private fun show() {
     button?.let {
       it.text = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(value.toLong()))
-      it.setTextColor(parseColorOrNull(tintColor) ?: Color.BLACK)
+      val color = parseColorOrNull(tintColor) ?: themeColor(it, android.R.attr.textColorPrimary, Color.BLACK)
+      it.setTextColor(color)
+      val surface = GradientDrawable().apply {
+        setColor((color and 0x00FFFFFF) or 0x10000000)
+        cornerRadius = 12f * container.resources.displayMetrics.density
+      }
+      it.background = RippleDrawable(ColorStateList.valueOf((color and 0x00FFFFFF) or 0x25000000), surface, null)
       it.contentDescription = if (accessibilityTitle.isEmpty()) null else "$accessibilityTitle, ${it.text}"
     }
-    inline?.let {
-      limit(it)
-      val day = calendar()
-      // Does nothing, and calls no listener, when this day is already picked.
-      it.updateDate(day.get(Calendar.YEAR), day.get(Calendar.MONTH), day.get(Calendar.DAY_OF_MONTH))
+    inline?.let { picker ->
+      minimumValue?.let { picker.minDate = it.toLong() }
+      maximumValue?.let { picker.maxDate = it.toLong() }
+      picker.setDate(value.toLong(), false, false)
     }
-  }
-
-  private fun limit(picker: DatePicker) {
-    minimumValue?.let { picker.minDate = it.toLong() }
-    maximumValue?.let { picker.maxDate = it.toLong() }
   }
 
   private fun openDialog() {
@@ -207,7 +213,8 @@ class HybridHanzioDatePickerView private constructor(
       day.get(Calendar.MONTH),
       day.get(Calendar.DAY_OF_MONTH),
     )
-    limit(dialog.datePicker)
+    minimumValue?.let { dialog.datePicker.minDate = it.toLong() }
+    maximumValue?.let { dialog.datePicker.maxDate = it.toLong() }
     dialog.show()
   }
 
@@ -227,8 +234,27 @@ class HybridHanzioDatePickerView private constructor(
   }
 }
 
+// NitroUI keeps its views when the system's text size changes. Reapply the size
+// in sp to the existing editor so it keeps the text, focus and selection.
+private class HanzioEditor : EditText(AndroidHost.context) {
+  var sizeSp = 17f
+    set(value) {
+      field = value
+      textSize = value
+    }
+
+  init {
+    textSize = sizeSp
+  }
+
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    textSize = sizeSp
+  }
+}
+
 class HybridHanzioTextFieldView private constructor(
-  private val field: EditText,
+  private val field: HanzioEditor,
   override val nativeState: ViewState,
 ) : HybridHanzioTextFieldViewSpec(), NativeView, ViewOperations by nativeState {
   private var onChangeText: Callback<(text: String) -> Unit>? = null
@@ -318,7 +344,7 @@ class HybridHanzioTextFieldView private constructor(
   override var fontSize: Double = 17.0
     set(value) {
       field = value
-      this.field.textSize = if (value > 0) value.toFloat() else 17f
+      this.field.sizeSp = if (value > 0) value.toFloat() else 17f
     }
 
   override var textColor: String = ""
@@ -350,7 +376,6 @@ class HybridHanzioTextFieldView private constructor(
 
   init {
     nativeState.bind(this)
-    field.textSize = 17f
     field.isSingleLine = true
     field.addTextChangedListener(object : TextWatcher {
       override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -443,14 +468,14 @@ class HybridHanzioTextFieldView private constructor(
 
   companion object : HybridHanzioTextFieldViewSpec.Companion {
     override fun constructor(): HybridHanzioTextFieldView {
-      val view = EditText(AndroidHost.context)
+      val view = HanzioEditor()
       return HybridHanzioTextFieldView(view, ViewState(view))
     }
   }
 }
 
 class HybridHanzioTextAreaView private constructor(
-  private val field: EditText,
+  private val field: HanzioEditor,
   override val nativeState: ViewState,
 ) : HybridHanzioTextAreaViewSpec(), NativeView, ViewOperations by nativeState {
   private var onChangeText: Callback<(text: String) -> Unit>? = null
@@ -503,7 +528,7 @@ class HybridHanzioTextAreaView private constructor(
   override var fontSize: Double = 17.0
     set(value) {
       field = value
-      this.field.textSize = if (value > 0) value.toFloat() else 17f
+      this.field.sizeSp = if (value > 0) value.toFloat() else 17f
       reportContentHeight()
     }
 
@@ -548,10 +573,10 @@ class HybridHanzioTextAreaView private constructor(
 
   init {
     nativeState.bind(this)
-    field.textSize = 17f
     field.isSingleLine = false
     field.gravity = Gravity.TOP or Gravity.START
     field.minLines = 3
+    field.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> reportContentHeight() }
     field.addTextChangedListener(object : TextWatcher {
       override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
       override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -631,7 +656,7 @@ class HybridHanzioTextAreaView private constructor(
 
   companion object : HybridHanzioTextAreaViewSpec.Companion {
     override fun constructor(): HybridHanzioTextAreaView {
-      val view = EditText(AndroidHost.context)
+      val view = HanzioEditor()
       return HybridHanzioTextAreaView(view, ViewState(view))
     }
   }

@@ -105,6 +105,7 @@ final class HybridHanzioTextAreaView: HybridHanzioTextAreaViewSpec {
 }
 
 final class HanzioTextAreaHostView: UIView, UITextViewDelegate {
+  private let keyboardFocus = HanzioKeyboardFocus()
   let textView = UITextView()
   private let placeholderLabel = UILabel()
   private var lastReportedHeight: CGFloat = -1
@@ -133,13 +134,15 @@ final class HanzioTextAreaHostView: UIView, UITextViewDelegate {
   override init(frame: CGRect) {
     super.init(frame: frame)
     textView.backgroundColor = .clear
-    textView.font = .systemFont(ofSize: 17)
+    textView.font = .preferredFont(forTextStyle: .body)
+    textView.adjustsFontForContentSizeCategory = true
     textView.textColor = .label
     textView.textContainerInset = UIEdgeInsets(top: 8, left: 4, bottom: 8, right: 4)
     textView.delegate = self
     addSubview(textView)
 
     placeholderLabel.font = textView.font
+    placeholderLabel.adjustsFontForContentSizeCategory = true
     placeholderLabel.textColor = .placeholderText
     placeholderLabel.numberOfLines = 0
     placeholderLabel.isUserInteractionEnabled = false
@@ -167,7 +170,7 @@ final class HanzioTextAreaHostView: UIView, UITextViewDelegate {
   }
 
   func applyFontSize(_ size: Double) {
-    let font = UIFont.systemFont(ofSize: CGFloat(size))
+    let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: CGFloat(size)))
     textView.font = font
     placeholderLabel.font = font
     setNeedsLayout()
@@ -205,10 +208,12 @@ final class HanzioTextAreaHostView: UIView, UITextViewDelegate {
   }
 
   func textViewDidBeginEditing(_ textView: UITextView) {
+    keyboardFocus.begin(textView)
     onFocus?.callAndForget(())
   }
 
   func textViewDidEndEditing(_ textView: UITextView) {
+    keyboardFocus.end()
     onBlur?.callAndForget(())
   }
 

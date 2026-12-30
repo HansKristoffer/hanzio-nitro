@@ -73,7 +73,16 @@ final class HeaderBarView: UIView, UISearchResultsUpdating {
   override func willMove(toWindow newWindow: UIWindow?) {
     super.willMove(toWindow: newWindow)
     // The navigation controller is only known from here on, and this runs before the first layout.
-    if newWindow != nil { applyLargeTitles() }
+    if let newWindow { applyLargeTitles(in: newWindow.traitCollection) }
+  }
+
+  override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+    super.traitCollectionDidChange(previous)
+    guard largeTitle, window != nil, let previous,
+          previous.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory else { return }
+    apply()
+    // UIKit can move the title inline but keep the space reserved for the large row.
+    controller?.navigationController?.view.setNeedsLayout()
   }
 
   override func didMoveToWindow() {
@@ -114,8 +123,10 @@ final class HeaderBarView: UIView, UISearchResultsUpdating {
     }
     scrollView.layoutIfNeeded()
     guard !scrollView.isDragging, scrollView.contentOffset.y <= 0 else { return }
-    // Pulled down further than any title is high. The bar grows, and with it the inset.
-    scrollView.contentOffset.y = -scrollView.adjustedContentInset.top - 200
+    // Pull down to expand the bar only if the title can grow.
+    if controller?.navigationItem.largeTitleDisplayMode == .always {
+      scrollView.contentOffset.y = -scrollView.adjustedContentInset.top - 200
+    }
     controller?.navigationController?.view.layoutIfNeeded()
     scrollView.contentOffset.y = -scrollView.adjustedContentInset.top
   }
@@ -135,17 +146,23 @@ final class HeaderBarView: UIView, UISearchResultsUpdating {
 
   func apply() {
     guard let item = controller?.navigationItem else { return }
-    // A subtitle or search field that comes later makes the bar taller, which would hide the top.
-    if didExpand, let screen = controller?.view, let scrollView = Self.mainScrollView(in: screen),
-       scrollView.contentOffset.y <= -scrollView.adjustedContentInset.top {
-      DispatchQueue.main.async { [weak self] in self?.expandLargeTitle() }
+    if didExpand, let scrollView = controller?.contentScrollView(for: .top) {
+      let wasAtTop = scrollView.contentOffset.y <= -scrollView.adjustedContentInset.top
+      // When smaller text makes the entire page fit, UIKit can leave the first
+      // row under the bar at offset zero. Preserve the position on longer pages.
+      DispatchQueue.main.async { [weak self, weak scrollView] in
+        guard let self, window != nil, let scrollView else { return }
+        let inset = scrollView.adjustedContentInset
+        if wasAtTop || scrollView.contentSize.height + inset.top + inset.bottom <= scrollView.bounds.height {
+          expandLargeTitle()
+        }
+      }
     }
-    item.largeTitleDisplayMode = largeTitle ? .always : .never
     if #available(iOS 26.0, *) {
       item.subtitle = subtitle.isEmpty ? nil : subtitle
     }
     applySearch(to: item)
-    applyLargeTitles()
+    applyLargeTitles(in: traitCollection)
   }
 
   func reset() {
@@ -164,10 +181,19 @@ final class HeaderBarView: UIView, UISearchResultsUpdating {
     // UIKit also calls this when the field gains or loses focus.
     guard text != lastSearch else { return }
     lastSearch = text
+    // Filtering a long list can leave every match behind the translucent header.
+    // Start the new results at the top, preserving the position on focus changes.
+    if searchController.isActive, let scrollView = controller?.contentScrollView(for: .top),
+       scrollView.contentOffset.y > -scrollView.adjustedContentInset.top {
+      scrollView.contentOffset.y = -scrollView.adjustedContentInset.top
+    }
     onSearchChange?.callAndForget(text)
   }
 
-  private func applyLargeTitles() {
+  private func applyLargeTitles(in traits: UITraitCollection) {
+    // UIKit's large title stays on one line and clips at accessibility sizes.
+    let expand = largeTitle && !traits.preferredContentSizeCategory.isAccessibilityCategory
+    controller?.navigationItem.largeTitleDisplayMode = expand ? .always : .never
     // Screens choose with `largeTitleDisplayMode`. The bar only has to allow it.
     if largeTitle { controller?.navigationController?.navigationBar.prefersLargeTitles = true }
   }

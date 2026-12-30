@@ -1,5 +1,6 @@
 internal import NitroModules
 internal import NitroUIRenderer
+internal import QuartzCore
 internal import UIKit
 
 final class HybridHanzioSwipeActionsView: HybridHanzioSwipeActionsViewSpec {
@@ -25,7 +26,7 @@ final class HybridHanzioSwipeActionsView: HybridHanzioSwipeActionsViewSpec {
   var resetKey: String = "" {
     didSet {
       guard resetKey != oldValue else { return }
-      view.close(animated: false)
+      view.reset()
     }
   }
 
@@ -56,19 +57,34 @@ final class HybridHanzioSwipeActionsView: HybridHanzioSwipeActionsViewSpec {
 
 final class SwipeActionsHostView: UIView, UIGestureRecognizerDelegate {
   private static weak var openRow: SwipeActionsHostView?
-  private static let buttonWidth: CGFloat = 76
+  private static let spacing: CGFloat = 6
+  private static let buttonWidth: CGFloat = 70
 
   let contentContainer = UIView()
   private let actionsTray = UIStackView()
   private let panGesture = UIPanGestureRecognizer()
+  private let dismissTap = UITapGestureRecognizer()
+  // Distances are positive toward the leading edge in either layout direction.
+  private var direction: CGFloat { effectiveUserInterfaceLayoutDirection == .rightToLeft ? 1 : -1 }
+  private var trayWidth: CGFloat {
+    guard !actions.isEmpty else { return 0 }
+    let width = CGFloat(actions.count) * (Self.buttonWidth + Self.spacing) + Self.spacing
+    return min(width, max(0, bounds.width - 44))
+  }
   private var openOffset: CGFloat = 0
   private var panStartOffset: CGFloat = 0
 
-  var actions: [SwipeAction] = [] { didSet { rebuildActions() } }
-  var actionsBackground: String = "" {
-    didSet { actionsTray.backgroundColor = hanzioCssColor(actionsBackground) ?? .clear }
+  var actions: [SwipeAction] = [] {
+    didSet {
+      guard actions != oldValue else { return }
+      if actions.map(\.id) != oldValue.map(\.id) { reset() }
+      rebuildActions()
+    }
   }
-  var labelColor: String = "" { didSet { rebuildActions() } }
+  var actionsBackground: String = "" {
+    didSet { actionsTray.backgroundColor = hanzioCssColor(actionsBackground) ?? .systemBackground }
+  }
+  var labelColor: String = "" { didSet { if labelColor != oldValue { rebuildActions() } } }
   var onAction: (any Callback<(String), Void>)?
 
   override init(frame: CGRect) {
@@ -77,12 +93,22 @@ final class SwipeActionsHostView: UIView, UIGestureRecognizerDelegate {
     actionsTray.axis = .horizontal
     actionsTray.alignment = .fill
     actionsTray.distribution = .fillEqually
+    actionsTray.spacing = Self.spacing
+    actionsTray.isLayoutMarginsRelativeArrangement = true
+    actionsTray.insetsLayoutMarginsFromSafeArea = false
+    actionsTray.backgroundColor = .systemBackground
+    actionsTray.accessibilityElementsHidden = true
+    actionsTray.alpha = 0
     addSubview(actionsTray)
     addSubview(contentContainer)
 
     panGesture.addTarget(self, action: #selector(handlePan(_:)))
     panGesture.delegate = self
+    panGesture.maximumNumberOfTouches = 1
     contentContainer.addGestureRecognizer(panGesture)
+    dismissTap.addTarget(self, action: #selector(dismissActions))
+    dismissTap.isEnabled = false
+    contentContainer.addGestureRecognizer(dismissTap)
   }
 
   required init?(coder: NSCoder) {
@@ -91,9 +117,32 @@ final class SwipeActionsHostView: UIView, UIGestureRecognizerDelegate {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    let trayWidth = CGFloat(actions.count) * Self.buttonWidth
-    actionsTray.frame = CGRect(x: bounds.width - trayWidth, y: 0, width: trayWidth, height: bounds.height)
-    contentContainer.frame = bounds.offsetBy(dx: openOffset, dy: 0)
+    // Keep a 44pt target on short rows by shrinking the vertical inset first.
+    let inset = min(Self.spacing, max(0, (bounds.height - 44) / 2))
+    actionsTray.directionalLayoutMargins = NSDirectionalEdgeInsets(
+      top: inset, leading: Self.spacing, bottom: inset, trailing: Self.spacing
+    )
+    if Self.openRow === self { openOffset = trayWidth }
+    positionRow()
+  }
+
+  private func positionRow() {
+    let width = max(trayWidth, openOffset)
+    let x = direction < 0 ? bounds.width - width : 0
+    actionsTray.frame = CGRect(x: x, y: 0, width: width, height: bounds.height)
+    actionsTray.alpha = openOffset > 0 ? 1 : 0
+    contentContainer.frame = bounds.offsetBy(dx: direction * openOffset, dy: 0)
+  }
+
+  func reset() {
+    // A recycled row must never deliver the previous drag to its new action.
+    panGesture.isEnabled = false
+    panGesture.isEnabled = !actions.isEmpty
+    close(animated: false)
+  }
+
+  @objc private func dismissActions() {
+    close(animated: true)
   }
 
   func close(animated: Bool, velocity: CGFloat = 0) {
@@ -102,24 +151,28 @@ final class SwipeActionsHostView: UIView, UIGestureRecognizerDelegate {
   }
 
   private func setOffset(_ offset: CGFloat, animated: Bool, velocity: CGFloat = 0) {
-    let distance = max(1, abs(offset - openOffset))
+    let distance = offset - openOffset
     openOffset = offset
-    let update = {
-      self.contentContainer.frame = self.bounds.offsetBy(dx: offset, dy: 0)
-    }
-    if animated && !hanzioIsReduceMotionEnabled() {
-      let initialVelocity = min(12, abs(velocity) / distance)
+    let open = Self.openRow === self
+    dismissTap.isEnabled = open
+    actionsTray.isUserInteractionEnabled = open
+    actionsTray.accessibilityElementsHidden = !open
+    if animated && abs(distance) > 0.5 && !hanzioIsReduceMotionEnabled() {
       UIView.animate(
         withDuration: 0.28,
         delay: 0,
         usingSpringWithDamping: 0.94,
-        initialSpringVelocity: initialVelocity,
+        initialSpringVelocity: min(12, max(0, velocity / distance)),
         options: [.allowUserInteraction, .beginFromCurrentState]
       ) {
-        update()
+        self.positionRow()
       }
     } else {
-      update()
+      if panGesture.state != .changed {
+        contentContainer.layer.removeAllAnimations()
+        actionsTray.layer.removeAllAnimations()
+      }
+      positionRow()
     }
   }
 
@@ -131,19 +184,33 @@ final class SwipeActionsHostView: UIView, UIGestureRecognizerDelegate {
     let textTint = hanzioCssColor(labelColor) ?? .white
     for action in actions {
       let button = UIButton(type: .system)
-      button.backgroundColor = hanzioCssColor(action.fill) ?? .systemBlue
       button.accessibilityLabel = action.accessibilityLabel.isEmpty ? action.title : action.accessibilityLabel
-      var config = UIButton.Configuration.plain()
+      var config = UIButton.Configuration.filled()
+      config.baseBackgroundColor = hanzioCssColor(action.fill) ?? .systemBlue
+      config.cornerStyle = .fixed
+      config.background.cornerRadius = 13
+      config.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)
       config.title = action.title
+      config.titleLineBreakMode = .byTruncatingTail
+      config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
+        var attributes = $0
+        attributes.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(
+          for: .systemFont(ofSize: 12, weight: .semibold), maximumPointSize: 16
+        )
+        return attributes
+      }
       config.image = action.systemImage.isEmpty ? nil : UIImage(systemName: action.systemImage)
       config.imagePlacement = .top
-      config.imagePadding = 4
+      config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 15, weight: .medium)
+      config.imagePadding = 3
       config.baseForegroundColor = hanzioCssColor(action.iconColor) ?? textTint
       button.configuration = config
+      button.titleLabel?.adjustsFontForContentSizeCategory = true
       let actionId = action.id
       button.addAction(UIAction { [weak self] _ in
-        self?.close(animated: true)
-        self?.onAction?.callAndForget(actionId)
+        guard let self, Self.openRow === self else { return }
+        self.close(animated: true)
+        self.onAction?.callAndForget(actionId)
       }, for: .touchUpInside)
       actionsTray.addArrangedSubview(button)
     }
@@ -151,38 +218,47 @@ final class SwipeActionsHostView: UIView, UIGestureRecognizerDelegate {
   }
 
   override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-    guard gestureRecognizer === panGesture, !actions.isEmpty else { return false }
+    guard gestureRecognizer === panGesture else { return super.gestureRecognizerShouldBegin(gestureRecognizer) }
+    guard trayWidth > 0 else { return false }
     let velocity = panGesture.velocity(in: self)
-    return abs(velocity.x) > abs(velocity.y)
+    // Leave vertical scrolling and the system's back swipe alone on a closed row.
+    return abs(velocity.x) > abs(velocity.y) && (openOffset > 0 || direction * velocity.x > 0)
+  }
+
+  func gestureRecognizer(
+    _ gestureRecognizer: UIGestureRecognizer,
+    shouldRequireFailureOf otherGestureRecognizer: UIGestureRecognizer
+  ) -> Bool {
+    otherGestureRecognizer is UIScreenEdgePanGestureRecognizer
   }
 
   @objc private func handlePan(_ recognizer: UIPanGestureRecognizer) {
-    let trayWidth = CGFloat(actions.count) * Self.buttonWidth
-    guard trayWidth > 0 else { return }
-
+    let drag = direction * recognizer.translation(in: self).x
+    let raw = panStartOffset + drag
     switch recognizer.state {
     case .began:
       if Self.openRow !== self { Self.openRow?.close(animated: true) }
-      panStartOffset = openOffset
+      Self.openRow = nil
+      let frame = contentContainer.layer.presentation()?.frame ?? contentContainer.frame
+      panStartOffset = max(0, direction * frame.minX)
+      setOffset(panStartOffset, animated: false)
     case .changed:
-      let dx = recognizer.translation(in: self).x
-      let raw = panStartOffset + dx
-      let clamped = min(0, max(-trayWidth * 1.35, raw))
-      setOffset(clamped, animated: false)
-    case .ended, .cancelled:
-      let vx = recognizer.velocity(in: self).x
-      // Full-swipe triggers the primary (first) action immediately.
-      if openOffset < -(bounds.width * 0.55) || (vx < -900 && openOffset < -trayWidth * 0.8),
+      let stretched = trayWidth + max(0, raw - trayWidth) * 0.35
+      setOffset(max(0, min(raw, stretched, bounds.width)), animated: false)
+    case .cancelled, .failed:
+      close(animated: true)
+    case .ended:
+      let velocity = direction * recognizer.velocity(in: self).x
+      // Only deliberate travel beyond the tray commits. A fast flick just reveals it.
+      if drag >= 44, raw >= max(bounds.width * 0.6, trayWidth + 32), velocity >= -350,
          let primary = actions.first {
         close(animated: true)
         onAction?.callAndForget(primary.id)
-        return
-      }
-      if openOffset < -trayWidth * 0.4 || vx < -350 {
+      } else if velocity > 350 || (velocity >= -350 && raw > trayWidth * 0.4) {
         Self.openRow = self
-        setOffset(-trayWidth, animated: true, velocity: vx)
+        setOffset(trayWidth, animated: true, velocity: velocity)
       } else {
-        close(animated: true, velocity: vx)
+        close(animated: true, velocity: velocity)
       }
     default:
       break

@@ -3,14 +3,23 @@ package com.margelo.nitro.hanzio.ui
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.content.Context
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Rect
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.text.TextUtils
 import android.util.Log
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -26,11 +35,13 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toolbar
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.callOnUI
 import com.margelo.nitro.renderer.AndroidHost
-import com.margelo.nitro.renderer.HybridViewController
-import com.margelo.nitro.renderer.HybridViewControllerSpec
 import com.margelo.nitro.renderer.NativeView
 import com.margelo.nitro.renderer.ViewOperations
 import com.margelo.nitro.renderer.ViewState
@@ -129,38 +140,6 @@ internal fun parseColorOrNull(raw: String): Int? {
     Color.parseColor(trimmed)
   } catch (_: Throwable) {
     null
-  }
-}
-
-class HybridHanzioModalScreen private constructor(
-  container: FrameLayout,
-  override val nativeState: ViewState,
-  override val viewController: HybridViewControllerSpec,
-) : HybridHanzioModalScreenSpec(), NativeView, ViewOperations by nativeState {
-  override var presentation: String = "formSheet"
-  override var detents: DoubleArray = DoubleArray(0)
-  override var showGrabber: Boolean = true
-  override var sheetBackgroundColor: String = ""
-  private var onDismiss: Callback<() -> Unit>? = null
-
-  init {
-    nativeState.bind(this)
-  }
-
-  override fun setOnDismiss(listener: Callback<() -> Unit>?) {
-    onDismiss = listener
-  }
-
-  override fun dismiss() {
-    onDismiss?.callOnUI()
-  }
-
-  companion object : HybridHanzioModalScreenSpec.Companion {
-    override fun constructor(): HybridHanzioModalScreen {
-      val container = FrameLayout(AndroidHost.context)
-      val vc = HybridViewController.constructor()
-      return HybridHanzioModalScreen(container, ViewState(container), vc)
-    }
   }
 }
 
@@ -286,7 +265,9 @@ class HybridHanzioSegmentedControlView private constructor(
 
   private var renderedLabels: List<String> = emptyList()
   private var renderedApportions = false
-  private var lastAnimatedIndex = -1
+  private var indicatorLeft: Int? = null
+  private var labelColors = intArrayOf()
+  private val labelTransform = Matrix()
   private val segmentViews = mutableListOf<TextView>()
 
   init {
@@ -327,20 +308,35 @@ class HybridHanzioSegmentedControlView private constructor(
       setColor(selBg)
       cornerRadius = 999f * density
     }
+    val activeFg = parseColorOrNull(textColor)
+      ?: if (appearance == "dark") 0xFFEDEDEE.toInt() else 0xFF2B292A.toInt()
+    val mutedFg = parseColorOrNull(mutedColor)
+      ?: if (appearance == "dark") 0xFFA4A8AF.toInt() else 0xFF6F6C6E.toInt()
 
     val nextLabels = labels.toList()
     if (nextLabels != renderedLabels || apportionsSegmentWidthsByContent != renderedApportions) {
       renderedLabels = nextLabels
       renderedApportions = apportionsSegmentWidthsByContent
       rebuildSegments()
-      lastAnimatedIndex = -1
+      indicatorLeft = null
+      labelColors = intArrayOf()
+    }
+
+    val colors = intArrayOf(mutedFg, activeFg, activeFg, mutedFg)
+    if (!colors.contentEquals(labelColors)) {
+      labelColors = colors
+      // The two hard stops mark the edges of the indicator. Reuse these shaders
+      // throughout the slide so the first press doesn't have to prepare them.
+      for (label in segmentViews) {
+        label.paint.shader = LinearGradient(
+          -0.5f, 0f, 1.5f, 0f, colors, floatArrayOf(0.25f, 0.25f, 0.75f, 0.75f),
+          Shader.TileMode.CLAMP,
+        )
+      }
     }
 
     updateSegmentStyles()
-    val activeIdx = selectedIndex.toInt()
-    val shouldAnimate = lastAnimatedIndex != -1 && lastAnimatedIndex != activeIdx && row.isLaidOut
-    positionIndicator(animated = shouldAnimate)
-    lastAnimatedIndex = activeIdx
+    positionIndicator(animated = row.isLaidOut)
   }
 
   private fun rebuildSegments() {
@@ -349,8 +345,17 @@ class HybridHanzioSegmentedControlView private constructor(
     val density = row.resources.displayMetrics.density
     val hPad = (12f * density).toInt()
     renderedLabels.forEachIndexed { idx, label ->
-      val tv = TextView(row.context).apply {
+      val tv = object : TextView(row.context) {
+        override fun getAccessibilityClassName(): CharSequence = Button::class.java.name
+
+        override fun onConfigurationChanged(newConfig: Configuration) {
+          super.onConfigurationChanged(newConfig)
+          updateSegmentSize(this)
+        }
+      }.apply {
         text = label
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
         gravity = Gravity.CENTER
         setPadding(hPad, 0, hPad, 0)
         layoutParams = if (apportionsSegmentWidthsByContent) {
@@ -365,10 +370,9 @@ class HybridHanzioSegmentedControlView private constructor(
           if (idx == selectedIndex.toInt()) return@setOnClickListener
           performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
           selectedIndex = idx.toDouble()
-          onSelectionChange?.callOnUI(idx.toDouble())
           updateSegmentStyles()
           positionIndicator(animated = true)
-          lastAnimatedIndex = idx
+          onSelectionChange?.callOnUI(idx.toDouble())
         }
       }
       segmentViews.add(tv)
@@ -376,49 +380,73 @@ class HybridHanzioSegmentedControlView private constructor(
     }
   }
 
+  private fun updateSegmentSize(label: TextView) {
+    // Like UISegmentedControl, keep the labels on one line inside the fixed-height track.
+    val size = if (fontSize > 0) fontSize.toFloat() else 14f
+    val metrics = label.resources.displayMetrics
+    val scaled = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, metrics)
+    label.setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(scaled, (size + 3f) * metrics.density))
+  }
+
   private fun updateSegmentStyles() {
     val activeIdx = selectedIndex.toInt()
-    val activeFg = parseColorOrNull(textColor)
-      ?: if (appearance == "dark") 0xFFEDEDEE.toInt() else 0xFF2B292A.toInt()
-    val mutedFg = parseColorOrNull(mutedColor)
-      ?: if (appearance == "dark") 0xFFA4A8AF.toInt() else 0xFF6F6C6E.toInt()
-    val size = if (fontSize > 0) fontSize.toFloat() else 14f
-
     segmentViews.forEachIndexed { idx, tv ->
       val isActive = idx == activeIdx
-      tv.textSize = size
+      updateSegmentSize(tv)
       tv.setTypeface(null, if (isActive) Typeface.BOLD else Typeface.NORMAL)
-      tv.setTextColor(if (isActive) activeFg else mutedFg)
       tv.isSelected = isActive
+    }
+    alignLabelColors()
+  }
+
+  // Keep the text legible even as the indicator crosses the middle of a word.
+  private fun alignLabelColors() {
+    val width = indicator.layoutParams.width.coerceAtLeast(1).toFloat()
+    val left = if (indicatorLeft == null) -width else indicator.translationX
+    for (label in segmentViews) {
+      labelTransform.setScale(width, 1f)
+      labelTransform.postTranslate(left - label.left - label.compoundPaddingLeft, 0f)
+      label.paint.shader?.setLocalMatrix(labelTransform)
+      label.invalidate()
     }
   }
 
   private fun positionIndicator(animated: Boolean) {
     val activeIdx = selectedIndex.toInt()
     if (activeIdx !in segmentViews.indices) {
+      indicator.animate().cancel()
+      indicatorLeft = null
       indicator.visibility = View.INVISIBLE
+      alignLabelColors()
       return
     }
     val target = segmentViews[activeIdx]
     val targetWidth = target.width
     if (targetWidth <= 0) return
 
-    indicator.visibility = View.VISIBLE
     val lp = indicator.layoutParams
+    // Both the controlled value and a layout pass after the typeface change can
+    // report the same destination while the slide is still running.
+    if (indicatorLeft == target.left && lp.width == targetWidth) return
+    val moving = indicatorLeft != null
+    indicatorLeft = target.left
+    indicator.visibility = View.VISIBLE
     if (lp.width != targetWidth) {
       lp.width = targetWidth
       indicator.layoutParams = lp
     }
     val targetX = target.left.toFloat()
-    if (animated && !isReduceMotionEnabled(container.context)) {
+    if (animated && moving && !isReduceMotionEnabled(container.context)) {
       indicator.animate()
         .translationX(targetX)
         .setDuration(220)
         .setInterpolator(DecelerateInterpolator(1.6f))
+        .setUpdateListener { alignLabelColors() }
         .start()
     } else {
       indicator.animate().cancel()
       indicator.translationX = targetX
+      alignLabelColors()
     }
   }
 
@@ -462,35 +490,6 @@ class HybridHanzioActivityIndicatorView private constructor(
       val container = FrameLayout(ctx)
       val spinner = ProgressBar(ctx)
       return HybridHanzioActivityIndicatorView(container, spinner, ViewState(container))
-    }
-  }
-}
-
-class HybridHanzioSwipeActionsView private constructor(
-  container: FrameLayout,
-  override val nativeState: ViewState,
-) : HybridHanzioSwipeActionsViewSpec(), NativeView, ViewOperations by nativeState {
-  override var actions: Array<SwipeAction> = emptyArray()
-  override var actionsBackground: String = ""
-  override var labelColor: String = ""
-  override var resetKey: String = ""
-  private var onAction: Callback<(id: String) -> Unit>? = null
-
-  init {
-    nativeState.bind(this)
-    warnUnsupported("SwipeActionsView", "shows its content without actions")
-  }
-
-  override fun close() {}
-
-  override fun setOnAction(listener: Callback<(id: String) -> Unit>?) {
-    onAction = listener
-  }
-
-  companion object : HybridHanzioSwipeActionsViewSpec.Companion {
-    override fun constructor(): HybridHanzioSwipeActionsView {
-      val view = FrameLayout(AndroidHost.context)
-      return HybridHanzioSwipeActionsView(view, ViewState(view))
     }
   }
 }
@@ -665,15 +664,15 @@ class HybridHanzioUITools : HybridHanzioUIToolsSpec() {
       val badgeColor = when (variant) {
         "success" -> if (isDark) 0xFF6FCF8A.toInt() else 0xFF2A7D1F.toInt()
         "danger" -> if (isDark) 0xFFFF7B6B.toInt() else 0xFFCC1C20.toInt()
-        else -> if (isDark) 0xFF7F9BFF.toInt() else 0xFF0044FE.toInt()
+        else -> themeColor(decor, android.R.attr.colorAccent, if (isDark) 0xFF7F9BFF.toInt() else 0xFF0044FE.toInt())
       }
 
       val pill = LinearLayout(activity).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         val hPad = (16f * density).toInt()
-        val vPad = (12f * density).toInt()
-        setPadding(hPad, vPad, hPad, vPad)
+        val vPad = (if (actionTitle.isEmpty()) 12f * density else 4f * density).toInt()
+        setPaddingRelative(hPad, vPad, if (actionTitle.isEmpty()) hPad else vPad, vPad)
         elevation = 8f * density
         background = GradientDrawable().apply {
           setColor(surfaceColor)
@@ -740,18 +739,24 @@ class HybridHanzioUITools : HybridHanzioUIToolsSpec() {
       val defaultExitY = if (isBottom) 24f * density else -24f * density
 
       if (actionTitle.isNotEmpty()) {
-        val actionBtn = TextView(activity).apply {
+        val actionBtn = Button(activity).apply {
           text = actionTitle
+          isAllCaps = false
           textSize = 13f
           setTypeface(null, Typeface.BOLD)
-          setTextColor(Color.WHITE)
-          val ahPad = (12f * density).toInt()
+          val foreground = if (ColorUtils.calculateLuminance(badgeColor) > 0.18) Color.BLACK else Color.WHITE
+          setTextColor(foreground)
+          val ahPad = (16f * density).toInt()
           val avPad = (6f * density).toInt()
           setPadding(ahPad, avPad, ahPad, avPad)
-          background = GradientDrawable().apply {
+          minWidth = (56f * density).toInt()
+          minHeight = (48f * density).toInt()
+          stateListAnimator = null
+          val capsule = GradientDrawable().apply {
             setColor(badgeColor)
-            cornerRadius = 999f * density
+            cornerRadius = 24f * density
           }
+          background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(foreground, 38)), capsule, null)
           layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -856,15 +861,9 @@ class HybridHanzioUITools : HybridHanzioUIToolsSpec() {
         }
       }
 
-      val statusBarHeight = runCatching {
-        val resId = activity.resources.getIdentifier("status_bar_height", "dimen", "android")
-        if (resId > 0) activity.resources.getDimensionPixelSize(resId) else (28f * density).toInt()
-      }.getOrDefault((28f * density).toInt())
-
-      val navBarHeight = runCatching {
-        val resId = activity.resources.getIdentifier("navigation_bar_height", "dimen", "android")
-        if (resId > 0) activity.resources.getDimensionPixelSize(resId) else (24f * density).toInt()
-      }.getOrDefault((24f * density).toInt())
+      val insets = ViewCompat.getRootWindowInsets(decor)?.getInsets(
+        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.displayCutout(),
+      )
 
       val lp = FrameLayout.LayoutParams(
         FrameLayout.LayoutParams.MATCH_PARENT,
@@ -872,11 +871,10 @@ class HybridHanzioUITools : HybridHanzioUIToolsSpec() {
         (if (isBottom) Gravity.BOTTOM else Gravity.TOP) or Gravity.CENTER_HORIZONTAL,
       ).apply {
         val marginH = (16f * density).toInt()
-        if (isBottom) {
-          setMargins(marginH, 0, marginH, navBarHeight + (12f * density).toInt())
-        } else {
-          setMargins(marginH, statusBarHeight + (10f * density).toInt(), marginH, 0)
-        }
+        leftMargin = marginH + (insets?.left ?: 0)
+        rightMargin = marginH + (insets?.right ?: 0)
+        if (isBottom) bottomMargin = (insets?.bottom ?: 0) + (12f * density).toInt()
+        else topMargin = maxOf(insets?.top ?: 0, toolbarBottom(decor)) + (8f * density).toInt()
       }
 
       decor.addView(pill, lp)
@@ -900,6 +898,20 @@ class HybridHanzioUITools : HybridHanzioUIToolsSpec() {
         val delayMs = durationMs.toLong().coerceAtLeast(800L)
         active.startTimer(delayMs) { dismissNow(0f, defaultExitY, true) }
       }
+    }
+
+    // The toolbar belongs to navigation, above the screen's root view.
+    private fun toolbarBottom(view: View): Int {
+      if (view !is ViewGroup || !view.isShown) return 0
+      if (view is Toolbar) {
+        val bounds = Rect()
+        return if (view.getGlobalVisibleRect(bounds)) bounds.bottom else 0
+      }
+      for (i in view.childCount - 1 downTo 0) {
+        val bottom = toolbarBottom(view.getChildAt(i))
+        if (bottom > 0) return bottom
+      }
+      return 0
     }
 
     override fun constructor() = HybridHanzioUITools()

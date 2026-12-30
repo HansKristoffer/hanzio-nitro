@@ -1,5 +1,4 @@
 import type { ViewProps } from '@nucss/nitro-ui';
-import type { ViewRef } from 'nitro-ui-renderer';
 import {
   createContext,
   useCallback,
@@ -12,9 +11,9 @@ import {
   type ReactNode,
 } from 'react';
 import { Pressable, type PressableProps } from '../Pressable';
-import { isNitroRuntimeAvailable } from '../runtime';
+import { cn, isNitroRuntimeAvailable } from '../runtime';
 
-type NativeAnimator = ReturnType<ViewRef['animate']>;
+const REVEAL_MS = 200;
 
 export type AccordionSelectionMode = 'single' | 'multiple';
 
@@ -103,7 +102,10 @@ function AccordionRoot({
         selectionMode,
         isCollapsible,
       );
-      if (!isControlled) setUncontrolled(next);
+      if (!isControlled) {
+        latestExpandedRef.current = next;
+        setUncontrolled(next);
+      }
       onValueChangeRef.current?.(next);
     },
     [isControlled, selectionMode, isCollapsible],
@@ -155,9 +157,14 @@ export interface AccordionTriggerProps extends Omit<PressableProps, 'children'> 
   children: ReactNode | ((state: { isExpanded: boolean; isDisabled: boolean }) => ReactNode);
 }
 
-function AccordionTrigger({ onPress, isDisabled: localDisabled, children, ...rest }: AccordionTriggerProps) {
+function AccordionTrigger({
+  onPress,
+  isDisabled: localDisabled,
+  children,
+  ...rest
+}: AccordionTriggerProps) {
   const item = useAccordionItem();
-  const disabled = Boolean(localDisabled ?? item.isDisabled);
+  const disabled = Boolean(localDisabled || item.isDisabled || rest.disabled);
 
   const handlePress = useCallback(() => {
     if (disabled) return;
@@ -189,43 +196,35 @@ function AccordionContent({ animated: localAnimated, children, ...rest }: Accord
   const root = useContext(AccordionContext);
   const item = useAccordionItem();
   const shouldAnimate = localAnimated ?? root?.animated ?? true;
-  const viewRef = useRef<ViewRef | null>(null);
-  const animRef = useRef<NativeAnimator | null>(null);
+  const [present, setPresent] = useState(item.isExpanded);
 
-  useLayoutEffect(() => {
-    if (!item.isExpanded || !shouldAnimate || !isNitroRuntimeAvailable()) return;
-    const view = viewRef.current;
-    if (!view) return;
-    if (animRef.current) {
-      animRef.current.stopAnimation(true);
-      animRef.current = null;
-    }
-    const { AnimationCurve } = require('nitro-ui-renderer') as typeof import('nitro-ui-renderer');
-    view.opacity = 0;
-    view.setTranslation(0, -4, 0);
-    const anim = view.animate(0.2, AnimationCurve.EaseOut, () => {
-      view.opacity = 1;
-      view.setTranslation(0, 0, 0);
-    });
-    animRef.current = anim;
-    anim.startAnimation();
-  }, [item.isExpanded, shouldAnimate]);
-
+  // Keep the content measurable while closing. Reopening cancels removal and
+  // lets the native CSS transition reverse from the current height.
   useEffect(() => {
-    return () => {
-      if (animRef.current) {
-        animRef.current.stopAnimation(true);
-        animRef.current = null;
-      }
-    };
-  }, []);
+    if (item.isExpanded || !shouldAnimate) {
+      setPresent(item.isExpanded);
+      return;
+    }
+    if (!present) return;
+    const timer = setTimeout(() => setPresent(false), REVEAL_MS);
+    return () => clearTimeout(timer);
+  }, [item.isExpanded, shouldAnimate, present]);
 
-  if (!item.isExpanded || !isNitroRuntimeAvailable()) return null;
-
+  if (!isNitroRuntimeAvailable() || (!item.isExpanded && !(shouldAnimate && present))) return null;
   const { View } = require('@nucss/nitro-ui') as typeof import('@nucss/nitro-ui');
+  const content = <View {...rest}>{children}</View>;
+  if (!shouldAnimate) return content;
+
   return (
-    <View ref={viewRef} {...rest}>
-      {children}
+    <View
+      inert={!item.isExpanded}
+      aria-hidden={!item.isExpanded}
+      className={cn(
+        'overflow-hidden [interpolate-size:allow-keywords] transition-[height,opacity] duration-200 ease-out motion-reduce:transition-none',
+        item.isExpanded ? 'h-auto opacity-100 starting:h-0 starting:opacity-0' : 'h-0 opacity-0',
+      )}
+    >
+      {content}
     </View>
   );
 }

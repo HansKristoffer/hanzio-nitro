@@ -159,7 +159,8 @@ final class HybridHanzioTextFieldView: HybridHanzioTextFieldViewSpec {
 
   override init() throws {
     try super.init()
-    view.font = .systemFont(ofSize: 17)
+    view.font = .preferredFont(forTextStyle: .body)
+    view.adjustsFontForContentSizeCategory = true
     view.delegate = view
     let action = UIAction { [weak self] action in
       guard let self, let field = action.sender as? UITextField else { return }
@@ -268,7 +269,11 @@ final class HybridHanzioTextFieldView: HybridHanzioTextFieldViewSpec {
   }
 
   var fontSize = 17.0 {
-    didSet { view.font = .systemFont(ofSize: fontSize > 0 ? fontSize : 17) }
+    didSet {
+      view.font = UIFontMetrics(forTextStyle: .body).scaledFont(
+        for: .systemFont(ofSize: fontSize > 0 ? fontSize : 17)
+      )
+    }
   }
 
   var textColor = "" {
@@ -320,6 +325,7 @@ final class HybridHanzioTextFieldView: HybridHanzioTextFieldViewSpec {
 }
 
 final class HanzioTextField: UITextField, UITextFieldDelegate {
+  private let keyboardFocus = HanzioKeyboardFocus()
   var onSubmit: (any Callback<(), Void>)?
   var onFocus: (any Callback<(), Void>)?
   var onBlur: (any Callback<(), Void>)?
@@ -340,10 +346,12 @@ final class HanzioTextField: UITextField, UITextFieldDelegate {
   }
 
   func textFieldDidBeginEditing(_ textField: UITextField) {
+    keyboardFocus.begin(textField)
     onFocus?.callAndForget(())
   }
 
   func textFieldDidEndEditing(_ textField: UITextField) {
+    keyboardFocus.end()
     onBlur?.callAndForget(())
   }
 

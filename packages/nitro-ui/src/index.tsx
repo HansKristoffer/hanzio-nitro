@@ -168,7 +168,7 @@ function isNitroRuntime(): boolean {
 
 // MARK: - Native Host Registrations
 
-export interface ModalScreenProps extends SharedViewProps {
+export interface ModalScreenProps extends SharedViewProps, RefAttributes<HanzioModalScreen> {
   presentation?: 'formSheet' | 'pageSheet' | 'fullScreenModal';
   detents?: number[];
   showGrabber?: boolean;
@@ -202,8 +202,8 @@ export interface HeaderButtonsProps {
 
 export interface HeaderBarProps {
   /**
-   * iOS: shows the title large until the content scrolls. Defaults to `false`, which keeps the
-   * title small even when the screen below it has a large one.
+   * On iOS, expand the title until the content scrolls. Accessibility text sizes keep
+   * the title inline to avoid truncation. Defaults to `false`.
    */
   largeTitle?: boolean;
   /** A line under the title. Shown on iOS 26+ and Android. */
@@ -1187,7 +1187,7 @@ export function DatePickerView({
 }: DatePickerViewProps) {
   const Host = getDatePickerHost();
   if (!Host) return null;
-  const size = rest.display === 'inline' ? { height: 340 } : { width: 160, height: 36 };
+  const size = rest.display === 'inline' ? { height: 340 } : { width: 160, height: 44 };
   return (
     <Host
       {...rest}

@@ -1,7 +1,13 @@
+import type { TextInputRef } from 'nitro-ui-renderer';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable } from '../Pressable';
 import { cn, isNitroRuntimeAvailable } from '../runtime';
-import { getOtpSlots, sanitizeOtpValue, type OtpPattern, type OtpSlotState } from './logic';
+import {
+  getOtpSlots,
+  otpLength,
+  sanitizeOtpValue,
+  type OtpPattern,
+  type OtpSlotState,
+} from './logic';
 
 export interface OtpInputRenderInputProps {
   value: string;
@@ -43,7 +49,7 @@ export function OtpInput({
   value,
   onChangeText,
   onComplete,
-  maxLength = 6,
+  maxLength: requestedLength = 6,
   pattern = 'numeric',
   disabled = false,
   renderSlot,
@@ -51,8 +57,10 @@ export function OtpInput({
   className,
   accessibilityLabel = 'One-time code',
 }: OtpInputProps) {
+  const maxLength = otpLength(requestedLength);
   const [isFocused, setIsFocused] = useState(false);
   const focusRef = useRef<(() => void) | null>(null);
+  const nativeInput = useRef<TextInputRef>(null);
   const lastCompletedRef = useRef('');
   const onChangeRef = useRef(onChangeText);
   const onCompleteRef = useRef(onComplete);
@@ -66,6 +74,12 @@ export function OtpInput({
     () => sanitizeOtpValue(value, maxLength, pattern),
     [value, maxLength, pattern],
   );
+
+  useLayoutEffect(() => {
+    // Keep an external reset in sync with both the editor and completion detection.
+    nativeInput.current?.setText(sanitized);
+    if (sanitized.length < maxLength) lastCompletedRef.current = '';
+  }, [sanitized, maxLength]);
 
   const slots = useMemo(
     () => getOtpSlots(sanitized, maxLength, isFocused && !disabled),
@@ -89,9 +103,6 @@ export function OtpInput({
 
   const handleFocus = useCallback(() => setIsFocused(true), []);
   const handleBlur = useCallback(() => setIsFocused(false), []);
-  const handlePress = useCallback(() => {
-    if (!disabled) focusRef.current?.();
-  }, [disabled]);
 
   if (!isNitroRuntimeAvailable()) return null;
 
@@ -109,33 +120,34 @@ export function OtpInput({
     })
   ) : (
     <TextInput
-      ref={(node) => {
-        focusRef.current = node ? () => node.focus() : null;
-      }}
+      ref={nativeInput}
+      className="text-transparent"
+      aria-label={accessibilityLabel}
       defaultValue={sanitized}
       onBeforeTextChange={({ proposedText }) => sanitizeOtpValue(proposedText, maxLength, pattern)}
       onTextChanged={({ text }) => handleChangeText(text)}
-      isUserInteractionEnabled={!disabled}
-      layout={{ position: 'absolute', width: 1, height: 1 }}
-      style={{ opacity: 0 }}
+      disabled={disabled}
+      layout={{ width: '100%', height: '100%' }}
     />
   );
 
   return (
-    <Pressable
-      onPress={handlePress}
-      disabled={disabled}
-      accessibilityLabel={accessibilityLabel}
-      className={cn('flex flex-row items-center', className)}
-    >
+    <View className="relative">
+      {/* Keep one native editor under the whole row so long press, paste, autofill,
+          and screen readers reach it. UIKit ignores touches at alpha <= 0.01. */}
       <View
-        isUserInteractionEnabled={false}
-        layout={{ position: 'absolute', width: 1, height: 1 }}
-        style={{ opacity: 0 }}
+        layout={{ position: 'absolute', width: '100%', height: '100%' }}
+        style={{ opacity: 0.02 }}
       >
         {inputElement}
       </View>
-      {slots.map((slot) => renderSlot(slot))}
-    </Pressable>
+      <View
+        isUserInteractionEnabled={false}
+        aria-hidden
+        className={cn('flex flex-row items-center', className)}
+      >
+        {slots.map((slot) => renderSlot(slot))}
+      </View>
+    </View>
   );
 }

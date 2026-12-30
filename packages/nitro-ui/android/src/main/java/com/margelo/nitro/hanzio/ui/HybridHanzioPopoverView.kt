@@ -1,6 +1,7 @@
 package com.margelo.nitro.hanzio.ui
 
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -86,7 +87,8 @@ class HybridHanzioPopoverView private constructor(
     val win = PopupWindow(contentHost, wPx, hPx, true).apply {
       isOutsideTouchable = true
       elevation = 10f * density
-      setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
+      // PopupWindow casts the shadow from its own drawable's outline.
+      setBackgroundDrawable(contentHost.background.constantState?.newDrawable())
       setOnDismissListener {
         popup = null
         val wasProgrammatic = dismissingProgrammatically
@@ -99,11 +101,14 @@ class HybridHanzioPopoverView private constructor(
     }
     popup = win
     val gap = (6f * density).roundToInt()
-    if (preferredEdge == "top" && hPx > 0) {
-      win.showAsDropDown(anchor, 0, -(anchor.height + hPx + gap), Gravity.START)
-    } else {
-      win.showAsDropDown(anchor, 0, gap, Gravity.START)
-    }
+    val bounds = Rect()
+    anchor.getWindowVisibleDisplayFrame(bounds)
+    val location = IntArray(2)
+    anchor.getLocationOnScreen(location)
+    // Align the outer edges so a trailing toolbar button keeps its screen margin.
+    val alignment = if (location[0] + anchor.width / 2 > bounds.centerX()) Gravity.RIGHT else Gravity.LEFT
+    val offset = if (preferredEdge == "top" && hPx > 0) -(anchor.height + hPx + gap) else gap
+    win.showAsDropDown(anchor, 0, offset, alignment)
   }
 
   private fun dismissPopup(notify: Boolean) {

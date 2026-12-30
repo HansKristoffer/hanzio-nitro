@@ -62,10 +62,15 @@ export function peers(root: string): Plugin {
       filter: { id: /^(react|nitro-core|nitro-mmkv|nitro-ui-[\w-]+|@nucss\/nitro-ui)(\/|$)/ },
       async handler(id, importer, options) {
         if (!importer || !dirs.some((dir) => importer.startsWith(dir))) return null;
-        const match = await this.resolve(id, join(root, 'package.json'), {
-          ...options,
-          skipSelf: true,
-        });
+        const resolveFrom = (manifest: string) =>
+          this.resolve(id, manifest, { ...options, skipSelf: true });
+        let match = await resolveFrom(join(root, 'package.json'));
+        // Bun's isolated linker keeps nitro-core next to the app's renderer.
+        // Follow that copy instead of loading a second runtime from Hanzio.
+        if (!match && (id === 'nitro-core' || id.startsWith('nitro-core/'))) {
+          const renderer = join(root, 'node_modules/nitro-ui-renderer/package.json');
+          if (existsSync(renderer)) match = await resolveFrom(realpathSync(renderer));
+        }
         if (!match) this.error(`Missing Hanzio peer ${id} in ${root}`);
         return match;
       },
@@ -90,6 +95,7 @@ export async function link(root: string) {
     if (state.checkout !== checkout || !state.packages.every((name) => linked(root, state, name))) {
       throw new Error('Run hanzio:unlink before changing the local checkout or repairing links.');
     }
+    copyFileSync(import.meta.path, join(local(root), 'link.ts'));
     status(root);
     return prepare(root);
   }
