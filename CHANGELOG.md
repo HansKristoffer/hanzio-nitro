@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.10.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.9.0...v0.10.0) (2026-12-30)
+
+
+### Features
+
+* **kit:** add floating trays that morph from their trigger ([#31](https://github.com/HansKristoffer/hanzio-nitro/issues/31)) ([d9150f8](https://github.com/HansKristoffer/hanzio-nitro/commit/d9150f8e7846fbfee4b747c88a70b5be96cd23b5))
+* **ui:** add a native blur drawer that can cover the navigation header ([9e33d08](https://github.com/HansKristoffer/hanzio-nitro/commit/9e33d08a7cd9ed86ce3752be7ec9e4a61a7de412))
+* **ui:** refine native gestures, overlays and control animations ([6a23350](https://github.com/HansKristoffer/hanzio-nitro/commit/6a2335017dc32089d84b2ff2fa426a9648178c98))
+
 ## [0.9.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.8.0...v0.9.0) (2026-12-29)
 
 

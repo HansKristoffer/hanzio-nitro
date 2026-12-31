@@ -1,6 +1,6 @@
 {
   "name": "@hanskristoffer/nitro-photos",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Native photo picker (PHPickerViewController on iOS) for NitroUI.",
   "type": "module",
   "license": "MIT",
