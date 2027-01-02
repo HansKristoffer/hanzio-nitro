@@ -112,9 +112,9 @@ function PhotoSheet({ long, close }: { long: boolean; close: () => void }) {
             <Text className="text-xl text-ink">×</Text>
           </Pressable>
         }
-        collapsedContent={
+        collapsedBackground={
           <View
-            className="flex flex-col px-5 pb-3 pt-16"
+            className="h-full"
             style={{
               background: {
                 type: 'linear-gradient',
@@ -124,7 +124,10 @@ function PhotoSheet({ long, close }: { long: boolean; close: () => void }) {
                 end: { x: 0, y: 1 },
               },
             }}
-          >
+          />
+        }
+        collapsedContent={
+          <View className="flex flex-col px-5 pb-3 pt-16">
             <Text className="text-lg font-semibold text-white">Two circles</Text>
           </View>
         }

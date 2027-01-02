@@ -5,4 +5,4 @@ export {
   type CollapsingHeaderController,
   type CollapsingHeaderProps,
 } from './CollapsingHeader';
-export { collapsingHeaderOffsets } from './layout';
+export { collapsingHeaderLayout } from './layout';

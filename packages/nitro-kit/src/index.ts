@@ -11,7 +11,7 @@ export {
 export {
   CollapsingHeader,
   CollapsingHeaderHeading,
-  collapsingHeaderOffsets,
+  collapsingHeaderLayout,
   useCollapsingHeader,
   type CollapsingHeaderController,
   type CollapsingHeaderProps,

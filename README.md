@@ -120,7 +120,7 @@ function Picker() {
 
 ### Collapsing photo header
 
-A large picture that shrinks while the page scrolls and then stays on top. Once the title of the page has scrolled under it, a small title fades in on the picture. Scrolling only moves native views, so nothing renders or lays out.
+A large picture that shrinks while the page scrolls and then stays on top. As the title of the page scrolls under it, a small title glides in on the picture, and the background behind that deepens from the first scroll. It all follows the finger and not a timer. Scrolling only moves native views, so nothing renders or lays out.
 
 ```tsx
 import {
@@ -137,7 +137,8 @@ const header = useCollapsingHeader();
     height={248}
     media={<RemoteImage uri={photo} className="absolute inset-0" />}
     actions={<CloseButton />}
-    collapsedContent={<View className="pt-16 pb-3 px-5" style={{ background: gradient }}>…</View>}
+    collapsedBackground={<View className="h-full" style={{ background: gradient }} />}
+    collapsedContent={<View className="pt-16 pb-3 px-5">…</View>}
   >
     <CollapsingHeaderHeading>
       <Text role="heading">{title}</Text>
@@ -147,7 +148,7 @@ const header = useCollapsingHeader();
 </Sheet>
 ```
 
-It works the same in a plain `ScrollView`. The header shrinks to the height of `collapsedContent`, so give that room for the buttons above its text. Without a `CollapsingHeaderHeading`, the small title shows as soon as the picture is small. Pass `animated={false}` for Reduce Motion.
+It works the same in a plain `ScrollView`. The header shrinks to the height of `collapsedContent`, so give that room for the buttons above its text. Without a `CollapsingHeaderHeading`, the small title is there once the picture is small. Pass `animated={false}` for Reduce Motion, and the title only fades.
 
 ### iOS `AppDelegate` / `SceneDelegate` wiring (optional, for deep links & APNs)
 
