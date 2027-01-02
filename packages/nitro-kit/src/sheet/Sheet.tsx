@@ -27,6 +27,8 @@ export interface SheetProps {
   renderFooter?: (close: () => void) => ReactNode;
   /** Wrap body in a ScrollView that coordinates downward pan-to-dismiss at scroll offset 0. */
   scrollable?: boolean;
+  /** Called while the scrollable body scrolls. */
+  onScroll?: (event: ScrollEvent) => void;
   /** Maximum height of the scrollable body in points (optional). */
   maxScrollHeight?: number;
   /** Continuous top corner radius in points (default 32). */
@@ -77,6 +79,7 @@ function NativeSheet({
   renderHeader,
   renderFooter,
   scrollable = true,
+  onScroll,
   maxScrollHeight,
   cornerRadius = 32,
   showGrabber = true,
@@ -205,9 +208,13 @@ function NativeSheet({
 
   const handleClose = useCallback(() => finishClose(0, 0), [finishClose]);
 
-  const handleScroll = useCallback((event: ScrollEvent) => {
-    scrollOffsetY.current = Math.max(0, event.contentOffset.y);
-  }, []);
+  const handleScroll = useCallback(
+    (event: ScrollEvent) => {
+      scrollOffsetY.current = Math.max(0, event.contentOffset.y);
+      onScroll?.(event);
+    },
+    [onScroll],
+  );
 
   const panRecognizers = useMemo(() => {
     const pan = new PanGestureRecognizer();

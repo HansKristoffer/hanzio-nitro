@@ -1,4 +1,10 @@
 import { getDevice } from '@hanskristoffer/nitro-device';
+import { Pressable } from '@hanskristoffer/nitro-kit';
+import {
+  CollapsingHeader,
+  CollapsingHeaderHeading,
+  useCollapsingHeader,
+} from '@hanskristoffer/nitro-kit/collapsing-header';
 import { Sheet } from '@hanskristoffer/nitro-kit/sheet';
 import {
   ModalScreen,
@@ -74,9 +80,67 @@ function IOSContent({ long, close }: { long: boolean; close: () => void }) {
   );
 }
 
+function PhotoSheet({ long, close }: { long: boolean; close: () => void }) {
+  const header = useCollapsingHeader();
+  return (
+    <Sheet
+      open
+      onClose={close}
+      showGrabber={false}
+      onScroll={header.onScroll}
+      accessibilityLabel="Photo sheet"
+      className="bg-white"
+      backdropClassName="bg-black/40"
+    >
+      <CollapsingHeader
+        controller={header}
+        height={240}
+        className="bg-accent"
+        media={
+          <View className="h-full w-full">
+            <View className="absolute -right-8 -top-10 h-56 w-56 rounded-full bg-[#a34339]" />
+            <View className="absolute left-16 top-28 h-20 w-20 rounded-full bg-wash" />
+          </View>
+        }
+        actions={
+          <Pressable
+            pressScale
+            accessibilityLabel="Close"
+            onPress={close}
+            className="absolute left-4 top-4 flex size-11 items-center justify-center rounded-full bg-white"
+          >
+            <Text className="text-xl text-ink">×</Text>
+          </Pressable>
+        }
+        collapsedContent={
+          <View
+            className="flex flex-col px-5 pb-3 pt-16"
+            style={{
+              background: {
+                type: 'linear-gradient',
+                colors: [0x00000000, 0x00000080, 0x000000cc],
+                locations: [0, 0.5, 1],
+                start: { x: 0, y: 0 },
+                end: { x: 0, y: 1 },
+              },
+            }}
+          >
+            <Text className="text-lg font-semibold text-white">Two circles</Text>
+          </View>
+        }
+      >
+        <CollapsingHeaderHeading className="px-5 pt-4">
+          <Text className="text-3xl font-bold text-ink">Two circles</Text>
+        </CollapsingHeaderHeading>
+        <Rows long={long} />
+      </CollapsingHeader>
+    </Sheet>
+  );
+}
+
 export function Sheets() {
   const [long, setLong] = useState(false);
-  const [open, setOpen] = useState<'kit' | 'ios'>();
+  const [open, setOpen] = useState<'kit' | 'photo' | 'ios'>();
   const close = () => setOpen(undefined);
   const ios = getDevice().getPlatform() === 'ios';
   return (
@@ -86,6 +150,7 @@ export function Sheets() {
           <Toggle label="Show 30 rows" value={long} onChange={setLong} />
           <Hint>Scroll to the end, then return to the first row and drag down to dismiss.</Hint>
           <Button label="Open gesture sheet" onPress={() => setOpen('kit')} />
+          <Button label="Open photo sheet" onPress={() => setOpen('photo')} />
           {ios && <Button label="Open UIKit sheet" onPress={() => setOpen('ios')} />}
         </Panel>
       </Page>
@@ -104,6 +169,7 @@ export function Sheets() {
       >
         <Rows long={long} />
       </Sheet>
+      {open === 'photo' && <PhotoSheet long={long} close={close} />}
       {open === 'ios' && <IOSSheet long={long} close={close} />}
     </View>
   );

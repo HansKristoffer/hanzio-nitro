@@ -8,6 +8,14 @@ export {
   type AccordionSelectionMode,
   type AccordionTriggerProps,
 } from './accordion';
+export {
+  CollapsingHeader,
+  CollapsingHeaderHeading,
+  collapsingHeaderOffsets,
+  useCollapsingHeader,
+  type CollapsingHeaderController,
+  type CollapsingHeaderProps,
+} from './collapsing-header';
 export { Dialog, type DialogProps } from './dialog';
 export { clearMemoryKVStores, createKVStore, type KVStore } from './kv';
 export { type AppStateSubscriber, useAppForeground } from './lifecycle';

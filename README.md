@@ -20,7 +20,7 @@ source edits in a consumer without publishing a version.
 | [`@hanskristoffer/nitro-widgets`](packages/nitro-widgets) | iOS WidgetKit App Group JSON bridge (off-main-thread deduplicated `setWidgetData`, `hasInstalledWidget`, `reloadWidgets`) and generic `ActivityKit` Live Activities (`startLiveActivity`, `updateLiveActivity`, `endLiveActivity`, `endAllLiveActivities`, `dismissEndedLiveActivities`, APNs push token & push-to-start listeners) with Unix-ms APNs-safe timestamps and a standalone `HanzioWidgetModels` SwiftPM target for Widget Extensions. | WidgetKit, ActivityKit |
 | [`@hanskristoffer/nitro-ui`](packages/nitro-ui) | Native OS UI controls & sheets: [`<BlurDrawer>`](#blur-drawer), `<ModalScreen>` (`UISheetPresentationController` with fractional `detents`), `<PopoverView>` (`UIPopoverPresentationController` / `PopupWindow`), `<ContextMenuView>`, `<MenuButton>`, `<HeaderButtons>`, `<HeaderBar>` (large title, subtitle and search field), `<SwitchView>`, `<SliderView>`, `<DatePickerView>`, `<TextFieldView>`, `<TextAreaView>`, `<RefreshControlView>`, `<SymbolIconView>` (cached SF Symbols + `preloadSymbols`), `<SwipeActionsView>`, `<SegmentedControlView>`, `<ActivityIndicatorView>`, `dismissKeyboard`, `isReduceMotionEnabled`, `showToast`, and full-screen pinch-zoom `presentImageViewer`. | UIKit |
 | [`@hanskristoffer/nitro-qr`](packages/nitro-qr) | Opt-in native QR/barcode scanner `<QrScannerView>` (`AVCaptureSession` running off main thread) + `getCameraPermissionStatus` / `requestCameraPermission` (kept separate because it requires `NSCameraUsageDescription`). | AVFoundation (Camera) |
-| [`@hanskristoffer/nitro-kit`](packages/nitro-kit) | Pure TypeScript + `@nucss/nitro-ui` primitives: morphing floating `<Tray.Root>` ([`./tray`](#morphing-tray)), interactive `PanGestureRecognizer` `<Sheet>` + drag physics (`./sheet`), `<Dialog>` (`./dialog`), `<OtpInput>` (`./otp`), `<Skeleton>` & `<SkeletonGroup>` (`./skeleton`), headless `<Tabs>` (`./tabs`), `<Accordion>` (`./accordion`), `<Pressable>` with width-normalized native press scale, `useScrollEdgeFade`, `<RemoteImage>` with LRU `ImageLoader`, Better Auth cookie-jar plugin (`./auth`), MMKV/KV TanStack Query persister (`./query`), durable MMKV offline write queue with foreground + network auto-flush (`./queue`), cold/warm deep-link listener (`./deeplink`), Hermes-safe `fetchWithTimeout`/`abortAfter` (`./network`), `useAppForeground` (`./lifecycle`), and Rolldown `orpcHermesPlugin` / `workspaceAliasesPlugin` (`./bundler`). | None (JS/TS only) |
+| [`@hanskristoffer/nitro-kit`](packages/nitro-kit) | Pure TypeScript + `@nucss/nitro-ui` primitives: morphing floating `<Tray.Root>` ([`./tray`](#morphing-tray)), interactive `PanGestureRecognizer` `<Sheet>` + drag physics (`./sheet`), a photo that shrinks to a small title while the page scrolls ([`./collapsing-header`](#collapsing-photo-header)), `<Dialog>` (`./dialog`), `<OtpInput>` (`./otp`), `<Skeleton>` & `<SkeletonGroup>` (`./skeleton`), headless `<Tabs>` (`./tabs`), `<Accordion>` (`./accordion`), `<Pressable>` with width-normalized native press scale, `useScrollEdgeFade`, `<RemoteImage>` with LRU `ImageLoader`, Better Auth cookie-jar plugin (`./auth`), MMKV/KV TanStack Query persister (`./query`), durable MMKV offline write queue with foreground + network auto-flush (`./queue`), cold/warm deep-link listener (`./deeplink`), Hermes-safe `fetchWithTimeout`/`abortAfter` (`./network`), `useAppForeground` (`./lifecycle`), and Rolldown `orpcHermesPlugin` / `workspaceAliasesPlugin` (`./bundler`). | None (JS/TS only) |
 | [`@hanskristoffer/nitro-ota`](packages/nitro-ota) | Self-hosted ECDSA P-256 (`ES256`) signed OTA updates for iOS & Android backed by static R2/S3 files: CLI-owned `<major>.<minor>` versioning, global `majors.json`, fast-forward `gitSha` ancestry checks, forced store upgrades (`minMajor`), foreground-watchdog & render-error crash rollback, content-addressed `sha256` storage, isolated `pr-<number>` preview signing key & dev switcher, `pr-report` sticky PR comments, and reusable GitHub Actions workflow templates. | CryptoKit, Foundation / `java.security` |
 | [`@hanskristoffer/nitro-sync`](packages/nitro-sync) | Local-first sync engine for NitroUI: synchronous MMKV reads on frame 1, typed 1-hop navigation prefetch graph (`needs` / `next` / `pauseAllReads`), event-driven refresh triggers, idle-aware screen polling with per-device jitter, anti-flicker optimistic overlays, `useResource` React hooks, drop-in TanStack Query adapter (`./tanstack`), and native off-thread HTTP (`HanzioSync`) with `ETag` + SHA-256 byte-hash skip so unchanged responses never cross JSI into Hermes. | CryptoKit, Foundation / `java.net.HttpURLConnection`, `java.security` |
 | [`@hanskristoffer/nitro-blur`](packages/nitro-blur) | Cross-platform native blur, progressive blur, vibrancy, and Liquid Glass: `<BlurView>`, `<ProgressiveBlurView>` (100% public stepped masked blur bands on iOS & Android), `<VibrancyView>`, `<LiquidGlassView>` (iOS 26+ `UIGlassEffect`, Android 13+ AGSL `RuntimeShader` lens, automatic frosted blur fallback on older OS), `<LiquidGlassButton>`, `<LiquidGlassContainer>` (`UIGlassContainerEffect` merging on iOS 26+), calibrated iOS material presets (`materialFor`), and `isLiquidGlassAvailable()`. | UIKit, QuartzCore / `android.graphics.RenderEffect`, `RuntimeShader` (AGSL) |
@@ -117,6 +117,37 @@ function Picker() {
 - Control `Tray.Root` with `open` and `onOpenChange`, or use `defaultOpen`. Set `animated={false}` for reduced motion. Transitions are `morph`, `slide`, `fade`, and `scale`. Animation accepts `default`, `smooth`, `snappy`, `bouncy`, or `{ response: 0.4, dampingFraction: 0.9 }` with response in seconds.
 - Put named `Tray.View` children directly inside one `Tray.Body`. The first opens by default. Set `defaultView` or control `view` with `onViewChange`. Call `useTray()` inside the root for `setView`, `goBack`, `canGoBack`, `setFullScreen`, and `close`. Set `resetOnClose={false}` to preserve navigation. Use `<Tray.Morph value={key}>` to animate a content change.
 - Set `dismissible={false}` to require explicit dismissal, or `draggable={false}` to disable just the swipe. Use `fullScreen` on content or a named view to fill the safe area.
+
+### Collapsing photo header
+
+A large picture that shrinks while the page scrolls and then stays on top. Once the title of the page has scrolled under it, a small title fades in on the picture. Scrolling only moves native views, so nothing renders or lays out.
+
+```tsx
+import {
+  CollapsingHeader,
+  CollapsingHeaderHeading,
+  useCollapsingHeader,
+} from '@hanskristoffer/nitro-kit/collapsing-header';
+
+const header = useCollapsingHeader();
+
+<Sheet open onClose={close} showGrabber={false} onScroll={header.onScroll}>
+  <CollapsingHeader
+    controller={header}
+    height={248}
+    media={<RemoteImage uri={photo} className="absolute inset-0" />}
+    actions={<CloseButton />}
+    collapsedContent={<View className="pt-16 pb-3 px-5" style={{ background: gradient }}>…</View>}
+  >
+    <CollapsingHeaderHeading>
+      <Text role="heading">{title}</Text>
+    </CollapsingHeaderHeading>
+    {page}
+  </CollapsingHeader>
+</Sheet>
+```
+
+It works the same in a plain `ScrollView`. The header shrinks to the height of `collapsedContent`, so give that room for the buttons above its text. Without a `CollapsingHeaderHeading`, the small title shows as soon as the picture is small. Pass `animated={false}` for Reduce Motion.
 
 ### iOS `AppDelegate` / `SceneDelegate` wiring (optional, for deep links & APNs)
 
