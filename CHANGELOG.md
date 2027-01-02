@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.11.0...v0.12.0) (2027-01-02)
+
+
+### Features
+
+* **kit:** add a photo header that shrinks to a small title while the page scrolls ([#35](https://github.com/HansKristoffer/hanzio-nitro/issues/35)) ([95099ad](https://github.com/HansKristoffer/hanzio-nitro/commit/95099adc5eecf349590f575c51477b29cbf196fd))
+
 ## [0.11.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.10.0...v0.11.0) (2027-01-02)
 
 
