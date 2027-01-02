@@ -28,6 +28,8 @@ changes. The separate `native-check` fixture still regenerates its projects.
 - Push a detail screen and swipe back or use Android Back.
 - In Sheets, compare two rows and thirty. Reach “End of sheet”, scroll back to
   the first row and drag down. On iOS compare the UIKit detents with the gesture sheet.
+- In Sheets, open the photo sheet and scroll. The picture shrinks and stays, and the title moves onto it.
+  The close button never moves.
 - Hold the glass button on supported iOS devices. Force the solid fallback to
   compare it with older iOS versions and Android.
 - In Drawer, swipe right and check that the notebook list covers the header and back
