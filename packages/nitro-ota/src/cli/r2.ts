@@ -327,6 +327,15 @@ function decodeXmlEntities(value: string): string {
     .replace(/&apos;/g, "'");
 }
 
+/** Runs `work` for every item, a few at a time. */
+export async function inParallel<T>(items: readonly T[], work: (item: T) => Promise<void>, limit = 8): Promise<void> {
+  const queue = items.values();
+  const worker = async () => {
+    for (const item of queue) await work(item);
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
+
 /** Retry an optimistic-concurrency read-modify-write operation on S3 412 conflicts. */
 export async function withOptimisticRetry<T>(
   operation: () => Promise<T>,

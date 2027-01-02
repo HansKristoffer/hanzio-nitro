@@ -47,7 +47,7 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
 
   override fun fetchVerifiedManifests(): Promise<NativeVerifiedFetch> =
     Promise.async {
-      val fetched = client().fetchManifests()
+      val fetched = HanzioOtaBoot.client.fetchManifests()
       NativeVerifiedFetch(fetched.policyJson, fetched.trackJson, fetched.offline, fetched.verificationError)
     }
 
@@ -58,7 +58,7 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
     Promise.async {
       val release = HanzioOtaBoot.requireStore().verifiedRelease(sha256)
         ?: throw IllegalArgumentException("Release $sha256 was not present in the last natively verified track.")
-      client().install(release) { downloaded, total ->
+      HanzioOtaBoot.client.install(release) { downloaded, total ->
         onProgress.callAndForget(downloaded.toDouble(), total.toDouble())
       }
       true
@@ -83,7 +83,7 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
   override fun fetchDevIndex(): Promise<String> =
     Promise.async {
       requireDevMenu()
-      client().fetchDevIndex()
+      HanzioOtaBoot.client.fetchDevIndex()
     }
 
   override fun setDevTarget(channel: String, pinnedSha256: String): Promise<Boolean> =
@@ -99,8 +99,8 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
         store.stageRevertToEmbedded()
       } else {
         // The phone changes channel only once the update from there is complete.
-        val verified = client().fetchTrack(channel)
-        val releases = HanzioOtaUpdateClient.parseReleases(verified.jsonObject)
+        val verified = HanzioOtaBoot.client.fetchTrack(channel)
+        val releases = HanzioOtaUpdateClient.parseReleases(verified.jsonObject, store.config!!)
         val selected = if (pinValue != null) releases.firstOrNull { it.sha256 == pinValue } else releases.firstOrNull()
         if (pinValue != null && selected == null) {
           throw IllegalArgumentException("Pinned release $pinValue was not found on channel $channel.")
@@ -110,7 +110,7 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
           store.recordVerifiedTrack(verified.revision, releases)
         }
         if (selected != null) {
-          client().install(selected, onVerified = switchChannel)
+          HanzioOtaBoot.client.install(selected, onVerified = switchChannel)
         } else {
           switchChannel()
           store.stageRevertToEmbedded()
@@ -127,8 +127,6 @@ class HybridHanzioOta : HybridHanzioOtaSpec() {
       HanzioOtaBoot.requestReload()
     }
   }
-
-  private fun client() = HanzioOtaUpdateClient(HanzioOtaBoot.requireStore())
 
   private fun requireDevMenu(): HanzioOtaStore {
     val store = HanzioOtaBoot.requireStore()

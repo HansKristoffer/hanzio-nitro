@@ -30,6 +30,8 @@ public enum HanzioOtaBoot {
     return created
   }
 
+  public static let client = HanzioOtaUpdateClient(store: store)
+
   /// The host restarts NitroUI's runtime with this.
   public static func setReloader(_ handler: @escaping () -> Void) {
     lock.lock()
@@ -69,7 +71,7 @@ public enum HanzioOtaBoot {
     let done = DispatchSemaphore(value: 0)
     Task.detached(priority: .userInitiated) {
       // When this fails, the next launch tries again.
-      try? await HanzioOtaUpdateClient(store: store).recover()
+      try? await client.recover()
       done.signal()
     }
     if crashes >= crashesBeforeWaiting { _ = done.wait(timeout: .now() + recoveryWaitSeconds) }

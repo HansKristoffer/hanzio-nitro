@@ -43,10 +43,10 @@ function updateAppJson(root: string): boolean {
     : [];
 
   const ota = parsed.ota as { enabled?: unknown } | undefined;
-  if (modules.includes(NITRO_OTA_MODULE_PATH) && ota?.enabled !== undefined) return false;
+  if (modules.includes(NITRO_OTA_MODULE_PATH) && ota?.enabled === true) return false;
   parsed.modules = [...new Set([...modules, NITRO_OTA_MODULE_PATH])];
   // Keeps React and NitroUI in the app, so an update only has the app's own code.
-  parsed.ota = { enabled: true, ...ota };
+  parsed.ota = { ...ota, enabled: true };
   const indent = raw.includes('\t') ? '\t' : 2;
   writeFileSync(appJsonPath, `${JSON.stringify(parsed, null, indent)}\n`, 'utf8');
   return true;

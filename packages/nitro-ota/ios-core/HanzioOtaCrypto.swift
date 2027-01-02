@@ -53,8 +53,9 @@ private func strictInt(_ value: Any?) -> Int? {
 
 public enum HanzioOtaCrypto {
   public static func sha256Hex(_ data: Data) -> String {
-    let digest = SHA256.hash(data: data)
-    return digest.map { String(format: "%02x", $0) }.joined()
+    let digits = Array("0123456789abcdef".utf8)
+    let hex = SHA256.hash(data: data).flatMap { [digits[Int($0 >> 4)], digits[Int($0 & 0xf)]] }
+    return String(decoding: hex, as: UTF8.self)
   }
 
   public static func sha256Hex(_ string: String) -> String {

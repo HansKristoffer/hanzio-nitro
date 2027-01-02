@@ -15,6 +15,8 @@ final class HanzioOtaRecoveryTests: XCTestCase {
       set { lock.withLock { files[url] = newValue } }
     }
 
+    var size: Int { lock.withLock { files.values.reduce(0) { $0 + $1.count } } }
+
     var requests: [String] {
       get { lock.withLock { log } }
       set { lock.withLock { log = newValue } }
@@ -31,13 +33,35 @@ final class HanzioOtaRecoveryTests: XCTestCase {
   }
 
   private final class Recorded<Value>: @unchecked Sendable {
-    var values: [Value] = []
+    private let lock = NSLock()
+    private var list: [Value]
+
+    init(_ values: [Value] = []) {
+      list = values
+    }
+
+    var values: [Value] {
+      get { lock.withLock { list } }
+      set { lock.withLock { list = newValue } }
+    }
+
+    func add(_ value: Value) -> Int {
+      lock.withLock {
+        list.append(value)
+        return list.count
+      }
+    }
   }
 
   private let dir = FileManager.default.temporaryDirectory.appendingPathComponent("hanzio-ota-recovery-\(UUID().uuidString)")
   private let key = P256.Signing.PrivateKey()
   private let server = Server()
-  private var time: Int64 = 1_000_000
+  private let clock = Recorded<Int64>([1_000_000])
+  private var time: Int64 {
+    get { clock.values[0] }
+    set { clock.values = [newValue] }
+  }
+  private static let day: Int64 = 24 * 60 * 60 * 1000
 
   override func tearDown() {
     try? FileManager.default.removeItem(at: dir)
@@ -55,7 +79,7 @@ final class HanzioOtaRecoveryTests: XCTestCase {
       allowDevMenu: false,
       publicKeys: ["k1": key.publicKey.derRepresentation.base64EncodedString()]
     )
-    return HanzioOtaStore(baseDirectory: dir, config: config, now: { self.time })
+    return HanzioOtaStore(baseDirectory: dir, config: config, now: { [clock] in clock.values[0] })
   }
 
   private func client(_ store: HanzioOtaStore) -> HanzioOtaUpdateClient {
@@ -63,8 +87,8 @@ final class HanzioOtaRecoveryTests: XCTestCase {
     return HanzioOtaUpdateClient(store: store) { url, _, onBytes in server.get(url, onBytes) }
   }
 
-  private func serve(_ name: String, _ data: Data) -> String {
-    let url = "https://cdn.example.com/\(name)"
+  private func serve(_ folder: String, _ data: Data) -> String {
+    let url = "https://ota.example.com/demo/ios/production/\(folder)/\(HanzioOtaCrypto.sha256Hex(data)).bin"
     server[url] = data
     return url
   }
@@ -80,7 +104,7 @@ final class HanzioOtaRecoveryTests: XCTestCase {
       sha256: HanzioOtaCrypto.sha256Hex(data),
       version: version,
       size: data.count,
-      url: serve("\(version).hbc", data),
+      url: serve("bundles", data),
       assets: assets,
       patches: patches
     )
@@ -90,14 +114,14 @@ final class HanzioOtaRecoveryTests: XCTestCase {
     let data = Data("image-\(name)".utf8)
     return HanzioOtaVerifiedAssetRecord(
       kind: "image", name: name, scale: 1, sha256: HanzioOtaCrypto.sha256Hex(data), size: data.count,
-      url: serve("\(name).png", data))
+      url: serve("assets", data))
   }
 
   private func publishTrack(_ revision: Int, _ releases: HanzioOtaVerifiedReleaseRecord...) throws {
     let list: [[String: Any]] = releases.enumerated().map { index, it in
       [
         "version": it.version, "minor": releases.count - index, "gitSha": it.version,
-        "sha256": it.sha256, "size": it.size, "url": it.url,
+        "sha256": it.sha256, "size": it.size,
       ]
     }
     let payload = try JSONSerialization.data(withJSONObject: [
@@ -121,6 +145,14 @@ final class HanzioOtaRecoveryTests: XCTestCase {
     return selection
   }
 
+  private func waitFor(_ condition: () -> Bool) async throws {
+    for _ in 0..<1000 {
+      if condition() { return }
+      try await Task.sleep(nanoseconds: 5_000_000)
+    }
+    throw URLError(.timedOut)
+  }
+
   private func installAndConfirm(_ release: HanzioOtaVerifiedReleaseRecord) async throws {
     let store = open()
     try await client(store).install(release)
@@ -129,13 +161,16 @@ final class HanzioOtaRecoveryTests: XCTestCase {
     store.endSession()
   }
 
-  private func parityCases(_ name: String) throws -> [[String: Any]] {
+  private func parityFile() throws -> [String: Any] {
     guard let path = ProcessInfo.processInfo.environment["HANZIO_OTA_VECTORS_PATH"] else {
       throw XCTSkip("HANZIO_OTA_VECTORS_PATH not set")
     }
     let url = URL(fileURLWithPath: path).deletingLastPathComponent().appendingPathComponent("parity.json")
-    let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-    return try XCTUnwrap(root[name] as? [[String: Any]])
+    return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+  }
+
+  private func parityCases(_ name: String) throws -> [[String: Any]] {
+    try XCTUnwrap(parityFile()[name] as? [[String: Any]])
   }
 
   private func bytes(_ patchCase: [String: Any], _ key: String) throws -> Data {
@@ -193,10 +228,15 @@ final class HanzioOtaRecoveryTests: XCTestCase {
     let store = open()
     launch(store)
     let next = release("1.2", assets: [image("logo")])
-    // `markReady` cleans up right after the image arrived, and again before the bundle does.
-    let server = server
-    let client = HanzioOtaUpdateClient(store: store) { url, _, onBytes in
-      if url.absoluteString == next.url { store.markReady() }
+    // `markReady` cleans up after the image arrived and before the bundle does.
+    let (server, clock) = (server, clock)
+    let image = store.assetFileURL(sha256: next.assets[0].sha256)
+    let client = HanzioOtaUpdateClient(store: store) { [self] url, _, onBytes in
+      if url.absoluteString == next.url {
+        try await waitFor { FileManager.default.fileExists(atPath: image.path) }
+        clock.values = [Int64(Date().timeIntervalSince1970 * 1000) + 2 * Self.day]
+        store.markReady()
+      }
       return server.get(url, onBytes)
     }
     try await client.install(next)
@@ -222,7 +262,7 @@ final class HanzioOtaRecoveryTests: XCTestCase {
     let old = release("1.1", data: try bytes(entry, "old"))
     func next(from: String) -> HanzioOtaVerifiedReleaseRecord {
       let record = HanzioOtaPatchRecord(
-        fromSha256: from, sha256: HanzioOtaCrypto.sha256Hex(patch), size: patch.count, url: serve("1.2.patch", patch))
+        fromSha256: from, sha256: HanzioOtaCrypto.sha256Hex(patch), size: patch.count, url: serve("patches", patch))
       return release("1.2", data: target, patches: [record])
     }
     try await installAndConfirm(old)
@@ -238,7 +278,7 @@ final class HanzioOtaRecoveryTests: XCTestCase {
     server.requests = []
     let progress = Recorded<[Int64]>()
     try await client(store).install(updated, onProgress: { done, total in progress.values.append([done, total]) })
-    XCTAssertEqual(server.requests, ["1.2.patch"])
+    XCTAssertEqual(server.requests, ["\(HanzioOtaCrypto.sha256Hex(patch)).bin"])
     XCTAssertEqual(progress.values.last, [Int64(patch.count), Int64(patch.count)])
     XCTAssertEqual(store.currentSnapshot().state.lastInstall?.method, "patch")
     XCTAssertEqual(try Data(contentsOf: file), target)
@@ -249,6 +289,139 @@ final class HanzioOtaRecoveryTests: XCTestCase {
     XCTAssertEqual(store.currentSnapshot().state.lastInstall?.method, "full")
     XCTAssertEqual(store.currentSnapshot().state.stagedTargetSha256, updated.sha256)
     XCTAssertEqual(store.blockedSha256s(), [])
+  }
+
+  func testFindsTheFilesOfATrack() throws {
+    let entry = try parityFile()["files"] as? [String: Any]
+    let files = try XCTUnwrap(entry)
+    let config = HanzioOtaStampedConfig(
+      app: "demo", baseUrl: try XCTUnwrap(files["baseUrl"] as? String), channel: "production", platform: "ios", major: 1,
+      fingerprint: "fp_1", buildId: "b", allowDevMenu: false, publicKeys: [:],
+      embeddedAssets: Set(try XCTUnwrap(files["embeddedAssets"] as? [String])))
+    func describe(_ track: [String: Any]) -> [NSDictionary] {
+      HanzioOtaUpdateClient.parseReleases(from: track, config: config).map { release in
+        let patches = release.patches.map { patch in
+          var patchEntry = ["url": patch.url]
+          patchEntry["data"] = patch.data?.base64EncodedString()
+          return patchEntry
+        }
+        return [
+          "version": release.version, "url": release.url, "assets": release.assets.map(\.url), "patches": patches,
+        ] as NSDictionary
+      }
+    }
+    var track = try XCTUnwrap(files["track"] as? [String: Any])
+    XCTAssertEqual(describe(track), files["expected"] as? [NSDictionary])
+
+    // One of its files is unknown, so starting it would leave a hole.
+    var releases = try XCTUnwrap(track["releases"] as? [[String: Any]])
+    releases[0]["assets"] = [0, 9]
+    track["releases"] = releases
+    XCTAssertEqual(describe(track).map { $0["version"] as? String }, ["1.1", "1.0"])
+  }
+
+  func testUsesThePatchInTheTrackAndTheBundleInsideTheApp() async throws {
+    let entry = try XCTUnwrap(parityCases("patches").first)
+    let (old, patch, target) = (try bytes(entry, "old"), try bytes(entry, "patch"), try bytes(entry, "target"))
+    let records = [
+      HanzioOtaPatchRecord(
+        fromSha256: String(repeating: "f", count: 64), sha256: String(repeating: "e", count: 64), size: 1, url: ""),
+      HanzioOtaPatchRecord(
+        fromSha256: HanzioOtaCrypto.sha256Hex(old), sha256: HanzioOtaCrypto.sha256Hex(patch), size: patch.count, url: "",
+        data: patch),
+    ]
+    let store = open()
+    let embedded = dir.appendingPathComponent("main.hbc")
+    try old.write(to: embedded)
+    store.setEmbeddedBundle(embedded)
+    try await client(store).install(release("1.1", data: target, patches: records))
+    XCTAssertEqual(server.requests, [])
+    let report = try XCTUnwrap(store.currentSnapshot().state.lastInstall)
+    XCTAssertEqual(report.method, "patch")
+    XCTAssertEqual(report.downloadedBytes, 0)
+    XCTAssertEqual(store.selectBundleForLaunch().activeSha256, HanzioOtaCrypto.sha256Hex(target))
+  }
+
+  func testDownloadsSeveralFilesAtOnce() async throws {
+    let store = open()
+    let release = self.release("1.1", assets: (1...4).map { image("image\($0)") })
+    let started = Recorded<URL>()
+    let server = server
+    let client = HanzioOtaUpdateClient(store: store) { [self] url, _, onBytes in
+      _ = started.add(url)
+      try await waitFor { started.values.count == 5 }
+      return server.get(url, onBytes)
+    }
+    try await client.install(release)
+    XCTAssertEqual(store.currentSnapshot().state.stagedTargetSha256, release.sha256)
+    XCTAssertEqual(store.currentSnapshot().state.lastInstall?.downloadedBytes, Int64(server.size))
+  }
+
+  func testNeverDownloadsTheSameUpdateTwiceAtOnce() async throws {
+    let release = self.release("1.1")
+    let server = server
+    let client = HanzioOtaUpdateClient(store: open()) { url, _, onBytes in
+      try await Task.sleep(nanoseconds: 50_000_000)
+      return server.get(url, onBytes)
+    }
+    async let first: Void = client.install(release)
+    async let second: Void = client.install(release)
+    async let third: Void = client.install(release)
+    _ = try await (first, second, third)
+    XCTAssertEqual(server.requests.count, 1)
+  }
+
+  func testGoesOnWithADownloadThatBroke() async throws {
+    try await installAndConfirm(release("1.1"))
+    let next = release("1.2", assets: [image("logo")])
+    let bundle = server[next.url]
+    server[next.url] = nil
+    time = Int64(Date().timeIntervalSince1970 * 1000) + 1000
+    let first = open()
+    let image = first.assetFileURL(sha256: next.assets[0].sha256)
+    let server = server
+    let failing = HanzioOtaUpdateClient(store: first) { [self] url, _, onBytes in
+      if url.absoluteString == next.url { try await waitFor { FileManager.default.fileExists(atPath: image.path) } }
+      return server.get(url, onBytes)
+    }
+    _ = await assertThrows { try await failing.install(next) }
+
+    let store = open()
+    launch(store)
+    store.markReady()
+    server[next.url] = bundle
+    server.requests = []
+    try await client(store).install(next)
+    XCTAssertEqual(server.requests, ["\(next.sha256).bin"])
+  }
+
+  func testUsesTheCheckThatStartedWithTheApp() async throws {
+    try publishTrack(1, release("1.1"))
+    let store = open()
+    let client = client(store)
+    client.checkEarly()
+    let first = await client.fetchManifests()
+    XCTAssertEqual(first.track?["revision"] as? Int, 1)
+    XCTAssertEqual(server.requests.count, 2)
+
+    // The next one asks again.
+    try publishTrack(2, release("1.2"), release("1.1"))
+    let second = await client.fetchManifests()
+    XCTAssertEqual(second.track?["revision"] as? Int, 2)
+    XCTAssertEqual(server.requests.count, 4)
+
+    // So does one that started before there was a connection.
+    let asked = Recorded<URL>()
+    let server = server
+    let early = HanzioOtaUpdateClient(store: store) { url, _, onBytes in
+      if asked.add(url) <= 2 { throw URLError(.notConnectedToInternet) }
+      return server.get(url, onBytes)
+    }
+    early.checkEarly()
+    try await waitFor { asked.values.count == 2 }
+    try await Task.sleep(nanoseconds: 50_000_000)
+    let online = await early.fetchManifests()
+    XCTAssertFalse(online.offline)
   }
 
   func testSkipsAWrongDownloadForADay() async throws {
@@ -262,7 +435,7 @@ final class HanzioOtaRecoveryTests: XCTestCase {
     XCTAssertEqual(report.outcome, "failed")
     XCTAssertNotNil(report.error)
 
-    time += 24 * 60 * 60 * 1000
+    time += Self.day
     XCTAssertEqual(store.blockedSha256s(), [])
 
     // A server or connection that fails says nothing about the file.

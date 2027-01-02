@@ -73,21 +73,17 @@ export function useOtaUpdates(options: UseOtaUpdatesOptions = {}): UseOtaUpdates
       ota,
       recheckIntervalMs: options.recheckIntervalMs,
       onStoreUpdateChange: (next) => setStoreUpdate(next),
-      onUpdateReady: (reload, update) => {
-        setPendingUpdate(update);
-        onUpdateReadyRef.current?.(reload, update);
-      },
+      onUpdateReady: (reload, update) => onUpdateReadyRef.current?.(reload, update),
       onDownloadProgress: (progress) => onDownloadProgressRef.current?.(progress),
       onError: (err) => onErrorRef.current?.(err),
     });
   }
 
-  const checkNow = useCallback(async () => {
-    const outcome = await updaterRef.current?.check(true);
-    if (outcome?.kind === 'none') {
-      setPendingUpdate(null);
-    }
+  const check = useCallback(async (force: boolean) => {
+    await updaterRef.current?.check(force);
+    setPendingUpdate(updaterRef.current?.getPendingUpdate() ?? null);
   }, []);
+  const checkNow = useCallback(() => check(true), [check]);
 
   const reload = useCallback(() => {
     ota.reload();
@@ -108,24 +104,19 @@ export function useOtaUpdates(options: UseOtaUpdatesOptions = {}): UseOtaUpdates
       } catch {
         // Proceed with check even if gate fails.
       }
-      if (!cancelled) {
-        const outcome = await updaterRef.current?.check(true);
-        if (!cancelled && outcome?.kind === 'none') {
-          setPendingUpdate(null);
-        }
-      }
+      if (!cancelled) await check(true);
     };
     void runInitial();
 
     const unsubscribe = subscribeForegroundRef.current?.(() => {
-      void updaterRef.current?.check(false);
+      void check(false);
     });
 
     return () => {
       cancelled = true;
       unsubscribe?.();
     };
-  }, [ota]);
+  }, [ota, check]);
 
   return { state, storeUpdate, pendingUpdate, checkNow, reload };
 }

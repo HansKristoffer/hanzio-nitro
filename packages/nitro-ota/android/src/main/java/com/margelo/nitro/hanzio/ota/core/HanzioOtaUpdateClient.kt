@@ -3,7 +3,11 @@ package com.margelo.nitro.hanzio.ota.core
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Base64
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
 
 class HanzioOtaResponse(val status: Int, val body: ByteArray?)
@@ -21,18 +25,49 @@ class HanzioOtaManifests(
   val track: JSONObject?,
 )
 
-/** Reads the signed files and installs updates. Used by JavaScript, and without it after a crash. */
+/**
+ * Reads the signed files and installs updates. Used by JavaScript, and without it after a crash. The
+ * app has one, so both never download the same update twice.
+ */
 class HanzioOtaUpdateClient(
   private val store: HanzioOtaStore,
   private val fetch: HanzioOtaFetch = HanzioOtaHttp,
 ) {
+  private class EarlyCheck(
+    val channel: String,
+    val startedAt: Long,
+    val manifests: CompletableFuture<HanzioOtaManifests>,
+  )
+
+  private val earlyCheck = AtomicReference<EarlyCheck?>()
+  private val installLock = Any()
+
+  /** Starts a check while the app is still starting. The next `fetchManifests` gets the result. */
+  fun checkEarly() {
+    if (store.config == null) return
+    earlyCheck.set(
+      EarlyCheck(store.effectiveChannel, System.nanoTime(), CompletableFuture.supplyAsync({ loadManifests() }, threads)),
+    )
+  }
+
   fun fetchManifests(): HanzioOtaManifests {
+    val early = earlyCheck.getAndSet(null)
+    val isUsable = early != null && early.channel == store.effectiveChannel &&
+      System.nanoTime() - early.startedAt < EARLY_CHECK_NANOS
+    if (early == null || !isUsable) return loadManifests()
+    val wasDone = early.manifests.isDone
+    val manifests = early.manifests.join()
+    // It may have been too early for the connection. Waiting for a second timeout helps nobody.
+    return if (manifests.offline && wasDone) loadManifests() else manifests
+  }
+
+  private fun loadManifests(): HanzioOtaManifests {
     val cfg = store.config ?: return HanzioOtaManifests("", "", false, "", null)
     val channel = store.effectiveChannel
     val snap = store.currentSnapshot().state
 
     // Both at once, which halves the wait.
-    val policyFuture = CompletableFuture.supplyAsync { tryGet(url("$channel/policy.json")) }
+    val policyFuture = CompletableFuture.supplyAsync({ tryGet(url("$channel/policy.json")) }, threads)
     val trackResponse = tryGet(url("$channel/tracks/${cfg.fingerprint}.json"))
     val policyResponse = policyFuture.join()
 
@@ -65,7 +100,7 @@ class HanzioOtaUpdateClient(
     trackResponse?.takeIf { it.status == 200 }?.body?.let { body ->
       try {
         val verified = verifyTrack(cfg, channel, body, snap.lastVerifiedTrackRevision)
-        store.recordVerifiedTrack(verified.revision, parseReleases(verified.jsonObject))
+        store.recordVerifiedTrack(verified.revision, parseReleases(verified.jsonObject, cfg))
         return HanzioOtaManifests(policyJson, verified.rawJsonString, offline, "", verified.jsonObject)
       } catch (e: HanzioOtaCryptoException) {
         return HanzioOtaManifests(policyJson, "", offline, e.message ?: "Track verification failed", null)
@@ -110,7 +145,7 @@ class HanzioOtaUpdateClient(
     afterCrash: Boolean = false,
     onVerified: () -> Unit = {},
     onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> },
-  ) {
+  ): Unit = synchronized(installLock) {
     store.protectDownload(release)
     try {
       if (store.stageExistingBundle(release.sha256, release.version, release.assets)) {
@@ -138,24 +173,33 @@ class HanzioOtaUpdateClient(
         val hasBundle = store.readBundle(release.sha256) != null
         val patch = if (hasBundle) null else store.findPatchBase(release)
         progress.total = assets.sumOf { it.size.toLong() } +
-          (if (hasBundle) 0 else patch?.first?.size ?: release.size)
+          (if (hasBundle) 0 else if (patch != null) patch.first.downloadSize else release.size)
 
-        for (asset in assets) {
-          store.saveDownloadedAsset(asset.sha256, asset.size, download(asset.url, "OTA asset ${asset.name}", progress))
+        var bundle: ByteArray? = null
+        val downloads = mutableListOf<() -> Unit>()
+        if (!hasBundle) {
+          downloads.add {
+            val patched = patch?.let { (record, base) -> applyPatch(record, base, release, progress) }
+            if (patched != null) method = "patch"
+            bundle = (patched ?: download(release.url, "OTA bundle", progress))
+              .also { store.verifyBundle(release.sha256, release.size, it) }
+          }
         }
-        if (hasBundle) {
+        assets.mapTo(downloads) { asset ->
+          { store.saveDownloadedAsset(asset.sha256, asset.size, download(asset.url, "OTA asset ${asset.name}", progress)) }
+        }
+        inParallel(downloads)
+
+        val downloaded = bundle
+        if (downloaded == null) {
           method = "assets"
           check(store.stageExistingBundle(release.sha256, release.version, release.assets)) {
             "The files of this OTA update are gone again"
           }
           onVerified()
         } else {
-          val patched = patch?.let { (record, base) -> applyPatch(record, base, release, progress) }
-          if (patched != null) method = "patch"
-          val bundle = patched ?: download(release.url, "OTA bundle", progress)
-          store.verifyBundle(release.sha256, release.size, bundle)
           onVerified()
-          store.stageDownloadedBundle(release.sha256, release.version, release.size, bundle, release.assets)
+          store.stageDownloadedBundle(release.sha256, release.version, release.size, downloaded, release.assets)
         }
         report(null)
       } catch (e: Exception) {
@@ -207,11 +251,11 @@ class HanzioOtaUpdateClient(
     progress: Progress,
   ): ByteArray? =
     try {
-      val bytes = download(patch.url, "OTA patch", progress)
+      val bytes = patch.data ?: download(patch.url, "OTA patch", progress)
       require(bytes.size == patch.size && HanzioOtaCrypto.sha256Hex(bytes) == patch.sha256) { "Damaged OTA patch" }
       HanzioOtaPatch.apply(base, bytes, release.size).also { store.verifyBundle(release.sha256, release.size, it) }
     } catch (_: Exception) {
-      progress.total += release.size
+      progress.grow(release.size)
       null
     }
 
@@ -249,12 +293,16 @@ class HanzioOtaUpdateClient(
     }
 
   private class Progress(private val onProgress: (Long, Long) -> Unit) {
-    var total = 0L
-    var downloaded = 0L
+    @Volatile var total = 0L
+    @Volatile var downloaded = 0L
       private set
     private var reported = 0L
 
-    fun add(bytes: Int) {
+    @Synchronized fun grow(bytes: Int) {
+      total += bytes
+    }
+
+    @Synchronized fun add(bytes: Int) {
       downloaded += bytes
       // At most about a hundred calls into JavaScript.
       if (downloaded - reported < total / 100 && downloaded < total) return
@@ -266,39 +314,80 @@ class HanzioOtaUpdateClient(
   companion object {
     private const val MANIFEST_TIMEOUT_MS = 15_000
     private const val DOWNLOAD_TIMEOUT_MS = 60_000
+    private const val PARALLEL_DOWNLOADS = 6
+    /** An app that waits longer before its first check wants to know how things are then. */
+    private const val EARLY_CHECK_NANOS = 30_000_000_000L
 
-    fun parseReleases(track: JSONObject): List<HanzioOtaVerifiedReleaseRecord> =
-      objects(track, "releases").mapNotNull { item ->
+    private val threads = Executors.newCachedThreadPool { work ->
+      Thread(work, "hanzio-ota").apply { isDaemon = true }
+    }
+
+    /** Runs all of `work`, a few at a time, and throws the first error. */
+    private fun inParallel(work: List<() -> Unit>) {
+      val queue = ConcurrentLinkedQueue(work)
+      val error = AtomicReference<Exception?>()
+      val workers = List(minOf(PARALLEL_DOWNLOADS, work.size)) {
+        CompletableFuture.runAsync({
+          while (error.get() == null) {
+            val next = queue.poll() ?: break
+            try {
+              next()
+            } catch (e: Exception) {
+              error.compareAndSet(null, e)
+            }
+          }
+        }, threads)
+      }
+      workers.forEach { it.join() }
+      error.get()?.let { throw it }
+    }
+
+    private val HanzioOtaPatchRecord.downloadSize: Int get() = if (data == null) size else 0
+
+    /**
+     * The track names files by hash only. They are in the folder of its channel, as in `cli/config.ts`.
+     * Images and fonts that are in the app already are left out.
+     */
+    fun parseReleases(track: JSONObject, config: HanzioOtaStampedConfig): List<HanzioOtaVerifiedReleaseRecord> {
+      val folder = listOf(config.baseUrl.trimEnd('/'), track.optString("app"), track.optString("platform"), track.optString("channel"))
+        .joinToString("/")
+      val assets = objects(track, "assets").map { parseAsset(it, folder) }
+      return objects(track, "releases").mapNotNull { item ->
         val sha = item.optString("sha256", "")
         val version = item.optString("version", "")
         val size = item.optInt("size", 0)
-        val url = item.optString("url", "")
-        if (sha.isEmpty() || version.isEmpty() || size <= 0 || url.isEmpty()) return@mapNotNull null
-        HanzioOtaVerifiedReleaseRecord(sha, version, size, url, parseAssets(item), parsePatches(item))
+        if (sha.isEmpty() || version.isEmpty() || size <= 0) return@mapNotNull null
+        val positions = item.optJSONArray("assets")
+        // Without one of its files, an update would start with holes in it.
+        val own = (0 until (positions?.length() ?: 0)).map { i ->
+          assets.getOrNull(positions!!.optInt(i, -1)) ?: return@mapNotNull null
+        }.filter { it.name !in config.embeddedAssets }
+        HanzioOtaVerifiedReleaseRecord(sha, version, size, "$folder/bundles/$sha.bin", own, parsePatches(item, folder))
       }
+    }
 
-    private fun parseAssets(release: JSONObject): List<HanzioOtaVerifiedAssetRecord> =
-      objects(release, "assets").mapNotNull { entry ->
-        val kind = entry.optString("kind", "")
-        val name = entry.optString("name", "")
-        val sha = entry.optString("sha256", "")
-        val size = entry.optInt("size", 0)
-        val url = entry.optString("url", "")
-        val scale = if (entry.has("scale") && !entry.isNull("scale")) entry.optInt("scale", 1) else null
-        if ((kind != "image" && kind != "font") || name.isEmpty() || sha.isEmpty() || size <= 0 || url.isEmpty()) {
-          return@mapNotNull null
-        }
-        HanzioOtaVerifiedAssetRecord(kind, name, scale, sha, size, url)
-      }
+    private fun parseAsset(entry: JSONObject, folder: String): HanzioOtaVerifiedAssetRecord? {
+      val kind = entry.optString("kind", "")
+      val name = entry.optString("name", "")
+      val sha = entry.optString("sha256", "")
+      val size = entry.optInt("size", 0)
+      val scale = if (entry.has("scale") && !entry.isNull("scale")) entry.optInt("scale", 1) else null
+      if ((kind != "image" && kind != "font") || name.isEmpty() || sha.isEmpty() || size <= 0) return null
+      return HanzioOtaVerifiedAssetRecord(kind, name, scale, sha, size, "$folder/assets/$sha.bin")
+    }
 
-    private fun parsePatches(release: JSONObject): List<HanzioOtaPatchRecord> =
+    private fun parsePatches(release: JSONObject, folder: String): List<HanzioOtaPatchRecord> =
       objects(release, "patches").mapNotNull { entry ->
         val from = entry.optString("fromSha256", "")
         val sha = entry.optString("sha256", "")
         val size = entry.optInt("size", 0)
-        val url = entry.optString("url", "")
-        if (from.isEmpty() || sha.isEmpty() || size <= 0 || url.isEmpty()) return@mapNotNull null
-        HanzioOtaPatchRecord(from, sha, size, url)
+        if (from.isEmpty() || sha.isEmpty() || size <= 0) return@mapNotNull null
+        val data = try {
+          entry.optString("data", "").ifEmpty { null }?.let { Base64.getDecoder().decode(it) }
+        } catch (_: IllegalArgumentException) {
+          null
+        }
+        HanzioOtaPatchRecord(from, sha, size, "$folder/patches/$sha.bin", data)
       }
 
     private fun objects(parent: JSONObject, key: String): List<JSONObject> {
@@ -315,10 +404,18 @@ private object HanzioOtaHttp : HanzioOtaFetch {
     val conn = (parsed.openConnection() as HttpURLConnection).apply {
       connectTimeout = 15_000
       readTimeout = readTimeoutMs
+      useCaches = false
     }
+    // Reading a response to its end keeps the connection for the next request, which saves most of
+    // the wait for a small update. Only a broken one is closed.
+    var isReusable = false
     try {
       val status = conn.responseCode
-      if (status != 200) return HanzioOtaResponse(status, null)
+      if (status != 200) {
+        conn.errorStream?.use { it.copyTo(ByteArrayOutputStream()) }
+        isReusable = true
+        return HanzioOtaResponse(status, null)
+      }
       val out = ByteArrayOutputStream()
       val buffer = ByteArray(16 * 1024)
       conn.inputStream.use { input ->
@@ -329,9 +426,10 @@ private object HanzioOtaHttp : HanzioOtaFetch {
           onBytes(count)
         }
       }
+      isReusable = true
       return HanzioOtaResponse(status, out.toByteArray())
     } finally {
-      conn.disconnect()
+      if (!isReusable) conn.disconnect()
     }
   }
 }

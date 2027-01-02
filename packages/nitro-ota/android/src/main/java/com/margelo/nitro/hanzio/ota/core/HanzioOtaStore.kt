@@ -14,6 +14,9 @@ private const val MAX_FAILED_LAUNCHES = 5
 /** How long an update is skipped after a download that wasn't the file the signed track names. */
 private const val REJECTED_DOWNLOAD_MS = 24 * 60 * 60 * 1000L
 
+/** How long an image or font that no update uses stays, so a broken download can go on where it was. */
+private const val UNUSED_ASSET_MS = 24 * 60 * 60 * 1000L
+
 /** A download isn't the file that the signed track names. */
 class HanzioOtaIntegrityException(message: String) : IllegalArgumentException(message)
 
@@ -76,6 +79,8 @@ data class HanzioOtaStampedConfig(
   val bootWatchdogMs: Int = 10_000,
   /** The release that is already in this build. */
   val includedRelease: String? = null,
+  /** Names of the images and fonts inside this build, which NitroUI uses before those of an update. */
+  val embeddedAssets: Set<String> = emptySet(),
 ) {
   companion object {
     fun fromJson(json: String): HanzioOtaStampedConfig? {
@@ -122,6 +127,9 @@ data class HanzioOtaStampedConfig(
           previewPublicKeys = previewKeys,
           bootWatchdogMs = obj.optInt("bootWatchdogMs", 10_000),
           includedRelease = obj.optString("includedRelease", "").ifEmpty { null },
+          embeddedAssets = obj.optJSONArray("embeddedAssets")
+            ?.let { names -> (0 until names.length()).mapTo(mutableSetOf()) { names.getString(it) } }
+            ?: emptySet(),
         )
       } catch (_: Exception) {
         null
@@ -319,6 +327,8 @@ data class HanzioOtaPatchRecord(
   val sha256: String,
   val size: Int,
   val url: String,
+  /** The patch itself, when the signed track already has it. */
+  val data: ByteArray? = null,
 )
 
 data class HanzioOtaVerifiedReleaseRecord(
@@ -354,6 +364,9 @@ class HanzioOtaStore(
   /** Updates that are downloading. Nothing on disk names their files yet, so cleaning up asks here. */
   private val downloads = mutableListOf<HanzioOtaVerifiedReleaseRecord>()
   private val verifiedReleasesBySha = mutableMapOf<String, HanzioOtaVerifiedReleaseRecord>()
+
+  /** Reads the bundle inside the app, which patches can start from too. */
+  @Volatile var embeddedBundle: (() -> ByteArray)? = null
 
   val stateFile: File = File(baseDirectory, "state.json")
   val assetsDirectory: File = File(baseDirectory, "assets")
@@ -629,24 +642,24 @@ class HanzioOtaStore(
 
   fun recordVerifiedPolicy(revision: Int, minMajor: Int?, storeUrl: String?): Unit = synchronized(lock) {
     if (config == null || stateLoadUnreadable) return
-    if (revision > state.lastVerifiedPolicyRevision) {
-      state.lastVerifiedPolicyRevision = revision
-    }
+    val before = state.copy()
+    state.lastVerifiedPolicyRevision = maxOf(revision, state.lastVerifiedPolicyRevision)
     state.cachedMinMajor = minMajor ?: 0
     state.cachedStoreUrl = storeUrl
-    persistLocked()
+    // Most checks find nothing new, and a write makes the app wait.
+    if (state != before) persistLocked()
   }
 
   fun recordVerifiedTrack(revision: Int, releases: List<HanzioOtaVerifiedReleaseRecord>): Unit = synchronized(lock) {
     if (config == null || stateLoadUnreadable) return
-    if (revision > state.lastVerifiedTrackRevision) {
-      state.lastVerifiedTrackRevision = revision
-    }
     verifiedReleasesBySha.clear()
     for (rel in releases) {
       verifiedReleasesBySha[rel.sha256] = rel
     }
-    persistLocked()
+    if (revision > state.lastVerifiedTrackRevision) {
+      state.lastVerifiedTrackRevision = revision
+      persistLocked()
+    }
   }
 
   fun verifiedRelease(sha256: String): HanzioOtaVerifiedReleaseRecord? = synchronized(lock) {
@@ -691,10 +704,15 @@ class HanzioOtaStore(
     return file.readBytes().takeIf { HanzioOtaCrypto.sha256Hex(it) == sha256 }
   }
 
-  /** A patch for an update that this phone still has, with the bytes it applies to. */
+  /** The smallest patch for a bundle that this phone has, with the bytes it applies to. */
   fun findPatchBase(release: HanzioOtaVerifiedReleaseRecord): Pair<HanzioOtaPatchRecord, ByteArray>? {
-    for (patch in release.patches) {
-      if (patch.size < release.size) readBundle(patch.fromSha256)?.let { return patch to it }
+    val patches = release.patches.filter { it.size < release.size }.sortedBy { it.size }
+    if (patches.isEmpty()) return null
+    val embedded = try { embeddedBundle?.invoke() } catch (_: Exception) { null }
+    val embeddedSha256 = embedded?.let { HanzioOtaCrypto.sha256Hex(it) }
+    for (patch in patches) {
+      val base = if (patch.fromSha256 == embeddedSha256) embedded else readBundle(patch.fromSha256)
+      if (base != null) return patch to base
     }
     return null
   }
@@ -756,21 +774,20 @@ class HanzioOtaStore(
     if (HanzioOtaCrypto.sha256Hex(data) != sha256) {
       throw HanzioOtaIntegrityException("Downloaded OTA asset SHA-256 mismatch")
     }
-    synchronized(lock) {
-      if (config == null || stateLoadUnreadable) return
-      assetsDirectory.mkdirs()
-      val tmp = File(assetsDirectory, ".tmp-${UUID.randomUUID()}")
-      val dst = assetFile(sha256)
-      try {
-        FileOutputStream(tmp).use { fos ->
-          fos.write(data)
-          fos.fd.sync()
-        }
-        if (dst.exists()) dst.delete()
-        check(tmp.renameTo(dst)) { "Failed to move downloaded OTA asset into place" }
-      } finally {
-        tmp.delete()
+    if (config == null || synchronized(lock) { stateLoadUnreadable }) return
+    assetsDirectory.mkdirs()
+    val tmp = File(assetsDirectory, ".tmp-${UUID.randomUUID()}")
+    try {
+      // Writing takes a while, and the app needs the lock too.
+      FileOutputStream(tmp).use { fos ->
+        fos.write(data)
+        fos.fd.sync()
       }
+      synchronized(lock) {
+        check(tmp.renameTo(assetFile(sha256))) { "Failed to move downloaded OTA asset into place" }
+      }
+    } finally {
+      tmp.delete()
     }
   }
 
@@ -1073,7 +1090,8 @@ class HanzioOtaStore(
       }
     }
     for (file in files) {
-      if (!referenced.contains(file.name)) file.delete()
+      val isRecent = now() - file.lastModified() in 0 until UNUSED_ASSET_MS
+      if (!referenced.contains(file.name) && !isRecent) file.delete()
     }
   }
 

@@ -612,6 +612,7 @@ final class HanzioOtaCoreTests: XCTestCase {
       return try JSONDecoder().decode(HanzioOtaStampedConfig.self, from: Data(json.utf8))
     }
     XCTAssertEqual(try config("\"includedRelease\":\"abc\",").includedRelease, "abc")
+    XCTAssertEqual(try config("\"embeddedAssets\":[\"logo\"],").embeddedAssets, ["logo"])
 
     // The first build of a major has nothing to include.
     let first = try config("")
@@ -671,7 +672,9 @@ final class HanzioOtaCoreTests: XCTestCase {
 
     // Rollback records reason and survives reload from disk.
     XCTAssertTrue(store.triggerRollback(onlyIfUnconfirmed: true, reason: "  Render exploded  "))
-    let reopened = HanzioOtaStore(baseDirectory: dir, config: cfg)
+    // Two days later, when nobody waits for these files anymore.
+    let later = { Int64(Date().timeIntervalSince1970 * 1000) + 2 * 24 * 60 * 60 * 1000 }
+    let reopened = HanzioOtaStore(baseDirectory: dir, config: cfg, now: later)
     XCTAssertEqual(reopened.currentSnapshot().state.rolledBackReason, "Render exploded")
 
     // Confirming a newer release with no assets prunes old unreferenced assets.

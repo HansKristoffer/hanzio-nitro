@@ -64,11 +64,10 @@ export interface BundleRunnerOptions {
 export interface BundleRunnerResult {
   /** Identifies the React and NitroUI inside the app that this bundle needs. */
   frameworkId: string;
-  sourceMapFile: string;
+  sourceMapFile?: string;
 }
 
-/** Without a result, the bundle brings its own React and NitroUI. */
-export type BundleRunner = (options: BundleRunnerOptions) => Promise<BundleRunnerResult | void>;
+export type BundleRunner = (options: BundleRunnerOptions) => Promise<BundleRunnerResult>;
 
 export interface FingerprintOptions {
   root: string;
@@ -85,7 +84,6 @@ export interface FingerprintResult {
   sources: Record<string, string>;
   assetsHash: string;
   bundleBytes?: Uint8Array;
-  /** Only for apps with `ota.enabled` in `app.json`. */
   sourceMap?: Uint8Array;
   /** Bitmap images & fonts extracted when `keepBundle` is true, delivered over OTA via OTAAssetRegistry. */
   otaAssets?: ExtractedOtaAsset[];
@@ -300,11 +298,6 @@ interface AppJsonShape {
   ota?: { enabled?: boolean };
 }
 
-/** Whether store builds keep React and NitroUI in the app, so updates can leave them out. */
-export function splitsFramework(root: string): boolean {
-  return readAppJson(root).ota?.enabled === true;
-}
-
 function readAppJson(root: string): AppJsonShape {
   const appJsonPath = join(root, 'app.json');
   if (!existsSync(appJsonPath)) return {};
@@ -392,37 +385,19 @@ function hashDirectoryFiles(dir: string): string {
   return digest.digest('hex');
 }
 
-export async function defaultBundleRunner(options: BundleRunnerOptions): Promise<BundleRunnerResult | void> {
-  const assetFlag = options.platform === 'ios' ? '--asset-catalog' : '--android-assets-dir';
-  mkdirSync(dirname(options.outputFile), { recursive: true });
-  mkdirSync(options.assetsDir, { recursive: true });
-
-  if (splitsFramework(options.root)) {
-    const workDir = mkdtempSync(join(dirname(options.outputFile), 'split-'));
-    const script = join(import.meta.dir, 'bundle-split.ts');
-    await runBundler(['bun', script, options.platform, options.outputFile, options.assetsDir, workDir], options.root);
-    return {
-      frameworkId: readFileSync(join(workDir, 'framework-id'), 'utf8'),
-      sourceMapFile: `${options.outputFile}.map`,
-    };
+export async function defaultBundleRunner(options: BundleRunnerOptions): Promise<BundleRunnerResult> {
+  // NitroUI's own store build reads this too. Without it, no update would run on that build.
+  if (readAppJson(options.root).ota?.enabled !== true) {
+    throw new Error('app.json needs "ota": { "enabled": true }, which keeps React and NitroUI out of every update');
   }
-
-  await runBundler(
-    [
-      'bun',
-      'run',
-      'nitro-ui',
-      'bundle',
-      '--release',
-      '--platform',
-      options.platform,
-      '--output',
-      options.outputFile,
-      assetFlag,
-      options.assetsDir,
-    ],
-    options.root,
-  );
+  mkdirSync(options.assetsDir, { recursive: true });
+  const workDir = mkdtempSync(join(dirname(options.outputFile), 'split-'));
+  const script = join(import.meta.dir, 'bundle-split.ts');
+  await runBundler(['bun', script, options.platform, options.outputFile, options.assetsDir, workDir], options.root);
+  return {
+    frameworkId: readFileSync(join(workDir, 'framework-id'), 'utf8'),
+    sourceMapFile: `${options.outputFile}.map`,
+  };
 }
 
 async function runBundler(command: string[], cwd: string): Promise<void> {
@@ -434,7 +409,7 @@ async function runBundler(command: string[], cwd: string): Promise<void> {
   ]);
   if (exitCode !== 0) {
     throw new Error(
-      `nitro-ui bundle failed (exit ${exitCode}):\n${stderr || stdout}`.trim(),
+      `bundling failed (exit ${exitCode}):\n${stderr || stdout}`.trim(),
     );
   }
 }
@@ -521,7 +496,7 @@ export async function computeFingerprint(options: FingerprintOptions): Promise<F
     const runner = options.bundleRunner ?? defaultBundleRunner;
     const split = await runner({ root, platform, outputFile, assetsDir });
     // An update can't run on a store build with another React or NitroUI inside.
-    if (split) sources['static-framework'] = split.frameworkId;
+    sources['static-framework'] = split.frameworkId;
     const partitioned = partitionBundleAssets(assetsDir, platform);
     assetsHash = partitioned.embeddedAssetsHash;
     if (options.keepBundle) {
@@ -530,7 +505,7 @@ export async function computeFingerprint(options: FingerprintOptions): Promise<F
       }
       bundleBytes = new Uint8Array(readFileSync(outputFile));
       otaAssets = partitioned.otaAssets;
-      if (split) sourceMap = new Uint8Array(readFileSync(split.sourceMapFile));
+      if (split.sourceMapFile) sourceMap = new Uint8Array(readFileSync(split.sourceMapFile));
     }
   } finally {
     rmSync(scratchDir, { recursive: true, force: true });

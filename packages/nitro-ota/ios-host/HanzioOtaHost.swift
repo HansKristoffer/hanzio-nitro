@@ -92,6 +92,8 @@ private final class HanzioOtaBundleProvider: OTABundleProvider {
   private static func openSessionIfNeeded(isVisible: Bool = false) {
     guard needsSession, !isPrewarm, isVisible || UIApplication.shared.applicationState != .background else { return }
     needsSession = false
+    // By the time JavaScript asks for updates, the answer is here.
+    HanzioOtaBoot.client.checkEarly()
     HanzioOtaBoot.store.openSession()
   }
 
@@ -105,6 +107,7 @@ private final class HanzioOtaBundleProvider: OTABundleProvider {
   func resolveBundle(embeddedFileURL: URL) -> OTABundleDescriptor? {
     HanzioOtaBoot.cancelWatchdog()
     let store = HanzioOtaBoot.store
+    store.setEmbeddedBundle(embeddedFileURL)
     if !Self.isPrewarm { HanzioOtaBoot.recoverAfterCrash() }
     Self.needsSession = true
     Self.openSessionIfNeeded()

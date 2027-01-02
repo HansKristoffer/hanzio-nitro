@@ -16,6 +16,8 @@ data class HanzioOtaVerifiedEnvelope(
 )
 
 object HanzioOtaCrypto {
+  private const val HEX_DIGITS = "0123456789abcdef"
+
   private fun strictInt(obj: JSONObject, key: String): Int? {
     val raw = obj.opt(key) ?: return null
     if (raw is Int) return raw
@@ -29,11 +31,12 @@ object HanzioOtaCrypto {
 
   fun sha256Hex(data: ByteArray): String {
     val digest = MessageDigest.getInstance("SHA-256").digest(data)
-    val sb = StringBuilder(digest.size * 2)
-    for (b in digest) {
-      sb.append(String.format("%02x", b))
+    val hex = CharArray(digest.size * 2)
+    for ((i, byte) in digest.withIndex()) {
+      hex[2 * i] = HEX_DIGITS[(byte.toInt() shr 4) and 0xf]
+      hex[2 * i + 1] = HEX_DIGITS[byte.toInt() and 0xf]
     }
-    return sb.toString()
+    return String(hex)
   }
 
   fun sha256Hex(input: String): String = sha256Hex(input.toByteArray(Charsets.UTF_8))

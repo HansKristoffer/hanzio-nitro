@@ -5,15 +5,18 @@ import { join } from 'node:path';
 import {
   fingerprintCommand,
   initCommand,
+  inspectCommand,
   pruneCommand,
   publishCommand,
   reserveMajorCommand,
+  rollbackCommand,
   type CommandRuntime,
 } from '../src/cli/commands';
-import { bundleKey, patchKey } from '../src/cli/config';
+import { bundleKey, patchKey, trackKey } from '../src/cli/config';
 import type { BundleRunner } from '../src/cli/fingerprint';
 import { sha256Hex } from '../src/core/crypto';
-import { selection } from './generate-parity';
+import type { OtaTrackPayload } from '../src/core/types';
+import { files, selection } from './generate-parity';
 import { memoryBucket } from './memory-bucket';
 
 const HOUR = 60 * 60 * 1000;
@@ -69,17 +72,22 @@ describe('small updates', () => {
   });
   afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
-  test('gives phones on the last three updates a patch', async () => {
-    expect((await publish('1')).release.patches).toBeUndefined();
+  test('gives phones on the last three updates and on the store build a patch', async () => {
+    expect((await publish('1')).release.patches?.map((patch) => patch.fromSha256)).toEqual([sha256Hex(code('store'))]);
     for (const version of ['2', '3', '4']) await publish(version);
-    const { release } = await publish('5');
+    const { release, fingerprint } = await publish('5');
 
-    expect(release.patches?.map((patch) => patch.fromSha256)).toEqual(['4', '3', '2'].map((v) => sha256Hex(code(v))));
+    expect(release.patches?.map((patch) => patch.fromSha256)).toEqual(
+      ['4', '3', '2', 'store'].map((v) => sha256Hex(code(v))),
+    );
     const [patch] = release.patches!;
     const stored = bucket.objects.get(patchKey('demo', 'ios', 'production', patch!.sha256))!;
     expect(new TextDecoder().decode(stored)).toBe(`${sha256Hex(code('4'))}>${release.sha256}`);
     expect(patch).toMatchObject({ size: stored.byteLength, sha256: sha256Hex(stored) });
-    expect(patch!.url).toBe(`https://ota.example.com/demo/ios/production/patches/${patch!.sha256}`);
+    // Small enough to come with the list itself, which only the newest update does.
+    expect(patch!.data).toBe(Buffer.from(stored).toString('base64'));
+    const { track } = await inspectCommand({ root: app, platform: 'ios', fingerprint }, runtime);
+    expect(track!.releases.map((it) => it.patches?.some((p) => p.data) ?? false)).toEqual([true, false, false, false, false]);
 
     // A wider rollout is the same update.
     const wider = await publishCommand({ root: app, platform: 'ios', rollout: 50 }, runtime);
@@ -105,6 +113,52 @@ describe('small updates', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  test('keeps a big patch out of the list', async () => {
+    runtime.patchMaker = () => new Uint8Array(2049);
+    const [patch] = (await publish('1')).release.patches!;
+    expect(patch!.data).toBeUndefined();
+    expect(bucket.objects.get(patchKey('demo', 'ios', 'production', patch!.sha256))).toHaveLength(2049);
+  });
+
+  test('gives phones a patch back to the update before a rollback', async () => {
+    await publish('1');
+    const { release } = await publish('2');
+    await publish('3');
+    const { track } = await rollbackCommand({ root: app, platform: 'ios', mandatory: true }, runtime);
+    const [target] = track.releases;
+    expect(target).toMatchObject({ version: '1.2', sha256: release.sha256, mandatory: true });
+    expect(target!.patches!.map((patch) => patch.fromSha256)).toEqual(['3', '1', 'store'].map((v) => sha256Hex(code(v))));
+    expect(Buffer.from(target!.patches![0]!.data!, 'base64').toString()).toBe(`${sha256Hex(code('3'))}>${release.sha256}`);
+  });
+
+  test('lists an image once, however many updates have it', async () => {
+    const image = (name: string) => join('drawable-xhdpi', `${name}.png`);
+    let images = ['logo', 'photo'];
+    runtime.bundleRunner = async (options) => {
+      mkdirSync(join(options.assetsDir, 'drawable-xhdpi'), { recursive: true });
+      for (const name of images) writeFileSync(join(options.assetsDir, image(name)), name);
+      return runner(options);
+    };
+    const android = { platform: 'android' } as const;
+    await reserveMajorCommand({ root: app, platform: 'android', gitSha: 'a'.repeat(40) }, runtime);
+    await publish('1', android);
+    images = ['logo', 'new'];
+    const { release, fingerprint } = await publish('2', android);
+    expect(release.assets?.map((asset) => asset.name)).toEqual(['logo', 'new']);
+
+    const file = JSON.parse(new TextDecoder().decode(bucket.objects.get(trackKey('demo', 'android', 'production', fingerprint))));
+    const signed = JSON.parse(Buffer.from(file.payload, 'base64').toString()) as OtaTrackPayload;
+    expect(signed.assets?.map((asset) => asset.name)).toEqual(['logo', 'new', 'photo']);
+    expect(signed.releases.map((it) => it.assets)).toEqual([[0, 1], [0, 2]]);
+    const { track } = await inspectCommand({ root: app, platform: 'android', fingerprint }, runtime);
+    expect(track!.releases[1]!.assets?.map((asset) => asset.name)).toEqual(['logo', 'photo']);
+  });
+
+  test('refuses an app that keeps React and NitroUI in its updates', async () => {
+    runtime.bundleRunner = undefined;
+    await expect(publishCommand({ root: app, platform: 'ios', gitSha: 'a'.repeat(40) }, runtime)).rejects.toThrow(/"enabled": true/);
   });
 
   test('needs a new store build when the React or NitroUI inside the app changes', async () => {
@@ -149,7 +203,9 @@ describe('small updates', () => {
     expect((await prune({ minAgeHours: 0 })).deletedKeys).toEqual([unused]);
 
     expect(keys('bundles')).toHaveLength(2);
-    expect(keys('patches')).toEqual([patchKey('demo', 'ios', 'production', release.patches![0]!.sha256)]);
+    expect(release.patches).toHaveLength(2);
+    expect(keys('patches')).toHaveLength(3);
+    expect([...bucket.objects.keys()].some((key) => key.includes('/store-bundles/'))).toBe(true);
 
     // No date could mean new.
     await bucket.putObject(unused, 'no date');
@@ -168,8 +224,9 @@ describe('small updates', () => {
   });
 });
 
-test('parity.json has what TypeScript decides, for the Swift and Kotlin tests', () => {
-  const saved = JSON.parse(readFileSync(join(import.meta.dir, 'parity.json'), 'utf8')) as { selection: unknown };
-  // When this fails: bun test/generate-parity.ts, and change HanzioOtaSelection in both languages.
+test('parity.json has what TypeScript does, for the Swift and Kotlin tests', () => {
+  const saved = JSON.parse(readFileSync(join(import.meta.dir, 'parity.json'), 'utf8')) as Record<string, unknown>;
+  // When this fails: bun test/generate-parity.ts, and change the Kotlin and Swift code to match.
   expect(saved.selection).toEqual(JSON.parse(JSON.stringify(selection)));
+  expect(saved.files).toEqual(JSON.parse(JSON.stringify(files)));
 });

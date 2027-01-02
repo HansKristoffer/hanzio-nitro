@@ -53,6 +53,11 @@ export interface OtaStampedConfig {
   buildId: string;
   /** Newest release on this channel whose commit this build already contains, as in `releaseId`. */
   includedRelease?: string;
+  /**
+   * Names of the images and fonts inside this build. NitroUI names them after their content and uses
+   * these before the ones of an update, so a phone never has to download them.
+   */
+  embeddedAssets: string[];
   /** True only on staging/internal builds (--allow-dev-menu); hard-refused on productionChannel. */
   allowDevMenu: boolean;
   /** Production/staging trusted public keys. */
@@ -80,6 +85,8 @@ export interface OtaMajorRecord {
   fingerprint: string;
   nativeGitSha: string;
   reservedAt: string;
+  /** The bundle of the commit that reserved it, which the store build contains. Patches start from it. */
+  bundleSha256: string;
   /** Per-source native fingerprint hashes stored once so pr-report diffs changed inputs without re-bundling base. */
   fingerprintSources: Record<string, string>;
 }
@@ -118,8 +125,6 @@ export interface OtaReleaseAsset {
   sha256: string;
   /** Exact uncompressed byte length. */
   size: number;
-  /** Absolute HTTPS URL to the immutable content-addressed asset object. */
-  url: string;
 }
 
 export interface OtaReleasePatch {
@@ -128,9 +133,14 @@ export interface OtaReleasePatch {
   /** SHA-256 of the patch itself, in NitroUI's `NOTAPAT1` format. */
   sha256: string;
   size: number;
-  url: string;
+  /** The patch itself in base64, when it is so small that a second request isn't worth it. */
+  data?: string;
 }
 
+/**
+ * Names its files only by hash. Phones find them below `baseUrl`, in the folder of the channel, with
+ * the key functions of `cli/config.ts`.
+ */
 export interface OtaRelease {
   /** Display version: "<major>.<minor>" on release channels or "<major>.<channel>.<minor>" on previews. */
   version: string;
@@ -142,8 +152,6 @@ export interface OtaRelease {
   sha256: string;
   /** Exact byte length of the .hbc file. The download is smaller, because it is stored with gzip. */
   size: number;
-  /** Absolute HTTPS URL to the immutable .hbc blob. */
-  url: string;
   /** Optional percentage of devices eligible (integer 0..100, default 100). */
   rollout?: number;
   /** If true, app downloads and reloads immediately instead of waiting for next cold start. */
@@ -154,9 +162,12 @@ export interface OtaRelease {
   publishedAt: string;
   /** Optional OTA bitmap images & fonts served via NitroUI's OTAAssetRegistry. */
   assets?: OtaReleaseAsset[];
-  /** Small downloads for phones on a recent update. The others, and older apps, use `url`. */
+  /** Small downloads for phones on a recent update or on the store build. The others need the bundle. */
   patches?: OtaReleasePatch[];
 }
+
+/** A release in the signed file: `assets` are positions in the list of the track. */
+export type OtaTrackRelease = Omit<OtaRelease, 'assets'> & { assets?: number[] };
 
 export interface OtaTrackPayload {
   schema: 1;
@@ -172,7 +183,9 @@ export interface OtaTrackPayload {
   /** Strictly increasing positive integer: max(prev + 1, epochSeconds). */
   revision: number;
   /** Ordered newest-first, capped at max 10 entries. Empty array means embedded "<major>.0" only. */
-  releases: OtaRelease[];
+  releases: OtaTrackRelease[];
+  /** Every image and font of `releases` once, because most of them are in all ten. */
+  assets?: OtaReleaseAsset[];
   /** When true and `releases` is empty, clients revert to the embedded bundle and reload immediately. */
   revertMandatory?: boolean;
 }

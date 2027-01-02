@@ -42,6 +42,7 @@ async function newApp() {
     bundleRunner: async (options: { root: string; outputFile: string }) => {
       const [source, env] = ['index.ts', '.env'].map((file) => readFileSync(join(options.root, file), 'utf8'));
       writeFileSync(options.outputFile, `HBC:${source}${env}`);
+      return { frameworkId: 'framework' };
     },
   };
   const app = { root, platform: 'ios' } as const;

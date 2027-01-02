@@ -244,6 +244,7 @@ describe('nitro-ota CLI & SigV4 R2 integration lifecycle', () => {
     mkdirSync(assetsDir, { recursive: true });
     writeFileSync(join(assetsDir, 'logo.txt'), assetSrc);
     writeFileSync(outputFile, `HBC:${jsSrc}`);
+    return { frameworkId: 'framework' };
   };
 
   function makeRuntime(extraEnv: Record<string, string> = {}): CommandRuntime {

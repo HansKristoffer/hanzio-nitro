@@ -38,6 +38,7 @@ describe('a pull request preview', () => {
   };
   const bundleRunner = async ({ root, outputFile }: { root: string; outputFile: string }) => {
     writeFileSync(outputFile, `HBC:${readFileSync(join(root, 'index.ts'), 'utf8')}`);
+    return { frameworkId: 'framework' };
   };
 
   test('is built without any secret and signed without running its code', async () => {

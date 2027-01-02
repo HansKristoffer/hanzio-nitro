@@ -121,7 +121,10 @@ export interface OtaUpdaterOptions {
 }
 
 export interface OtaUpdater {
-  /** Trigger an OTA check (`force = true` bypasses `recheckIntervalMs`). */
+  /**
+   * Trigger an OTA check (`force = true` bypasses `recheckIntervalMs`). While one is running, every
+   * caller gets the outcome of that one.
+   */
   check(force?: boolean): Promise<OtaCheckOutcome | null>;
   /** Apply the staged update and reload immediately. */
   reload(): void;
@@ -143,7 +146,7 @@ export function createOtaUpdater(options: OtaUpdaterOptions): OtaUpdater {
   const recheckIntervalMs = options.recheckIntervalMs ?? 30_000;
   const now = options.now ?? (() => Date.now());
 
-  let inFlight = false;
+  let inFlight: Promise<OtaCheckOutcome | null> | null = null;
   let lastCheckAt = -Infinity;
   let promptedKey: string | null = null;
   let storeUpdate: OtaStoreUpdateRequirement | null = null;
@@ -158,48 +161,52 @@ export function createOtaUpdater(options: OtaUpdaterOptions): OtaUpdater {
     options.onStoreUpdateChange?.(next);
   };
 
+  const run = async (): Promise<OtaCheckOutcome | null> => {
+    try {
+      const outcome = await checkForOtaUpdate(options.ota, options.onDownloadProgress);
+      if (outcome.kind === 'store-update-required') {
+        setStoreUpdate({ minMajor: outcome.minMajor, storeUrl: outcome.storeUrl });
+        return outcome;
+      }
+      setStoreUpdate(null);
+      if (outcome.kind === 'update-ready') {
+        pendingUpdate = outcome.update;
+        const key = pendingUpdateKey(outcome.update);
+        if (promptedKey !== key) {
+          promptedKey = key;
+          options.onUpdateReady?.(() => options.ota.reload(), outcome.update);
+        }
+      } else if (pendingUpdate && options.ota.getState().stagedTargetSha256 !== pendingUpdateKey(pendingUpdate)) {
+        // Withdrawn. Without a connection it is still staged, and stays ready.
+        pendingUpdate = null;
+        promptedKey = null;
+      }
+      return outcome;
+    } catch (error) {
+      // The next time the app is opened may have a better connection, so that one doesn't wait.
+      lastCheckAt = -Infinity;
+      options.onError?.(error);
+      return null;
+    } finally {
+      inFlight = null;
+    }
+  };
+
   return {
     async check(force = false): Promise<OtaCheckOutcome | null> {
       const state = options.ota.getState();
       if (state.launchStatus === 'disabled' || state.major <= 0) {
         return { kind: 'none' };
       }
+      if (inFlight) return inFlight;
 
       const timestamp = now();
       if (!force && timestamp - lastCheckAt < recheckIntervalMs) {
         return null;
       }
-      if (inFlight) return null;
-
-      inFlight = true;
       lastCheckAt = timestamp;
-      try {
-        const outcome = await checkForOtaUpdate(options.ota, options.onDownloadProgress);
-        if (outcome.kind === 'store-update-required') {
-          setStoreUpdate({
-            minMajor: outcome.minMajor,
-            storeUrl: outcome.storeUrl,
-          });
-          return outcome;
-        }
-        setStoreUpdate(null);
-        if (outcome.kind === 'update-ready') {
-          pendingUpdate = outcome.update;
-          const key = pendingUpdateKey(outcome.update);
-          if (promptedKey !== key) {
-            promptedKey = key;
-            options.onUpdateReady?.(() => options.ota.reload(), outcome.update);
-          }
-        } else if (outcome.kind === 'none') {
-          pendingUpdate = null;
-        }
-        return outcome;
-      } catch (error) {
-        options.onError?.(error);
-        return null;
-      } finally {
-        inFlight = false;
-      }
+      inFlight = run();
+      return inFlight;
     },
 
     reload() {

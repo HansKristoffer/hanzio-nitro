@@ -8,6 +8,9 @@ private let maxFailedLaunches = 5
 /// How long an update is skipped after a download that wasn't the file the signed track names.
 private let rejectedDownloadMs: Int64 = 24 * 60 * 60 * 1000
 
+/// How long an image or font that no update uses stays, so a broken download can go on where it was.
+private let unusedAssetMs: Int64 = 24 * 60 * 60 * 1000
+
 /// A download isn't the file that the signed track names.
 public struct HanzioOtaIntegrityError: LocalizedError {
   public let errorDescription: String?
@@ -47,6 +50,8 @@ public struct HanzioOtaStampedConfig: Codable, Equatable, Sendable {
   public let bootWatchdogMs: Int
   /// The release that is already in this build.
   public let includedRelease: String?
+  /// Names of the images and fonts inside this build, which NitroUI uses before those of an update.
+  public let embeddedAssets: Set<String>?
 
   public init(
     schema: Int = 1,
@@ -61,7 +66,8 @@ public struct HanzioOtaStampedConfig: Codable, Equatable, Sendable {
     publicKeys: [String: String],
     previewPublicKeys: [String: String]? = nil,
     bootWatchdogMs: Int = 10_000,
-    includedRelease: String? = nil
+    includedRelease: String? = nil,
+    embeddedAssets: Set<String>? = nil
   ) {
     self.schema = schema
     self.app = app
@@ -76,6 +82,7 @@ public struct HanzioOtaStampedConfig: Codable, Equatable, Sendable {
     self.previewPublicKeys = previewPublicKeys
     self.bootWatchdogMs = bootWatchdogMs
     self.includedRelease = includedRelease
+    self.embeddedAssets = embeddedAssets
   }
 }
 
@@ -317,12 +324,15 @@ public struct HanzioOtaPatchRecord: Equatable, Sendable {
   public let sha256: String
   public let size: Int
   public let url: String
+  /// The patch itself, when the signed track already has it.
+  public let data: Data?
 
-  public init(fromSha256: String, sha256: String, size: Int, url: String) {
+  public init(fromSha256: String, sha256: String, size: Int, url: String, data: Data? = nil) {
     self.fromSha256 = fromSha256
     self.sha256 = sha256
     self.size = size
     self.url = url
+    self.data = data
   }
 }
 
@@ -369,6 +379,7 @@ public final class HanzioOtaStore {
   /// Updates that are downloading. Nothing on disk names their files yet, so cleaning up asks here.
   private var downloads: [HanzioOtaVerifiedReleaseRecord] = []
   private var verifiedReleasesBySha: [String: HanzioOtaVerifiedReleaseRecord] = [:]
+  private var embeddedBundleURL: URL?
 
   public static func isValidChannel(_ channel: String) -> Bool {
     guard !channel.isEmpty, channel.count <= 64 else { return false }
@@ -438,6 +449,13 @@ public final class HanzioOtaStore {
       persistLocked()
     }
     reconcileBinaryIdentityLocked(config: config)
+  }
+
+  /// The bundle inside the app, which patches can start from too.
+  public func setEmbeddedBundle(_ url: URL) {
+    lock.lock()
+    defer { lock.unlock() }
+    embeddedBundleURL = url
   }
 
   public var stateFileURL: URL {
@@ -713,26 +731,26 @@ public final class HanzioOtaStore {
     lock.lock()
     defer { lock.unlock() }
     guard config != nil, !stateLoadUnreadable else { return }
-    if revision > state.lastVerifiedPolicyRevision {
-      state.lastVerifiedPolicyRevision = revision
-    }
+    let before = state
+    state.lastVerifiedPolicyRevision = max(revision, state.lastVerifiedPolicyRevision)
     state.cachedMinMajor = minMajor ?? 0
     state.cachedStoreUrl = storeUrl
-    persistLocked()
+    // Most checks find nothing new, and a write makes the app wait.
+    if state != before { persistLocked() }
   }
 
   public func recordVerifiedTrack(revision: Int, releases: [HanzioOtaVerifiedReleaseRecord]) {
     lock.lock()
     defer { lock.unlock() }
     guard config != nil, !stateLoadUnreadable else { return }
-    if revision > state.lastVerifiedTrackRevision {
-      state.lastVerifiedTrackRevision = revision
-    }
     verifiedReleasesBySha.removeAll()
     for rel in releases {
       verifiedReleasesBySha[rel.sha256] = rel
     }
-    persistLocked()
+    if revision > state.lastVerifiedTrackRevision {
+      state.lastVerifiedTrackRevision = revision
+      persistLocked()
+    }
   }
 
   public func verifiedRelease(forSha256 sha256: String) -> HanzioOtaVerifiedReleaseRecord? {
@@ -795,10 +813,19 @@ public final class HanzioOtaStore {
     return data
   }
 
-  /// A patch for an update that this phone still has, with the bytes it applies to.
+  /// The smallest patch for a bundle that this phone has, with the bytes it applies to.
   public func findPatchBase(for release: HanzioOtaVerifiedReleaseRecord) -> (patch: HanzioOtaPatchRecord, base: Data)? {
-    for patch in release.patches where patch.size < release.size {
-      if let base = readBundle(sha256: patch.fromSha256) { return (patch, base) }
+    let patches = release.patches.filter { $0.size < release.size }.sorted { $0.size < $1.size }
+    guard !patches.isEmpty else { return nil }
+    lock.lock()
+    let embeddedURL = embeddedBundleURL
+    lock.unlock()
+    let embedded = embeddedURL.flatMap { try? Data(contentsOf: $0) }
+    let embeddedSha256 = embedded.map { HanzioOtaCrypto.sha256Hex($0) }
+    for patch in patches {
+      if let base = patch.fromSha256 == embeddedSha256 ? embedded : readBundle(sha256: patch.fromSha256) {
+        return (patch, base)
+      }
     }
     return nil
   }
@@ -862,16 +889,16 @@ public final class HanzioOtaStore {
     guard HanzioOtaCrypto.sha256Hex(data) == sha256 else {
       throw HanzioOtaIntegrityError("Downloaded OTA asset SHA-256 mismatch")
     }
-    lock.lock()
-    defer { lock.unlock() }
     guard config != nil, !stateLoadUnreadable else { return }
-    ensureNoBackupDirectory()
     let dir = assetsDirectoryURL
     try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
     let tempURL = dir.appendingPathComponent(".tmp-\(UUID().uuidString)")
     let finalURL = assetFileURL(sha256: sha256)
     defer { try? fileManager.removeItem(at: tempURL) }
-    try data.write(to: tempURL, options: [.atomic])
+    // Writing takes a while, and the app needs the lock too.
+    try data.write(to: tempURL)
+    lock.lock()
+    defer { lock.unlock() }
     if fileManager.fileExists(atPath: finalURL.path) {
       try fileManager.removeItem(at: finalURL)
     }
@@ -1195,7 +1222,9 @@ public final class HanzioOtaStore {
       }
     }
     for file in assetFiles where !referenced.contains(file.lastPathComponent) {
-      try? fileManager.removeItem(at: file)
+      let modified = (try? fileManager.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
+      let age = now() - Int64((modified ?? .distantPast).timeIntervalSince1970 * 1000)
+      if !(0..<unusedAssetMs).contains(age) { try? fileManager.removeItem(at: file) }
     }
   }
 

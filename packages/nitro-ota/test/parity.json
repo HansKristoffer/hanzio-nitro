@@ -18,7 +18,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -29,7 +28,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -40,7 +38,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -69,7 +66,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -80,7 +76,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -91,7 +86,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -120,7 +114,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -131,7 +124,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -142,7 +134,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -173,7 +164,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -184,7 +174,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -195,7 +184,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -226,7 +214,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -237,7 +224,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -300,7 +286,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -311,7 +296,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -322,7 +306,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -351,7 +334,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -362,7 +344,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -373,7 +354,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -402,7 +382,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -413,7 +392,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -424,7 +402,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -466,7 +443,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z",
       "rollout": 0
@@ -478,7 +454,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -507,7 +482,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z",
       "rollout": 0
@@ -519,7 +493,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -548,7 +521,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -559,7 +531,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -570,7 +541,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -599,7 +569,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -610,7 +579,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -621,7 +589,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -650,7 +617,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -661,7 +627,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -672,7 +637,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -701,7 +665,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -712,7 +675,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -741,7 +703,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -752,7 +713,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -763,7 +723,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -792,7 +751,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -803,7 +761,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -814,7 +771,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -843,7 +799,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -854,7 +809,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -865,7 +819,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -894,7 +847,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -905,7 +857,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -916,7 +867,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -945,7 +895,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -956,7 +905,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      },
@@ -967,7 +915,6 @@
       "gitSha": "1111111111111111111111111111111111111111",
       "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
       "size": 100,
-      "url": "https://ota.example.com/1",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -996,7 +943,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z",
       "rollout": 50
@@ -1008,7 +954,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -1037,7 +982,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z",
       "rollout": 50
@@ -1049,7 +993,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -1078,7 +1021,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z",
       "rollout": 50
@@ -1090,7 +1032,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -1119,7 +1060,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z",
       "rollout": 50
@@ -1131,7 +1071,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -1160,7 +1099,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z",
       "rollout": 50
@@ -1172,7 +1110,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -1201,7 +1138,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z",
       "rollout": 50
@@ -1213,7 +1149,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -1242,7 +1177,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z",
       "rollout": 50
@@ -1254,7 +1188,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -1283,7 +1216,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z",
       "rollout": 50
@@ -1295,7 +1227,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -1324,7 +1255,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z",
       "rollout": 50
@@ -1336,7 +1266,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -1365,7 +1294,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z",
       "rollout": 50
@@ -1377,7 +1305,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -1406,7 +1333,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z",
       "rollout": 50
@@ -1418,7 +1344,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -1447,7 +1372,6 @@
       "gitSha": "3333333333333333333333333333333333333333",
       "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
       "size": 100,
-      "url": "https://ota.example.com/3",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z",
       "rollout": 50
@@ -1459,7 +1383,6 @@
       "gitSha": "2222222222222222222222222222222222222222",
       "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
       "size": 100,
-      "url": "https://ota.example.com/2",
       "mandatory": false,
       "publishedAt": "2027-01-01T00:00:00Z"
      }
@@ -1471,6 +1394,110 @@
    "expected": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440"
   }
  ],
+ "files": {
+  "baseUrl": "https://ota.example.com/",
+  "embeddedAssets": [
+   "icon"
+  ],
+  "track": {
+   "app": "demo",
+   "platform": "ios",
+   "channel": "pr-7",
+   "assets": [
+    {
+     "kind": "image",
+     "name": "logo",
+     "scale": 2,
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "size": 10
+    },
+    {
+     "kind": "font",
+     "name": "inter",
+     "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "size": 20
+    },
+    {
+     "kind": "image",
+     "name": "icon",
+     "scale": 1,
+     "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "size": 5
+    }
+   ],
+   "releases": [
+    {
+     "version": "1.2",
+     "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+     "size": 200,
+     "assets": [
+      1,
+      2,
+      0
+     ],
+     "patches": [
+      {
+       "fromSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+       "size": 3,
+       "data": "AQID"
+      },
+      {
+       "fromSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+       "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+       "size": 30
+      }
+     ]
+    },
+    {
+     "version": "1.1",
+     "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+     "size": 100,
+     "assets": [
+      0
+     ]
+    },
+    {
+     "version": "1.0",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "size": 50
+    }
+   ]
+  },
+  "expected": [
+   {
+    "version": "1.2",
+    "url": "https://ota.example.com/demo/ios/pr-7/bundles/2222222222222222222222222222222222222222222222222222222222222222.bin",
+    "assets": [
+     "https://ota.example.com/demo/ios/pr-7/assets/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.bin",
+     "https://ota.example.com/demo/ios/pr-7/assets/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bin"
+    ],
+    "patches": [
+     {
+      "url": "https://ota.example.com/demo/ios/pr-7/patches/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.bin",
+      "data": "AQID"
+     },
+     {
+      "url": "https://ota.example.com/demo/ios/pr-7/patches/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.bin"
+     }
+    ]
+   },
+   {
+    "version": "1.1",
+    "url": "https://ota.example.com/demo/ios/pr-7/bundles/1111111111111111111111111111111111111111111111111111111111111111.bin",
+    "assets": [
+     "https://ota.example.com/demo/ios/pr-7/assets/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bin"
+    ],
+    "patches": []
+   },
+   {
+    "version": "1.0",
+    "url": "https://ota.example.com/demo/ios/pr-7/bundles/0000000000000000000000000000000000000000000000000000000000000000.bin",
+    "assets": [],
+    "patches": []
+   }
+  ]
+ },
  "patches": [
   {
    "name": "changed bytes",

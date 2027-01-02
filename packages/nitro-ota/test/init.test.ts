@@ -97,6 +97,7 @@ describe('nitro-ota init & manifest error reporting', () => {
 
     const stubBundleRunner = async ({ outputFile }: { outputFile: string }) => {
       writeFileSync(outputFile, 'stub-hbc');
+      return { frameworkId: 'framework' };
     };
 
     try {

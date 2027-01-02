@@ -569,6 +569,7 @@ class HanzioOtaCoreTest {
         "allowDevMenu":false,"publicKeys":{"k1":"pub"},"bootWatchdogMs":10000}""",
     )
     assertEquals("abc", config(""""includedRelease":"abc",""")?.includedRelease)
+    assertEquals(setOf("logo"), config(""""embeddedAssets":["logo"],""")?.embeddedAssets)
 
     // The first build of a major has nothing to include.
     val first = config("")
@@ -625,7 +626,8 @@ class HanzioOtaCoreTest {
       store.clearStagedTarget()
 
       assertTrue(store.triggerRollback(onlyIfUnconfirmed = true, reason = "  Render exploded  "))
-      val reopened = HanzioOtaStore(dir, cfg)
+      // Two days later, when nobody waits for these files anymore.
+      val reopened = HanzioOtaStore(dir, cfg, now = { System.currentTimeMillis() + 2 * 24 * 60 * 60 * 1000L })
       assertEquals("Render exploded", reopened.currentSnapshot().state.rolledBackReason)
 
       val bundle2 = "bundle-1.2".toByteArray()

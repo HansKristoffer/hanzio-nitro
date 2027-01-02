@@ -12,7 +12,7 @@ Self-hosted, ECDSA P-256 (`ES256`) signed Over-The-Air (OTA) updates for NitroUI
 - **Forced store upgrades (`minMajor`):** raise `policy.{ios,android}.minMajor` in `ota.json` on `main` (e.g. `minMajor: 2`) to block all `1.x` binaries and send them to the App Store / Google Play (persisted offline in `state.json`).
 - **Crash & render-error safety:** pre-evaluation rollback (`evaluatingInProgress` marker + foreground-only boot threshold `2`), rollback of a release that used to work after five failed launches in a row, rollback on an uncaught error at startup, foreground watchdog (`bootWatchdogMs`, paused when backgrounded), single-retry mount recovery on both iOS and Android, and content-addressed (`sha256`) storage in a no-backup directory.
 - **Fixes reach an app that keeps crashing:** if the app dies within 30 seconds of starting, the next launch looks for an update in native code, next to the app's own check. After three such crashes in a row, the app waits up to four seconds for that update before it starts.
-- **Small downloads:** with `ota.enabled`, updates leave out React and NitroUI ([below](#small-updates)). Phones on one of the last three updates download only a patch.
+- **Fast updates:** an update has only your own code and the images and fonts that changed, and most phones download just a patch ([below](#what-makes-updates-fast)).
 
 ## 1. One-time storage & keygen setup
 
@@ -84,29 +84,21 @@ Run `doctor` from your app folder to verify the whole setup before cutting a sto
 bunx --no-install @hanskristoffer/nitro-ota doctor
 ```
 
-### Small updates
+`init` also sets `"ota": { "enabled": true }` in `app.json`, and every command that bundles your app needs it. It is NitroUI's own switch for store builds that take updates, so this package can't turn it on from outside.
 
-`init` turns this on in `app.json`. In an app that you set up with an older version, add it yourself:
+### What makes updates fast
 
-```json
-{ "ota": { "enabled": true } }
-```
+You don't have to set up any of this:
 
-React and NitroUI then stay in the store build, and an update only has your own code. In a small test app that took the download from 191 KB to 5 KB. It changes the native fingerprint, so it needs a new store build (the next Major). A new NitroUI or React version needs one too.
+- **Only your code.** React and NitroUI stay in the store build. In a small test app that took an update from 191 KB to 5 KB. A new NitroUI or React version needs a new store build (the next Major).
+- **Only what changed.** `publish` makes patches from the last three updates and from the bundle inside the store build, and `rollback` makes them too. A patch of up to 2 KB comes with the check itself, so there is nothing left to download. A phone that can't use a patch downloads the whole update.
+- **No image twice.** `stamp` writes down which images and fonts the store build has, and phones only download new ones, up to six files at a time.
+- **An early start.** The check starts together with the app, so the answer is usually there by the time `useOtaUpdates` asks. Everything after it uses the same connection.
+- **Servers nearby.** Files end in `.bin`, which Cloudflare caches without a cache rule. The signed `.json` lists are not cached there, so phones see a new update right away. If you add a rule that caches them, they can be a minute old.
 
-It also gives you source maps, which turn the stack trace of an update back into your code. `publish --source-map-dir <dir>` writes `<platform>-<version>-<sha>.hbc.map` there. They contain your source code, so they never go to the bucket. The release workflow saves them as an artifact of the run.
+PR previews have no patches.
 
-Patches need no setup. `publish` makes one from each of the last three updates, and a phone that can't use one downloads the whole update. The first update after a store install is always a whole one, and so are PR previews.
-
-### Upgrading from 0.10
-
-- `getState()` has a new field, `lastInstall`. Add `lastInstall: null` where your tests build an `OtaState` themselves.
-- `prune` keeps unused files that are less than 24 hours old. Pass `--min-age-hours 0` for the old behaviour.
-- Ship a new store build. Everything on the phone, such as patches and the check after a crash, is native code.
-
-### Upgrading from 0.2
-
-That version patched NitroUI 0.4.0. Delete `patches/nitro-ui-runtime@0.4.0.patch` and its `patchedDependencies` entry, remove every `HanzioOtaBoot` line from `AppDelegate.swift` and `MainActivity.kt`, update NitroUI, run `nitro-ui prepare` again, and ship a new native build.
+`publish --source-map-dir <dir>` writes `<platform>-<version>-<sha>.hbc.map`, which turns the stack trace of an update back into your code. Source maps contain your source code, so they never go to the bucket. The release workflow saves them as an artifact of the run.
 
 ## 3. App boot, PostHog telemetry & update check
 
@@ -144,9 +136,11 @@ const versionLabel = `MyApp v2.0${formatOtaVersionSuffix(getOta().getState())}`;
 
 ### Downloads
 
-`onDownloadProgress` in `useOtaUpdates` and `createOtaUpdater` gets `{ downloadedBytes, totalBytes }` while an update downloads. The total grows when a patch doesn't work and the phone needs the whole update after all.
+`onDownloadProgress` in `useOtaUpdates` and `createOtaUpdater` gets `{ downloadedBytes, totalBytes }` while an update downloads. The total grows when a patch doesn't work and the phone needs the whole update after all. An update that came with the check has no progress.
 
 `getState().lastInstall` tells how the last download went, also after a restart: `outcome` (`staged` or `failed`), `method` (`patch`, `full` or `assets`), `downloadedBytes`, `durationMs`, `error`, and `afterCrash` when the native check did it. It is handy in the `ota_boot` event.
+
+After a download that broke off, the next one goes on with the files that are already there.
 
 A download that isn't the signed file is skipped for 24 hours, so a broken file in the bucket doesn't cost every phone a download per check.
 
@@ -195,6 +189,7 @@ Give the `ota-preview` environment the `OTA_R2_*` secrets and `OTA_PREVIEW_SIGNI
 ## Runbooks
 
 - **Hotfixing `1.x` after `2.0` ships (`1.0 -> 1.1 -> 2.0 -> 2.1 -> 1.2`):** Branch `release/1.x` from the live `1.1` commit, apply your JS fix, and push. `nitro-release.yml` runs `--ota-only`, resolves `fp_1` → Major `1`, verifies `1.1` is an ancestor of `HEAD`, and publishes `1.2` without touching `2.0` (`fp_2`) or `policy.json`.
+- **Forcing everyone to reload:** `publish --mandatory` reloads the app as soon as the update is there. A phone that missed it also reloads for the update after it, even if that one isn't mandatory.
 - **Sunsetting `1.x`:** Set `policy.ios.minMajor = 2` (and Android) in `ota.json` on `main`. `sync-policy` updates `policy.json` in seconds; all `1.x` devices show the blocking store-update screen (persisted across airplane mode).
 - **Rolling out slowly:** `publish --rollout 10` gives the update to 10% of phones. To reach more, run the same command on the same commit with a higher number (keep `--mandatory` if you used it). A lower number, even `0`, only affects phones that don't have the update yet. `rollback` removes it from every phone.
 - **Rolling back:** Run `rollback`, or start `nitro-release.yml` by hand with that operation. Then revert the broken commit on `main`, or your next update or store build brings it back. Phones go back one update, even from a newer store build, because that can contain the broken code. With no earlier update they run their store build, even a broken one.

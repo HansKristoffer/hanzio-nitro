@@ -91,9 +91,9 @@ export async function doctorCommand(options: DoctorOptions): Promise<DoctorResul
       } else {
         checks.push({
           id: 'small-updates',
-          status: 'warn',
-          message: 'Every update carries all of React and NitroUI, and has no source map',
-          hint: 'Set "ota": { "enabled": true } in app.json. It needs a new store build (a new Major).',
+          status: 'error',
+          message: 'app.json is missing "ota": { "enabled": true }, so NitroUI makes a store build that takes no updates',
+          hint: 'Add it and ship a new store build.',
         });
       }
     } catch (err) {

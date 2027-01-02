@@ -8,13 +8,15 @@ import type {
   OtaMajorsPayload,
   OtaPlatform,
   OtaPolicyPayload,
+  OtaRelease,
+  OtaReleaseAsset,
   OtaSignedEnvelope,
   OtaTrackPayload,
 } from '../core/types';
 import { devIndexKey, majorsKey, policyKey, trackKey } from './config';
 import type { BundleRunner } from './fingerprint';
 import type { PatchMaker } from './patches';
-import { createStorageFromEnv, hasStorageCredentials, PublicReadStorage, type OtaStorage } from './r2';
+import { createStorageFromEnv, hasStorageCredentials, PublicReadStorage, type OtaStorage, type S3PutOptions } from './r2';
 
 export interface CommandRuntime {
   storage?: OtaStorage;
@@ -43,7 +45,7 @@ export function parseEnvelopeJson(bytes: Uint8Array): OtaSignedEnvelope {
   return JSON.parse(new TextDecoder().decode(bytes)) as OtaSignedEnvelope;
 }
 
-export function trustedTrackKeysForChannel(
+function trustedTrackKeysForChannel(
   config: OtaAppConfig,
   channel: string,
   allowPreviewKeys: boolean,
@@ -90,6 +92,65 @@ export async function readVerifiedPolicy(
   return { payload, etag: obj.etag };
 }
 
+/** A track as the commands use it, where every release has its own images and fonts. */
+export type OtaTrack = Omit<OtaTrackPayload, 'assets' | 'releases'> & { releases: OtaRelease[] };
+
+/** Lists every image and font once. An app with many images would repeat them for ten releases. */
+function packTrack(track: OtaTrack): OtaTrackPayload {
+  const positions = new Map<string, number>();
+  const assets: OtaReleaseAsset[] = [];
+  const position = (asset: OtaReleaseAsset) => {
+    const id = [asset.kind, asset.name, asset.scale, asset.sha256].join();
+    const known = positions.get(id);
+    if (known !== undefined) return known;
+    positions.set(id, assets.length);
+    return assets.push(asset) - 1;
+  };
+  const releases = track.releases.map(({ assets: own, ...release }) => ({
+    ...release,
+    ...(own ? { assets: own.map(position) } : {}),
+  }));
+  return { ...track, releases, ...(assets.length > 0 ? { assets } : {}) };
+}
+
+/** Checks the signature of a track file and returns what is in it. */
+export function verifyTrack(
+  body: Uint8Array,
+  config: OtaAppConfig,
+  platform: OtaPlatform,
+  channel: string,
+  options: { allowPreviewKeys: boolean; fingerprint?: string },
+): OtaTrack {
+  const { assets = [], ...track } = verifyEnvelope<OtaTrackPayload>(parseEnvelopeJson(body), {
+    expectedKind: 'track',
+    trustedPublicKeys: trustedTrackKeysForChannel(config, channel, options.allowPreviewKeys),
+    expectedApp: config.app,
+    expectedPlatform: platform,
+    expectedChannel: channel,
+    expectedFingerprint: options.fingerprint,
+  });
+  const releases = track.releases.map(({ assets: own, ...release }) => ({
+    ...release,
+    ...(own ? { assets: own.map((position) => assets[position]!) } : {}),
+  }));
+  return { ...track, releases };
+}
+
+/** Signs and saves a track, unless another command changed it since `etag` was read. */
+export async function writeTrack(
+  storage: OtaStorage,
+  track: OtaTrack,
+  signingKeys: readonly SigningKeyEntry[],
+  condition: Pick<S3PutOptions, 'ifMatch' | 'ifNoneMatch'>,
+): Promise<void> {
+  const envelope = signEnvelope(packTrack(track), signingKeys);
+  await storage.putObject(trackKey(track.app, track.platform, track.channel, track.fingerprint), JSON.stringify(envelope), {
+    contentType: 'application/json',
+    cacheControl: 'public, max-age=60',
+    ...condition,
+  });
+}
+
 export async function readVerifiedTrack(
   storage: OtaStorage,
   config: OtaAppConfig,
@@ -97,18 +158,11 @@ export async function readVerifiedTrack(
   channel: string,
   fingerprint: string,
   allowPreviewKeys: boolean,
-): Promise<{ payload: OtaTrackPayload; etag: string | null } | null> {
+): Promise<{ payload: OtaTrack; etag: string | null } | null> {
   const key = trackKey(config.app, platform, channel, fingerprint);
   const obj = await storage.getObject(key);
   if (!obj) return null;
-  const payload = verifyEnvelope<OtaTrackPayload>(parseEnvelopeJson(obj.body), {
-    expectedKind: 'track',
-    trustedPublicKeys: trustedTrackKeysForChannel(config, channel, allowPreviewKeys),
-    expectedApp: config.app,
-    expectedPlatform: platform,
-    expectedChannel: channel,
-    expectedFingerprint: fingerprint,
-  });
+  const payload = verifyTrack(obj.body, config, platform, channel, { allowPreviewKeys, fingerprint });
   return { payload, etag: obj.etag };
 }
 
@@ -146,13 +200,9 @@ export async function regenerateDevIndexNonFatal(
       const obj = await storage.getObject(key);
       if (!obj) continue;
       try {
-        const track = verifyEnvelope<OtaTrackPayload>(parseEnvelopeJson(obj.body), {
-          expectedKind: 'track',
-          trustedPublicKeys: trustedTrackKeysForChannel(config, pathChannel!, true),
-          expectedApp: config.app,
-          expectedPlatform: platform,
-          expectedChannel: pathChannel!,
-          expectedFingerprint: pathFingerprint!,
+        const track = verifyTrack(obj.body, config, platform, pathChannel!, {
+          allowPreviewKeys: true,
+          fingerprint: pathFingerprint!,
         });
         entries.push({
           channel: track.channel,

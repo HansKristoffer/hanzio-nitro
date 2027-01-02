@@ -7,6 +7,7 @@ import {
   formatReleaseVersion,
   isReleaseEligibleForRollout,
   nextRevision,
+  releaseId,
   selectOtaAction,
   type SelectionInput,
 } from '../src/core/selection';
@@ -330,7 +331,6 @@ describe('revision, version formatting, rollout bucketing & selection', () => {
     gitSha: `git${minor}`,
     sha256: `sha1${minor}`,
     size: 1,
-    url: `https://ota.example.com/1${minor}`,
     mandatory: false,
     publishedAt: '',
     ...options,
@@ -367,5 +367,22 @@ describe('revision, version formatting, rollout bucketing & selection', () => {
     expect(tell({ activeSha256: 'sha14' }, [release(5), paused, release(3)])).toBe('ota-available 1.5');
     expect(tell({ activeSha256: 'sha14' }, [release(3)])).toBe('ota-available 1.3');
     expect(tell({ activeSha256: 'sha14' }, [])).toBe('revert-to-embedded');
+  });
+
+  test('a mandatory update stays mandatory for phones that skip it', () => {
+    const fix = release(4, { mandatory: true });
+    const reloads = (state: Partial<SelectionInput>, releases = [release(5), fix, release(3)]) => {
+      const result = selectOtaAction({ ...phone, ...state, track: { major: 1, releases, lastMinor: 5 } });
+      return result.status === 'ota-available' && result.release.mandatory;
+    };
+    expect(reloads({ activeSha256: 'sha13' })).toBe(true);
+    expect(reloads({})).toBe(true);
+    // These have it, or never get it.
+    expect(reloads({ activeSha256: 'sha14' })).toBe(false);
+    expect(reloads({ includedRelease: releaseId(fix) })).toBe(false);
+    expect(reloads({ activeSha256: 'sha13', blacklistedSha256s: ['sha14'] })).toBe(false);
+    expect(reloads({ activeSha256: 'sha13' }, [release(5), { ...fix, rollout: 0 }, release(3)])).toBe(false);
+    // After a rollback, this phone had the older ones before.
+    expect(reloads({ activeSha256: 'gone' }, [release(4), { ...release(3), mandatory: true }])).toBe(false);
   });
 });

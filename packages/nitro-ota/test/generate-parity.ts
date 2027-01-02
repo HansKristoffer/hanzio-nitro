@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { assetKey, bundleKey, patchKey } from '../src/cli/config';
 import { sha256Hex } from '../src/core/crypto';
 import { OTA_EMBEDDED_TARGET, type OtaCheckResult } from '../src/core/types';
 import { releaseId, selectOtaAction, type SelectionInput } from '../src/core/selection';
@@ -15,7 +16,6 @@ const release = (minor: number, rollout?: number) => ({
   gitSha: String(minor).repeat(40),
   sha256: sha(`1.${minor}`),
   size: 100,
-  url: `https://ota.example.com/${minor}`,
   mandatory: false,
   publishedAt: '2027-01-01T00:00:00Z',
   ...(rollout === undefined ? {} : { rollout }),
@@ -98,6 +98,53 @@ export const selection = Object.entries(cases).map(([name, overrides]) => {
   return { name, major: 1, ...input, expected };
 });
 
+const hash = (digit: string) => digit.repeat(64);
+const url = (key: string) => `https://ota.example.com/${key}`;
+/** A signed list as phones get it, and the files they have to find from it. */
+export const files = {
+  baseUrl: 'https://ota.example.com/',
+  embeddedAssets: ['icon'],
+  track: {
+    app: 'demo',
+    platform: 'ios',
+    channel: 'pr-7',
+    assets: [
+      { kind: 'image', name: 'logo', scale: 2, sha256: hash('a'), size: 10 },
+      { kind: 'font', name: 'inter', sha256: hash('b'), size: 20 },
+      { kind: 'image', name: 'icon', scale: 1, sha256: hash('e'), size: 5 },
+    ],
+    releases: [
+      {
+        version: '1.2',
+        sha256: hash('2'),
+        size: 200,
+        assets: [1, 2, 0],
+        patches: [{ fromSha256: hash('1'), sha256: hash('c'), size: 3, data: 'AQID' }, { fromSha256: hash('0'), sha256: hash('d'), size: 30 }],
+      },
+      { version: '1.1', sha256: hash('1'), size: 100, assets: [0] },
+      { version: '1.0', sha256: hash('0'), size: 50 },
+    ],
+  },
+  expected: [
+    {
+      version: '1.2',
+      url: url(bundleKey('demo', 'ios', 'pr-7', hash('2'))),
+      assets: [url(assetKey('demo', 'ios', 'pr-7', hash('b'))), url(assetKey('demo', 'ios', 'pr-7', hash('a')))],
+      patches: [
+        { url: url(patchKey('demo', 'ios', 'pr-7', hash('c'))), data: 'AQID' },
+        { url: url(patchKey('demo', 'ios', 'pr-7', hash('d'))) },
+      ],
+    },
+    {
+      version: '1.1',
+      url: url(bundleKey('demo', 'ios', 'pr-7', hash('1'))),
+      assets: [url(assetKey('demo', 'ios', 'pr-7', hash('a')))],
+      patches: [],
+    },
+    { version: '1.0', url: url(bundleKey('demo', 'ios', 'pr-7', hash('0'))), assets: [], patches: [] },
+  ],
+};
+
 // Repeatable bytes that don't compress to nothing.
 const noise = (length: number, seed: number) =>
   Uint8Array.from({ length }, (_, i) => (Math.imul(i + seed, 2654435761) >>> 13) & 0xff);
@@ -123,5 +170,5 @@ async function patches() {
 }
 
 if (import.meta.main) {
-  writeFileSync(join(import.meta.dir, 'parity.json'), `${JSON.stringify({ selection, patches: await patches() }, null, 1)}\n`);
+  writeFileSync(join(import.meta.dir, 'parity.json'), `${JSON.stringify({ selection, files, patches: await patches() }, null, 1)}\n`);
 }

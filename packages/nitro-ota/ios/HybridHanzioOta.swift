@@ -51,7 +51,7 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
 
   func fetchVerifiedManifests() throws -> any Promise<NativeVerifiedFetch> {
     .async {
-      let fetched = await Self.client().fetchManifests()
+      let fetched = await HanzioOtaBoot.client.fetchManifests()
       return NativeVerifiedFetch(
         policyJson: fetched.policyJson,
         trackJson: fetched.trackJson,
@@ -69,7 +69,7 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
       guard let release = HanzioOtaBoot.store.verifiedRelease(forSha256: sha256) else {
         throw RuntimeError("Release \(sha256) was not present in the last natively verified track.")
       }
-      try await Self.client().install(release, onProgress: { downloaded, total in
+      try await HanzioOtaBoot.client.install(release, onProgress: { downloaded, total in
         onProgress.callAndForget(Double(downloaded), Double(total))
       })
       return true
@@ -97,7 +97,7 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
   func fetchDevIndex() throws -> any Promise<String> {
     .async {
       _ = try Self.requireDevMenu()
-      return try await Self.client().fetchDevIndex()
+      return try await HanzioOtaBoot.client.fetchDevIndex()
     }
   }
 
@@ -114,8 +114,9 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
         store.stageRevertToEmbedded()
       } else {
         // The phone changes channel only once the update from there is complete.
-        let verified = try await Self.client().fetchTrack(channel: channel)
-        let releases = HanzioOtaUpdateClient.parseReleases(from: verified.jsonObject)
+        let verified = try await HanzioOtaBoot.client.fetchTrack(channel: channel)
+        guard let config = store.config else { return false }
+        let releases = HanzioOtaUpdateClient.parseReleases(from: verified.jsonObject, config: config)
         let selected = pinValue == nil ? releases.first : releases.first { $0.sha256 == pinValue }
         if let pinValue, selected == nil {
           throw RuntimeError("Pinned release \(pinValue) was not found on channel \(channel).")
@@ -125,7 +126,7 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
           store.recordVerifiedTrack(revision: verified.revision, releases: releases)
         }
         if let selected {
-          try await Self.client().install(selected, onVerified: switchChannel)
+          try await HanzioOtaBoot.client.install(selected, onVerified: switchChannel)
         } else {
           try switchChannel()
           store.stageRevertToEmbedded()
@@ -143,10 +144,6 @@ final class HybridHanzioOta: HybridHanzioOtaSpec {
       _ = HanzioOtaBoot.store.promoteStagedForReload()
       HanzioOtaBoot.requestReload()
     }
-  }
-
-  private static func client() -> HanzioOtaUpdateClient {
-    HanzioOtaUpdateClient(store: HanzioOtaBoot.store)
   }
 
   private static func requireDevMenu() throws -> HanzioOtaStore {

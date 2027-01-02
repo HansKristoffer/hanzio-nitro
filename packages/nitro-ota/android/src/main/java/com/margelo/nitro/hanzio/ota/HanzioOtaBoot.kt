@@ -39,6 +39,8 @@ internal object HanzioOtaBoot : OTABundleProvider {
   private val lock = Any()
   private val mainHandler = Handler(Looper.getMainLooper())
   @Volatile private var _store: HanzioOtaStore? = null
+  private lateinit var appContext: Context
+  internal val client by lazy { HanzioOtaUpdateClient(requireStore()) }
   private var watchdogRunnable: Runnable? = null
   private var watchdogRemainingMs: Long = 0L
   private var watchdogStartedAtMs: Long = 0L
@@ -58,6 +60,7 @@ internal object HanzioOtaBoot : OTABundleProvider {
     synchronized(lock) {
       _store?.let { return it }
       val appCtx = context.applicationContext
+      appContext = appCtx
       val isDebug = (appCtx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
       val config = if (isDebug) null else loadStampedConfig(appCtx)
       val baseDir = File(appCtx.noBackupFilesDir, "hanzio-ota")
@@ -73,6 +76,9 @@ internal object HanzioOtaBoot : OTABundleProvider {
   override fun resolveBundle(embeddedAssetName: String): OTABundleDescriptor? {
     cancelWatchdog()
     val store = requireStore()
+    store.embeddedBundle = { appContext.assets.open(embeddedAssetName).use { it.readBytes() } }
+    // By the time JavaScript asks for updates, the answer is here.
+    client.checkEarly()
     // Starting the bundle blocks the main thread, so this only runs if it didn't take the app down.
     mainHandler.post { store.markEvaluationSucceeded() }
     recoverAfterCrash(store)
@@ -92,7 +98,7 @@ internal object HanzioOtaBoot : OTABundleProvider {
     val done = CountDownLatch(1)
     thread(name = "hanzio-ota-recovery", isDaemon = true) {
       try {
-        HanzioOtaUpdateClient(store).recover()
+        client.recover()
       } catch (_: Exception) {
         // The next launch tries again.
       } finally {
