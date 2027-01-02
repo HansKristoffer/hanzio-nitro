@@ -5,6 +5,33 @@ public let hanzioOtaEmbeddedTarget = "__embedded__"
 /// Launches in a row that a bundle which used to work may fail before it is rolled back.
 private let maxFailedLaunches = 5
 
+/// How long an update is skipped after a download that wasn't the file the signed track names.
+private let rejectedDownloadMs: Int64 = 24 * 60 * 60 * 1000
+
+/// A download isn't the file that the signed track names.
+public struct HanzioOtaIntegrityError: LocalizedError {
+  public let errorDescription: String?
+
+  init(_ message: String) {
+    errorDescription = message
+  }
+}
+
+/// How the last download of an update went.
+public struct HanzioOtaInstallReport: Codable, Equatable, Sendable {
+  public let sha256: String
+  public let version: String
+  /// "staged" or "failed".
+  public let outcome: String
+  /// "patch", "full", or "assets" when only images and fonts were missing.
+  public let method: String
+  public let afterCrash: Bool
+  public let downloadedBytes: Int64
+  public let durationMs: Int64
+  public let finishedAtMs: Int64
+  public let error: String?
+}
+
 public struct HanzioOtaStampedConfig: Codable, Equatable, Sendable {
   public let schema: Int
   public let app: String
@@ -77,6 +104,13 @@ public struct HanzioOtaPersistedState: Codable, Equatable, Sendable {
   public var cachedStoreUrl: String?
   public var channelOverride: String?
   public var pinnedSha256: String?
+  /// The app is starting, or has been on screen for less than half a minute.
+  public var sessionOpen: Bool = false
+  /// Processes in a row that died while `sessionOpen`.
+  public var earlyCrashes: Int = 0
+  /// When each update was rejected, in ms since 1970.
+  public var rejectedDownloads: [String: Int64] = [:]
+  public var lastInstall: HanzioOtaInstallReport?
 
   public static func initial(fingerprint: String, buildId: String) -> HanzioOtaPersistedState {
     HanzioOtaPersistedState(
@@ -178,6 +212,10 @@ public struct HanzioOtaPersistedState: Codable, Equatable, Sendable {
     self.cachedStoreUrl = try c.decodeIfPresent(String.self, forKey: .cachedStoreUrl)
     self.channelOverride = try c.decodeIfPresent(String.self, forKey: .channelOverride)
     self.pinnedSha256 = try c.decodeIfPresent(String.self, forKey: .pinnedSha256)
+    self.sessionOpen = try c.decodeIfPresent(Bool.self, forKey: .sessionOpen) ?? false
+    self.earlyCrashes = try c.decodeIfPresent(Int.self, forKey: .earlyCrashes) ?? 0
+    self.rejectedDownloads = try c.decodeIfPresent([String: Int64].self, forKey: .rejectedDownloads) ?? [:]
+    self.lastInstall = try c.decodeIfPresent(HanzioOtaInstallReport.self, forKey: .lastInstall)
   }
 }
 
@@ -273,25 +311,43 @@ public final class HanzioOtaAssetIndex: Sendable {
   }
 }
 
+/// Turns the bundle `fromSha256` into the one of the release.
+public struct HanzioOtaPatchRecord: Equatable, Sendable {
+  public let fromSha256: String
+  public let sha256: String
+  public let size: Int
+  public let url: String
+
+  public init(fromSha256: String, sha256: String, size: Int, url: String) {
+    self.fromSha256 = fromSha256
+    self.sha256 = sha256
+    self.size = size
+    self.url = url
+  }
+}
+
 public struct HanzioOtaVerifiedReleaseRecord: Equatable, Sendable {
   public let sha256: String
   public let version: String
   public let size: Int
   public let url: String
   public let assets: [HanzioOtaVerifiedAssetRecord]
+  public let patches: [HanzioOtaPatchRecord]
 
   public init(
     sha256: String,
     version: String,
     size: Int,
     url: String,
-    assets: [HanzioOtaVerifiedAssetRecord] = []
+    assets: [HanzioOtaVerifiedAssetRecord] = [],
+    patches: [HanzioOtaPatchRecord] = []
   ) {
     self.sha256 = sha256
     self.version = version
     self.size = size
     self.url = url
     self.assets = assets
+    self.patches = patches
   }
 }
 
@@ -300,6 +356,7 @@ public final class HanzioOtaStore {
   public let baseDirectory: URL
   public let config: HanzioOtaStampedConfig?
   private let lock = NSLock()
+  private let now: () -> Int64
   private let fileManager = FileManager.default
   private var state: HanzioOtaPersistedState
   private var stateLoadUnreadable = false
@@ -308,6 +365,9 @@ public final class HanzioOtaStore {
   /// The active bundle waits for a reload. Until then, reports come from the one before it.
   private var reloadPending = false
   private var pendingRollbackLaunch = false
+  private var heldSha256: String?
+  /// Updates that are downloading. Nothing on disk names their files yet, so cleaning up asks here.
+  private var downloads: [HanzioOtaVerifiedReleaseRecord] = []
   private var verifiedReleasesBySha: [String: HanzioOtaVerifiedReleaseRecord] = [:]
 
   public static func isValidChannel(_ channel: String) -> Bool {
@@ -320,9 +380,14 @@ public final class HanzioOtaStore {
     return channel.unicodeScalars.allSatisfy { allowed.contains($0) }
   }
 
-  public init(baseDirectory: URL, config: HanzioOtaStampedConfig?) {
+  public init(
+    baseDirectory: URL,
+    config: HanzioOtaStampedConfig?,
+    now: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
+  ) {
     self.baseDirectory = baseDirectory
     self.config = config
+    self.now = now
     self.state = HanzioOtaPersistedState.initial(
       fingerprint: config?.fingerprint ?? "",
       buildId: config?.buildId ?? ""
@@ -367,6 +432,11 @@ public final class HanzioOtaStore {
     }
 
     self.launchStatus = self.state.activeSha256 == nil ? "embedded" : "ok"
+    if self.state.sessionOpen {
+      self.state.sessionOpen = false
+      self.state.earlyCrashes += 1
+      persistLocked()
+    }
     reconcileBinaryIdentityLocked(config: config)
   }
 
@@ -428,6 +498,53 @@ public final class HanzioOtaStore {
     lock.lock()
     defer { lock.unlock() }
     return (state, launchStatus, config == nil)
+  }
+
+  /// How many processes in a row died soon after they started, when going back to an older update
+  /// doesn't solve it. The update was fine before, or it is the store build itself, so only a newer
+  /// update can help.
+  public var crashesToRecoverFrom: Int {
+    lock.lock()
+    defer { lock.unlock() }
+    guard config != nil, !stateLoadUnreadable, state.confirmed, state.stagedTargetSha256 == nil else { return 0 }
+    return state.earlyCrashes
+  }
+
+  /// From here on, a process that dies before `endSession()` counts as an early crash.
+  public func openSession() {
+    lock.lock()
+    defer { lock.unlock() }
+    guard config != nil, !stateLoadUnreadable, !state.sessionOpen else { return }
+    state.sessionOpen = true
+    persistLocked()
+  }
+
+  /// The app runs for a while, or the user left it, so this process didn't crash early.
+  public func endSession() {
+    lock.lock()
+    defer { lock.unlock() }
+    endSessionLocked()
+  }
+
+  private func endSessionLocked() {
+    guard config != nil, !stateLoadUnreadable, state.sessionOpen || state.earlyCrashes > 0 else { return }
+    state.sessionOpen = false
+    state.earlyCrashes = 0
+    persistLocked()
+  }
+
+  /// The running version broke in the background, where nobody sees it and an app can't do everything.
+  /// That says little about the update, so it may start again once the app is visible, but only once.
+  public func holdForReload() -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    guard config != nil, !stateLoadUnreadable, !reloadPending else { return false }
+    guard let active = state.activeSha256, !state.confirmed, active != heldSha256 else { return false }
+    heldSha256 = active
+    reloadPending = true
+    state.evaluatingInProgress = false
+    persistLocked()
+    return true
   }
 
   /// Picks the bundle to start. With `detectsCrashes`, a process that dies before
@@ -545,6 +662,7 @@ public final class HanzioOtaStore {
   public func markLeftForeground() {
     lock.lock()
     defer { lock.unlock() }
+    endSessionLocked()
     guard config != nil, !stateLoadUnreadable, state.failedLaunches > 0 else { return }
     state.failedLaunches = 0
     persistLocked()
@@ -623,22 +741,100 @@ public final class HanzioOtaStore {
     return verifiedReleasesBySha[sha256]
   }
 
-  /// Verify size & SHA-256 of downloaded bundle bytes, write atomically, and stage for next boot/reload.
-  public func stageDownloadedBundle(sha256: String, version: String, expectedSize: Int, data: Data) throws {
+  /// Keeps the files of this update until `releaseDownload`, also while the running one cleans up.
+  public func protectDownload(_ release: HanzioOtaVerifiedReleaseRecord) {
+    lock.lock()
+    defer { lock.unlock() }
+    downloads.append(release)
+  }
+
+  public func releaseDownload(_ release: HanzioOtaVerifiedReleaseRecord) {
+    lock.lock()
+    defer { lock.unlock() }
+    if let index = downloads.firstIndex(of: release) { downloads.remove(at: index) }
+  }
+
+  /// Skips this update for a day, because its download wasn't the signed file.
+  public func rejectRelease(sha256: String) {
+    lock.lock()
+    defer { lock.unlock() }
+    guard config != nil, !stateLoadUnreadable else { return }
+    state.rejectedDownloads = activeRejectionsLocked()
+    state.rejectedDownloads[sha256] = now()
+    persistLocked()
+  }
+
+  /// The updates this phone must not install: they crashed, or their download was wrong today.
+  public func blockedSha256s() -> [String] {
+    lock.lock()
+    defer { lock.unlock() }
+    let crashed = state.blacklistedSha256s
+    return crashed + activeRejectionsLocked().keys.filter { !crashed.contains($0) }.sorted()
+  }
+
+  private func activeRejectionsLocked() -> [String: Int64] {
+    let current = now()
+    return state.rejectedDownloads.filter { (0..<rejectedDownloadMs).contains(current - $0.value) }
+  }
+
+  public func recordInstall(_ report: HanzioOtaInstallReport) {
+    lock.lock()
+    defer { lock.unlock() }
+    guard config != nil, !stateLoadUnreadable else { return }
+    state.lastInstall = report
+    persistLocked()
+  }
+
+  /// The bytes of a bundle on this phone, or `nil` when it isn't there or is damaged.
+  public func readBundle(sha256: String) -> Data? {
+    lock.lock()
+    defer { lock.unlock() }
+    guard let config else { return nil }
+    let file = bundleFileURL(fingerprint: config.fingerprint, sha256: sha256)
+    guard let data = try? Data(contentsOf: file), HanzioOtaCrypto.sha256Hex(data) == sha256 else { return nil }
+    return data
+  }
+
+  /// A patch for an update that this phone still has, with the bytes it applies to.
+  public func findPatchBase(for release: HanzioOtaVerifiedReleaseRecord) -> (patch: HanzioOtaPatchRecord, base: Data)? {
+    for patch in release.patches where patch.size < release.size {
+      if let base = readBundle(sha256: patch.fromSha256) { return (patch, base) }
+    }
+    return nil
+  }
+
+  public func verifyBundle(sha256: String, expectedSize: Int, data: Data) throws {
     guard data.count == expectedSize, expectedSize > 0 else {
-      throw NSError(domain: "HanzioOta", code: 1, userInfo: [NSLocalizedDescriptionKey: "Downloaded bundle size mismatch"])
+      throw HanzioOtaIntegrityError("Downloaded bundle size mismatch")
     }
-    let actualSha = HanzioOtaCrypto.sha256Hex(data)
-    guard actualSha == sha256 else {
-      throw NSError(domain: "HanzioOta", code: 2, userInfo: [NSLocalizedDescriptionKey: "Downloaded bundle SHA-256 mismatch"])
+    guard HanzioOtaCrypto.sha256Hex(data) == sha256 else {
+      throw HanzioOtaIntegrityError("Downloaded bundle SHA-256 mismatch")
     }
+  }
+
+  /// Saves a bundle whose images and fonts are already here, and stages it for the next launch.
+  public func stageDownloadedBundle(
+    sha256: String,
+    version: String,
+    expectedSize: Int,
+    data: Data,
+    assets: [HanzioOtaVerifiedAssetRecord] = []
+  ) throws {
+    try verifyBundle(sha256: sha256, expectedSize: expectedSize, data: data)
 
     lock.lock()
     defer { lock.unlock() }
     guard let config, !stateLoadUnreadable else { return }
 
+    for asset in assets {
+      let attributes = try? fileManager.attributesOfItem(atPath: assetFileURL(sha256: asset.sha256).path)
+      guard (attributes?[.size] as? NSNumber)?.intValue == asset.size else {
+        throw NSError(domain: "HanzioOta", code: 8, userInfo: [NSLocalizedDescriptionKey: "Files of this OTA update are missing"])
+      }
+    }
     let dir = bundlesDirectoryURL(for: config.fingerprint)
     try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+    try writeAssetIndexLocked(fingerprint: config.fingerprint, bundleSha256: sha256, assets: assets)
     let tempURL = dir.appendingPathComponent(".tmp-\(UUID().uuidString).hbc")
     let finalURL = bundleFileURL(fingerprint: config.fingerprint, sha256: sha256)
     defer { try? fileManager.removeItem(at: tempURL) } // half a file would keep a full phone full
@@ -661,10 +857,10 @@ public final class HanzioOtaStore {
   /// Verifies size & SHA-256 of downloaded OTA asset bytes and writes them atomically to `<baseDir>/assets/<sha256>`.
   public func saveDownloadedAsset(sha256: String, expectedSize: Int, data: Data) throws {
     guard data.count == expectedSize, expectedSize > 0 else {
-      throw NSError(domain: "HanzioOta", code: 6, userInfo: [NSLocalizedDescriptionKey: "Downloaded OTA asset size mismatch"])
+      throw HanzioOtaIntegrityError("Downloaded OTA asset size mismatch")
     }
     guard HanzioOtaCrypto.sha256Hex(data) == sha256 else {
-      throw NSError(domain: "HanzioOta", code: 7, userInfo: [NSLocalizedDescriptionKey: "Downloaded OTA asset SHA-256 mismatch"])
+      throw HanzioOtaIntegrityError("Downloaded OTA asset SHA-256 mismatch")
     }
     lock.lock()
     defer { lock.unlock() }
@@ -683,17 +879,16 @@ public final class HanzioOtaStore {
   }
 
   /// Writes the asset index for a bundle atomically so NitroUI can resolve its bitmap images and fonts on boot.
-  public func writeAssetIndex(bundleSha256: String, assets: [HanzioOtaVerifiedAssetRecord]) throws {
-    lock.lock()
-    defer { lock.unlock() }
-    guard let config, !stateLoadUnreadable else { return }
-    let indexURL = bundleAssetsIndexURL(fingerprint: config.fingerprint, sha256: bundleSha256)
+  private func writeAssetIndexLocked(
+    fingerprint: String,
+    bundleSha256: String,
+    assets: [HanzioOtaVerifiedAssetRecord]
+  ) throws {
+    let indexURL = bundleAssetsIndexURL(fingerprint: fingerprint, sha256: bundleSha256)
     if assets.isEmpty {
       try? fileManager.removeItem(at: indexURL)
       return
     }
-    let dir = bundlesDirectoryURL(for: config.fingerprint)
-    try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
     let entries = assets.map {
       HanzioOtaStoredAssetEntry(kind: $0.kind, name: $0.name, scale: $0.scale, sha256: $0.sha256)
     }
@@ -761,15 +956,7 @@ public final class HanzioOtaStore {
         return false
       }
     }
-    let indexURL = bundleAssetsIndexURL(fingerprint: config.fingerprint, sha256: sha256)
-    if requiredAssets.isEmpty {
-      try? fileManager.removeItem(at: indexURL)
-    } else {
-      let entries = requiredAssets.map {
-        HanzioOtaStoredAssetEntry(kind: $0.kind, name: $0.name, scale: $0.scale, sha256: $0.sha256)
-      }
-      try JSONEncoder().encode(entries).write(to: indexURL, options: [.atomic])
-    }
+    try writeAssetIndexLocked(fingerprint: config.fingerprint, bundleSha256: sha256, assets: requiredAssets)
     try stageLocked(sha256: sha256, version: version)
     return true
   }
@@ -827,6 +1014,7 @@ public final class HanzioOtaStore {
       state.lastKnownGoodSha256 = nil
       state.lastKnownGoodVersion = nil
       state.blacklistedSha256s = []
+      state.rejectedDownloads = [:]
       state.lastVerifiedTrackRevision = 0
       state.lastVerifiedPolicyRevision = 0
       state.channelOverride = (channel == config.channel) ? nil : channel
@@ -885,6 +1073,7 @@ public final class HanzioOtaStore {
     state.lastKnownGoodSha256 = nil
     state.lastKnownGoodVersion = nil
     state.blacklistedSha256s = []
+    state.rejectedDownloads = [:]
     state.rolledBackSha256 = nil
     state.rolledBackVersion = nil
     state.rolledBackReason = nil
@@ -901,9 +1090,11 @@ public final class HanzioOtaStore {
     state.unconfirmedForegroundBoots = 0
     state.evaluatingInProgress = false
     state.failedLaunches = 0
+    state.earlyCrashes = 0
   }
 
   private func stageLocked(sha256: String, version: String) throws {
+    state.rejectedDownloads[sha256] = nil
     state.stagedTargetSha256 = sha256
     state.stagedVersion = version
     if !persistLocked() {
@@ -964,7 +1155,8 @@ public final class HanzioOtaStore {
     let dir = bundlesDirectoryURL(for: fingerprint)
     if let entries = try? fileManager.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
       var keep = Set<String>()
-      for sha in [state.activeSha256, state.lastKnownGoodSha256, state.stagedTargetSha256].compactMap({ $0 })
+      let used = [state.activeSha256, state.lastKnownGoodSha256, state.stagedTargetSha256].compactMap { $0 }
+      for sha in used + downloads.map(\.sha256)
       where sha != hanzioOtaEmbeddedTarget {
         keep.insert("\(sha).hbc")
         keep.insert("\(sha).assets.json")
@@ -982,7 +1174,7 @@ public final class HanzioOtaStore {
           !assetFiles.isEmpty else {
       return
     }
-    var referenced = Set<String>()
+    var referenced = Set(downloads.flatMap(\.assets).map(\.sha256))
     let bundlesRoot = baseDirectory.appendingPathComponent("bundles", isDirectory: true)
     if let fpDirs = try? fileManager.contentsOfDirectory(at: bundlesRoot, includingPropertiesForKeys: nil) {
       for fpDir in fpDirs {

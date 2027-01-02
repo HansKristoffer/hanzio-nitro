@@ -54,10 +54,12 @@ namespace margelo::nitro::hanzio::ota {
     return std::move(__result.value());
   }
 
-  Promise<bool> HybridHanzioOtaSpecSwift::downloadRelease(const swift::String& sha256) {
-    auto __result = withCxxResult<Promise<bool>>([&](void* __outResult) {
-      return _swiftPart.downloadRelease(sha256, __outResult);
-    });
+  Promise<bool> HybridHanzioOtaSpecSwift::downloadRelease(const swift::String& sha256, const Callback<void(double, double)>& onProgress) {
+    auto __result = ([&](const void* onProgress) {
+      return withCxxResult<Promise<bool>>([&](void* __outResult) {
+        return _swiftPart.downloadRelease(sha256, onProgress, __outResult);
+      });
+    })(std::addressof(onProgress));
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());
     }

@@ -611,8 +611,7 @@ class HanzioOtaCoreTest {
 
       val bundle1 = "bundle-1.1".toByteArray()
       val shaB1 = HanzioOtaCrypto.sha256Hex(bundle1)
-      store.writeAssetIndex(shaB1, assets)
-      store.stageDownloadedBundle(shaB1, "1.1", bundle1.size, bundle1)
+      store.stageDownloadedBundle(shaB1, "1.1", bundle1.size, bundle1, assets)
       assertEquals(shaB1, store.selectBundleForLaunch().activeSha256)
 
       val index = store.assetIndex(shaB1)!!

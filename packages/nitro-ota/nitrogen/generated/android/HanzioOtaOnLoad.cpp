@@ -8,10 +8,12 @@
 #include <HanzioOta/private/HanzioOtaOnLoad.hpp>
 #include <NitroModules/HybridClassRegistry.hpp>
 #include <HanzioOta/private/JHybridHanzioOtaSpec.hpp>
+#include <HanzioOta/private/JCallback_void_double_double.hpp>
 
 namespace margelo::nitro::hanzio::ota {
   void registerAllNatives() {
     margelo::nitro::hanzio::ota::JHybridHanzioOtaSpec::CxxPart::registerNatives();
+    margelo::nitro::hanzio::ota::JCallback_void_double_double::registerNatives();
 
     HybridClassRegistry::registerHybridClass("hanzio.ota.HanzioOta", JHybridHanzioOtaSpec::Class::get());
   }

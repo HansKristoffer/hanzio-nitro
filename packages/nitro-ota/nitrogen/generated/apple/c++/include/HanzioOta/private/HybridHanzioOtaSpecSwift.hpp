@@ -61,7 +61,7 @@ namespace margelo::nitro::hanzio::ota {
     void markReady();
     void reportBootError(const swift::String& reason);
     Promise<::HanzioOta::NativeVerifiedFetch> fetchVerifiedManifests();
-    Promise<bool> downloadRelease(const swift::String& sha256);
+    Promise<bool> downloadRelease(const swift::String& sha256, const Callback<void(double, double)>& onProgress);
     void stageRevertToEmbedded();
     void clearStagedTarget();
     void applyStagedAndReload();

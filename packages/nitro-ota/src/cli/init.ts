@@ -42,8 +42,11 @@ function updateAppJson(root: string): boolean {
     ? parsed.modules.filter((entry): entry is string => typeof entry === 'string')
     : [];
 
-  if (modules.includes(NITRO_OTA_MODULE_PATH)) return false;
-  parsed.modules = [...modules, NITRO_OTA_MODULE_PATH];
+  const ota = parsed.ota as { enabled?: unknown } | undefined;
+  if (modules.includes(NITRO_OTA_MODULE_PATH) && ota?.enabled !== undefined) return false;
+  parsed.modules = [...new Set([...modules, NITRO_OTA_MODULE_PATH])];
+  // Keeps React and NitroUI in the app, so an update only has the app's own code.
+  parsed.ota = { enabled: true, ...ota };
   const indent = raw.includes('\t') ? '\t' : 2;
   writeFileSync(appJsonPath, `${JSON.stringify(parsed, null, indent)}\n`, 'utf8');
   return true;
@@ -63,7 +66,7 @@ function updateGitignore(root: string): boolean {
 
 /**
  * Bootstraps `@hanskristoffer/nitro-ota` in an app folder: generates ECDSA P-256
- * keypair(s) into `keysDir`, writes `ota.json`, registers the native module in
+ * keypair(s) into `keysDir`, writes `ota.json`, registers the native module and turns on small updates in
  * `app.json`, and gitignores the stamped `hanzio-ota.json` resources.
  */
 export function initCommand(options: InitOptions): InitResult {

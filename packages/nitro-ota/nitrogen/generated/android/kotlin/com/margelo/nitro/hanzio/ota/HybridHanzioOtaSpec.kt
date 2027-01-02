@@ -12,6 +12,7 @@ import com.facebook.jni.HybridData
 import com.facebook.proguard.annotations.DoNotStrip
 import dalvik.annotation.optimization.FastNative
 import com.margelo.nitro.core.Promise
+import com.margelo.nitro.core.Callback
 import com.margelo.nitro.hanzio.ota.HybridHanzioOta
 import com.margelo.nitro.core.HybridObject
 
@@ -49,7 +50,7 @@ abstract class HybridHanzioOtaSpec: HybridObject() {
 
   @DoNotStrip
   @Keep
-  abstract fun downloadRelease(sha256: String): Promise<Boolean>
+  abstract fun downloadRelease(sha256: String, onProgress: Callback<(downloadedBytes: Double, totalBytes: Double) -> Unit>): Promise<Boolean>
 
   @DoNotStrip
   @Keep

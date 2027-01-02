@@ -5,6 +5,7 @@ import {
   OTA_EMBEDDED_TARGET,
   type OtaClient,
   type OtaDevTrackOption,
+  type OtaDownloadProgress,
   type OtaPendingUpdate,
   type OtaState,
   type OtaStoreUpdateRequirement,
@@ -18,6 +19,8 @@ export interface UseOtaUpdatesOptions {
   onBoot?: (state: OtaState) => void;
   /** Called once per staged release when an optional update is ready to reload. */
   onUpdateReady?: (reload: () => void, update: OtaPendingUpdate) => void;
+  /** Called while an update downloads, at most about a hundred times. */
+  onDownloadProgress?: (progress: OtaDownloadProgress) => void;
   /** Called when an OTA check or download fails. */
   onError?: (error: unknown) => void;
   /** Optional gate awaited before the initial launch check (e.g. wait for first paint). */
@@ -55,6 +58,8 @@ export function useOtaUpdates(options: UseOtaUpdatesOptions = {}): UseOtaUpdates
   onBootRef.current = options.onBoot;
   const onUpdateReadyRef = useRef(options.onUpdateReady);
   onUpdateReadyRef.current = options.onUpdateReady;
+  const onDownloadProgressRef = useRef(options.onDownloadProgress);
+  onDownloadProgressRef.current = options.onDownloadProgress;
   const onErrorRef = useRef(options.onError);
   onErrorRef.current = options.onError;
   const beforeInitialCheckRef = useRef(options.beforeInitialCheck);
@@ -72,6 +77,7 @@ export function useOtaUpdates(options: UseOtaUpdatesOptions = {}): UseOtaUpdates
         setPendingUpdate(update);
         onUpdateReadyRef.current?.(reload, update);
       },
+      onDownloadProgress: (progress) => onDownloadProgressRef.current?.(progress),
       onError: (err) => onErrorRef.current?.(err),
     });
   }

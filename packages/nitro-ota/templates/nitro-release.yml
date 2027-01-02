@@ -129,10 +129,11 @@ jobs:
           TARGET_PLATFORM: ${{ matrix.platform }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message || github.sha }}
           IS_MANDATORY: ${{ inputs.mandatory }}
+          SOURCE_MAP_DIR: ${{ runner.temp }}/ota-source-maps
         working-directory: ${{ env.APP_DIR }}
         run: |
           SUBJECT="${COMMIT_MESSAGE%%$'\n'*}"
-          args=(--platform "$TARGET_PLATFORM" --channel "$OTA_CHANNEL" "--message=$SUBJECT")
+          args=(--platform "$TARGET_PLATFORM" --channel "$OTA_CHANNEL" "--message=$SUBJECT" --source-map-dir "$SOURCE_MAP_DIR")
           if [[ "${GITHUB_REF}" == refs/heads/release/* ]]; then
             args+=(--ota-only)
           fi
@@ -140,6 +141,15 @@ jobs:
             args+=(--mandatory)
           fi
           bunx --no-install @hanskristoffer/nitro-ota publish "${args[@]}"
+
+      # Anyone who can read the repo can download it, and it contains the app's source code.
+      - name: Keep the source map
+        uses: actions/upload-artifact@v4
+        if: ${{ steps.decide.outputs.status == 'minor' }}
+        with:
+          name: ota-source-map-${{ matrix.platform }}
+          path: ${{ runner.temp }}/ota-source-maps
+          if-no-files-found: ignore
 
       - name: Reserve Major (native build required)
         id: reserve

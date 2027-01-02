@@ -20,7 +20,7 @@ public protocol HybridHanzioOtaSpec_protocol: HybridHanzioOtaSpec_base, HybridOb
   func markReady() throws -> Void
   func reportBootError(reason: String) throws -> Void
   func fetchVerifiedManifests() throws -> any Promise<NativeVerifiedFetch>
-  func downloadRelease(sha256: String) throws -> any Promise<Bool>
+  func downloadRelease(sha256: String, onProgress: any Callback<(/* downloadedBytes */ Double, /* totalBytes */ Double), Void>) throws -> any Promise<Bool>
   func stageRevertToEmbedded() throws -> Void
   func clearStagedTarget() throws -> Void
   func applyStagedAndReload() throws -> Void

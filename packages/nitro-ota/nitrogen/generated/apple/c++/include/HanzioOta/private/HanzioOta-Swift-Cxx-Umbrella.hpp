@@ -33,4 +33,5 @@
 #include <HanzioOta/private/NativeOtaState-Swift.hpp>
 #include <HanzioOta/private/NativeVerifiedFetch-Swift.hpp>
 #include <NitroModules/Promise.hpp>
+#include <NitroModules/Callback.hpp>
 #include <NitroModules/Result.hpp>

@@ -13,11 +13,13 @@ import type {
 } from '../core/types';
 import { devIndexKey, majorsKey, policyKey, trackKey } from './config';
 import type { BundleRunner } from './fingerprint';
+import type { PatchMaker } from './patches';
 import { createStorageFromEnv, hasStorageCredentials, PublicReadStorage, type OtaStorage } from './r2';
 
 export interface CommandRuntime {
   storage?: OtaStorage;
   bundleRunner?: BundleRunner;
+  patchMaker?: PatchMaker;
   env?: Record<string, string | undefined>;
   now?: () => Date;
 }
@@ -133,7 +135,7 @@ export async function regenerateDevIndexNonFatal(
 ): Promise<void> {
   try {
     const prefix = `${config.app}/${platform}/`;
-    const keys = await storage.listObjects(prefix);
+    const keys = (await storage.listObjects(prefix)).map((object) => object.key);
     const trackPattern = new RegExp(`^${escapeRegExp(prefix)}([^/]+)/tracks/([0-9a-f]+)\\.json$`);
     const entries: OtaDevIndexEntry[] = [];
 

@@ -20,6 +20,8 @@
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <NitroModules/JNIConverter+String.hpp>
 #include <NitroModules/JSIConverter+JString.hpp>
+#include <HanzioOta/private/JCallback_void_double_double.hpp>
+#include <NitroModules/JNIConverter+Callback.hpp>
 #include <HanzioOta/private/JHybridHanzioOtaSpec.hpp>
 #include <memory>
 #include <NitroModules/JNIConverter+HybridObject.hpp>
@@ -78,7 +80,7 @@ namespace margelo::nitro::hanzio::ota {
     void markReady();
     void reportBootError(const jni::local_ref<jni::JString>& reason);
     jni::local_ref<JTypedPromise<jni::local_ref<JNativeVerifiedFetch>>> fetchVerifiedManifests();
-    jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> downloadRelease(const jni::local_ref<jni::JString>& sha256);
+    jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> downloadRelease(const jni::local_ref<jni::JString>& sha256, const jni::local_ref<JCallback<margelo::nitro::hanzio::ota::JCallback_void_double_double::JavaPart>>& onProgress);
     void stageRevertToEmbedded();
     void clearStagedTarget();
     void applyStagedAndReload();

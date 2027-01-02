@@ -38,6 +38,7 @@ async function newApp() {
   const runtime = {
     storage: memoryBucket(),
     env: { OTA_SIGNING_PRIVATE_KEY: key.privateKeyPem },
+    patchMaker: (_from: Uint8Array, to: Uint8Array) => to,
     bundleRunner: async (options: { root: string; outputFile: string }) => {
       const [source, env] = ['index.ts', '.env'].map((file) => readFileSync(join(options.root, file), 'utf8'));
       writeFileSync(options.outputFile, `HBC:${source}${env}`);
@@ -83,6 +84,7 @@ async function newApp() {
           cachedMinMajor: 0,
           cachedStoreUrl: '',
           includedRelease: build.includedRelease ?? '',
+          lastInstallJson: '',
         }),
         fetchVerifiedManifests: async () => ({
           policyJson: '',

@@ -122,6 +122,15 @@ export interface OtaReleaseAsset {
   url: string;
 }
 
+export interface OtaReleasePatch {
+  /** SHA-256 of the bundle this patch applies to. */
+  fromSha256: string;
+  /** SHA-256 of the patch itself, in NitroUI's `NOTAPAT1` format. */
+  sha256: string;
+  size: number;
+  url: string;
+}
+
 export interface OtaRelease {
   /** Display version: "<major>.<minor>" on release channels or "<major>.<channel>.<minor>" on previews. */
   version: string;
@@ -145,6 +154,8 @@ export interface OtaRelease {
   publishedAt: string;
   /** Optional OTA bitmap images & fonts served via NitroUI's OTAAssetRegistry. */
   assets?: OtaReleaseAsset[];
+  /** Small downloads for phones on a recent update. The others, and older apps, use `url`. */
+  patches?: OtaReleasePatch[];
 }
 
 export interface OtaTrackPayload {
@@ -196,6 +207,27 @@ export type OtaPayload =
   | OtaTrackPayload
   | OtaDevIndexPayload;
 
+/** How the last download of an update went. An update that was on the phone already has no report. */
+export interface OtaInstallReport {
+  sha256: string;
+  version: string;
+  outcome: 'staged' | 'failed';
+  /** `assets` when only images and fonts were missing. */
+  method: 'patch' | 'full' | 'assets';
+  /** Installed by the check that runs without JavaScript after a crash. */
+  afterCrash: boolean;
+  downloadedBytes: number;
+  durationMs: number;
+  finishedAtMs: number;
+  error?: string;
+}
+
+export interface OtaDownloadProgress {
+  downloadedBytes: number;
+  /** Grows when a patch doesn't work and the whole bundle is needed after all. */
+  totalBytes: number;
+}
+
 export interface OtaState {
   /** Running display version: e.g. "2.0" (embedded), "2.1" (OTA), or "2.pr-102.1" (PR preview). */
   version: string;
@@ -212,6 +244,7 @@ export interface OtaState {
   rolledBackVersion: string | null;
   rolledBackReason: string | null;
   stagedTargetSha256: string | typeof OTA_EMBEDDED_TARGET | null;
+  lastInstall: OtaInstallReport | null;
 }
 
 export interface OtaAvailableRelease {
@@ -247,7 +280,7 @@ export interface OtaClient {
   markReady(): void;
   reportBootError(reason: string): void;
   check(): Promise<OtaCheckResult>;
-  download(sha256: string): Promise<boolean>;
+  download(sha256: string, onProgress?: (progress: OtaDownloadProgress) => void): Promise<boolean>;
   stageRevertToEmbedded(): void;
   reload(): void;
   listDevTargets(): Promise<OtaDevTrackOption[]>;

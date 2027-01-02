@@ -11,6 +11,7 @@
 
 #include <HanzioOta/private/NativeVerifiedFetch-Swift.hpp>
 #include <NitroModules/Promise.hpp>
+#include <NitroModules/Callback.hpp>
 
 namespace margelo::nitro::hanzio::ota::swift_bridge {
   std__shared_ptr_margelo__nitro__hanzio__ota__HybridHanzioOtaSpec_ create_std__shared_ptr_margelo__nitro__hanzio__ota__HybridHanzioOtaSpec_(void* NON_NULL pointer) {
@@ -56,6 +57,24 @@ namespace margelo::nitro::hanzio::ota::swift_bridge {
       NitroModules::withSwiftValue(value, [&](const void* pointer) {
         listener(pointer);
       });
+    });
+  }
+
+  Result<void, margelo::nitro::hanzio::ota::swift_bridge::ResultTag> callSync_Callback_void_double_double(const Callback_void_double_double& callback, double param0, double param1) noexcept {
+    try {
+      callback.callSync(param0, param1);
+      return Result<void, margelo::nitro::hanzio::ota::swift_bridge::ResultTag>::withValue();
+    } catch (...) {
+      return Result<void, margelo::nitro::hanzio::ota::swift_bridge::ResultTag>::withError(std::current_exception());
+    }
+  }
+
+  Callback_void_double_double create_Callback_void_double_double(std::function<Result<void, margelo::nitro::hanzio::ota::swift_bridge::ResultTag>(double param0, double param1)> closure) {
+    return Callback_void_double_double::make([closure = std::move(closure)](double param0, double param1) -> void {
+      auto __result = closure(param0, param1);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
     });
   }
 } // namespace margelo::nitro::hanzio::ota::swift_bridge

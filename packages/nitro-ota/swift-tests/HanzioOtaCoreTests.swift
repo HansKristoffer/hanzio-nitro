@@ -653,8 +653,8 @@ final class HanzioOtaCoreTests: XCTestCase {
 
     let bundle1 = Data("bundle-1.1".utf8)
     let shaB1 = HanzioOtaCrypto.sha256Hex(bundle1)
-    try store.writeAssetIndex(bundleSha256: shaB1, assets: assets)
-    try store.stageDownloadedBundle(sha256: shaB1, version: "1.1", expectedSize: bundle1.count, data: bundle1)
+    try store.stageDownloadedBundle(
+      sha256: shaB1, version: "1.1", expectedSize: bundle1.count, data: bundle1, assets: assets)
     XCTAssertEqual(store.selectBundleForLaunch().activeSha256, shaB1)
 
     // Scale selection prefers greatest scale <= displayScale (3 -> 2, 2 -> 2, 1 -> 1).

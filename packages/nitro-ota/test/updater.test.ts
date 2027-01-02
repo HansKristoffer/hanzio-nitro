@@ -24,6 +24,7 @@ function makeState(overrides: Partial<OtaState> = {}): OtaState {
     rolledBackVersion: null,
     rolledBackReason: null,
     stagedTargetSha256: null,
+    lastInstall: null,
     ...overrides,
   };
 }
@@ -86,8 +87,9 @@ describe('OTA updater helpers', () => {
           alreadyStaged: false,
         },
       }),
-      download: async (sha) => {
+      download: async (sha, onProgress) => {
         downloaded.push(sha);
+        onProgress?.({ downloadedBytes: 1, totalBytes: 2 });
         return true;
       },
       reload: () => {
@@ -95,12 +97,14 @@ describe('OTA updater helpers', () => {
       },
     });
 
-    expect(await checkForOtaUpdate(optionalOta)).toEqual({
+    const progress: unknown[] = [];
+    expect(await checkForOtaUpdate(optionalOta, (step) => progress.push(step))).toEqual({
       kind: 'update-ready',
       update: { kind: 'ota', version: '2.1', sha256: 'b'.repeat(64) },
       alreadyStaged: false,
     });
     expect(downloaded).toEqual(['b'.repeat(64)]);
+    expect(progress).toEqual([{ downloadedBytes: 1, totalBytes: 2 }]);
     expect(reloaded).toBe(0);
 
     const mandatoryStaged = createMockOta({

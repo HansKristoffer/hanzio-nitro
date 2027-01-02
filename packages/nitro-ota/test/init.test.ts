@@ -46,7 +46,8 @@ describe('nitro-ota init & manifest error reporting', () => {
         storeUrl: 'https://play.google.com/store/apps/details?id=com.example.demo',
       });
 
-      const appJson = JSON.parse(readFileSync(join(appDir, 'app.json'), 'utf8')) as { modules: string[] };
+      const appJson = JSON.parse(readFileSync(join(appDir, 'app.json'), 'utf8')) as { modules: string[]; ota: unknown };
+      expect(appJson.ota).toEqual({ enabled: true });
       expect(appJson.modules).toContain('node_modules/@hanskristoffer/nitro-ota');
 
       const gitignore = readFileSync(join(appDir, '.gitignore'), 'utf8');

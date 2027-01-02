@@ -13,6 +13,7 @@ target_include_directories(HanzioOta PRIVATE
 )
 target_sources(HanzioOta PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/HanzioOtaOnLoad.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void_double_double.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridHanzioOtaSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JNativeOtaState.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JNativeVerifiedFetch.cpp"

@@ -17,6 +17,8 @@ object HanzioOtaInitializer : NitroActivityInitializer {
     NitroActivity.otaBundleProvider = HanzioOtaBoot
     activity.application.registerActivityLifecycleCallbacks(
       object : Application.ActivityLifecycleCallbacks {
+        private var visible = 0
+
         override fun onActivityResumed(a: Activity) {
           HanzioOtaBoot.resumeWatchdog()
         }
@@ -27,8 +29,16 @@ object HanzioOtaInitializer : NitroActivityInitializer {
         }
 
         override fun onActivityCreated(a: Activity, b: Bundle?) {}
-        override fun onActivityStarted(a: Activity) {}
-        override fun onActivityStopped(a: Activity) {}
+        override fun onActivityStarted(a: Activity) {
+          visible += 1
+          HanzioOtaBoot.onVisible()
+        }
+
+        override fun onActivityStopped(a: Activity) {
+          visible -= 1
+          if (visible <= 0) HanzioOtaBoot.onHidden()
+        }
+
         override fun onActivitySaveInstanceState(a: Activity, outState: Bundle) {}
         override fun onActivityDestroyed(a: Activity) {}
       },

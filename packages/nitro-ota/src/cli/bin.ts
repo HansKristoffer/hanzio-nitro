@@ -39,10 +39,10 @@ Commands:
   pr-report      --platforms ios,android [--channel ch] [--base sha] [--head sha] [--impact-paths a,b] [--ota-only] [--preview-channel ch] [--preview-scheme s] [--out-dir dir] [--markdown] [--json] [--root dir]
   reserve-major  --platform ios|android [--git-sha sha] [--root dir] [--json]
   stamp          --platform ios|android --major n [--channel ch] [--allow-dev-menu] [--git-sha sha] [--root dir]
-  publish        --platform ios|android [--channel ch] [--preview] [--rollout 0-100] [--mandatory] [--message msg] [--ota-only] [--allow-diverged] [--force] [--dry-run] [--git-sha sha] [--prebuilt dir] [--root dir]
+  publish        --platform ios|android [--channel ch] [--preview] [--rollout 0-100] [--mandatory] [--message msg] [--ota-only] [--allow-diverged] [--force] [--dry-run] [--git-sha sha] [--prebuilt dir] [--source-map-dir dir] [--root dir]
   rollback       --platform ios|android [--channel ch] [--fingerprint fp] [--to sha256|version|embedded] [--mandatory] [--root dir]
   sync-policy    --platform ios|android [--channel ch] [--root dir]
-  prune          --platform ios|android [--channel ch] [--delete-channel] [--keep-tracks n] [--preview] [--dry-run] [--root dir]
+  prune          --platform ios|android [--channel ch] [--delete-channel] [--keep-tracks n] [--min-age-hours 24] [--preview] [--dry-run] [--root dir]
   inspect        --platform ios|android [--channel ch] [--fingerprint fp] [--root dir]
 `);
 }
@@ -198,6 +198,7 @@ async function main(): Promise<void> {
         dryRun: boolFlag(flags, 'dry-run'),
         gitSha: strFlag(flags, 'git-sha'),
         prebuilt: pathFlag(flags, 'prebuilt'),
+        sourceMapDir: pathFlag(flags, 'source-map-dir'),
       });
       console.log(JSON.stringify(res, null, 2));
       return;
@@ -236,6 +237,7 @@ async function main(): Promise<void> {
         channel: strFlag(flags, 'channel'),
         deleteChannel: boolFlag(flags, 'delete-channel'),
         keepTracks: intFlag(flags, 'keep-tracks'),
+        minAgeHours: intFlag(flags, 'min-age-hours'),
         preview: boolFlag(flags, 'preview'),
         dryRun: boolFlag(flags, 'dry-run'),
       });

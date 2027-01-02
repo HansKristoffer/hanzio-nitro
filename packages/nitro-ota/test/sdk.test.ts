@@ -46,6 +46,7 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
         rolledBackVersion: null,
         rolledBackReason: null,
         stagedTargetSha256: OTA_EMBEDDED_TARGET,
+        lastInstall: null,
       }),
       check: async () => ({ status: 'revert-to-embedded', mandatory: true }),
       stageRevertToEmbedded: () => {
@@ -89,6 +90,7 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
       cachedMinMajor: 2,
       cachedStoreUrl: 'https://apps.apple.com/app/id1',
       includedRelease: '',
+      lastInstallJson: '',
     };
     let nextFetch = { policyJson: '', trackJson: '', offline: true, verificationError: '' };
     const calls: string[] = [];
@@ -98,8 +100,9 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
       markReady: () => calls.push('markReady'),
       reportBootError: (reason) => calls.push(`reportBootError:${reason}`),
       fetchVerifiedManifests: async () => nextFetch,
-      downloadRelease: async (sha) => {
+      downloadRelease: async (sha, onProgress) => {
         calls.push(`download:${sha}`);
+        onProgress(50, 200);
         return true;
       },
       stageRevertToEmbedded: () => calls.push('stageRevert'),
@@ -127,6 +130,16 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
 
     const client = wrapNativeOta(fakeNative);
     expect(client.getState().rolledBackReason).toBe('boot_watchdog_timeout');
+
+    expect(client.getState().lastInstall).toBeNull();
+    const report = { sha256: 'sha11', version: '1.1', outcome: 'staged', method: 'patch', afterCrash: false };
+    currentState = { ...currentState, lastInstallJson: JSON.stringify(report) };
+    expect(client.getState().lastInstall).toMatchObject(report);
+
+    const progress: unknown[] = [];
+    await client.download('sha12', (step) => progress.push(step));
+    await client.download('sha12');
+    expect(progress).toEqual([{ downloadedBytes: 50, totalBytes: 200 }]);
 
     // Offline check uses cachedMinMajor to enforce store-update-required.
     expect(await client.check()).toEqual({
@@ -214,6 +227,7 @@ describe('@hanskristoffer/nitro-ota runtime SDK', () => {
         cachedMinMajor: 0,
         cachedStoreUrl: '',
         includedRelease: '',
+        lastInstallJson: '',
       }),
       fetchVerifiedManifests: async () => fetched,
       clearStagedTarget: () => {

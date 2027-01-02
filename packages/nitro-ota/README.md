@@ -11,6 +11,8 @@ Self-hosted, ECDSA P-256 (`ES256`) signed Over-The-Air (OTA) updates for NitroUI
 - **New store builds keep their own code:** `stamp` saves the newest update that the build already contains, so only a newer update or a `rollback` replaces the build's own code. `stamp` needs the full git history (`fetch-depth: 0`) and the bucket, with credentials or over `baseUrl`. Otherwise it fails.
 - **Forced store upgrades (`minMajor`):** raise `policy.{ios,android}.minMajor` in `ota.json` on `main` (e.g. `minMajor: 2`) to block all `1.x` binaries and send them to the App Store / Google Play (persisted offline in `state.json`).
 - **Crash & render-error safety:** pre-evaluation rollback (`evaluatingInProgress` marker + foreground-only boot threshold `2`), rollback of a release that used to work after five failed launches in a row, rollback on an uncaught error at startup, foreground watchdog (`bootWatchdogMs`, paused when backgrounded), single-retry mount recovery on both iOS and Android, and content-addressed (`sha256`) storage in a no-backup directory.
+- **Fixes reach an app that keeps crashing:** if the app dies within 30 seconds of starting, the next launch looks for an update in native code, next to the app's own check. After three such crashes in a row, the app waits up to four seconds for that update before it starts.
+- **Small downloads:** with `ota.enabled`, updates leave out React and NitroUI ([below](#small-updates)). Phones on one of the last three updates download only a patch.
 
 ## 1. One-time storage & keygen setup
 
@@ -82,6 +84,26 @@ Run `doctor` from your app folder to verify the whole setup before cutting a sto
 bunx --no-install @hanskristoffer/nitro-ota doctor
 ```
 
+### Small updates
+
+`init` turns this on in `app.json`. In an app that you set up with an older version, add it yourself:
+
+```json
+{ "ota": { "enabled": true } }
+```
+
+React and NitroUI then stay in the store build, and an update only has your own code. In a small test app that took the download from 191 KB to 5 KB. It changes the native fingerprint, so it needs a new store build (the next Major). A new NitroUI or React version needs one too.
+
+It also gives you source maps, which turn the stack trace of an update back into your code. `publish --source-map-dir <dir>` writes `<platform>-<version>-<sha>.hbc.map` there. They contain your source code, so they never go to the bucket. The release workflow saves them as an artifact of the run.
+
+Patches need no setup. `publish` makes one from each of the last three updates, and a phone that can't use one downloads the whole update. The first update after a store install is always a whole one, and so are PR previews.
+
+### Upgrading from 0.10
+
+- `getState()` has a new field, `lastInstall`. Add `lastInstall: null` where your tests build an `OtaState` themselves.
+- `prune` keeps unused files that are less than 24 hours old. Pass `--min-age-hours 0` for the old behaviour.
+- Ship a new store build. Everything on the phone, such as patches and the check after a crash, is native code.
+
 ### Upgrading from 0.2
 
 That version patched NitroUI 0.4.0. Delete `patches/nitro-ui-runtime@0.4.0.patch` and its `patchedDependencies` entry, remove every `HanzioOtaBoot` line from `AppDelegate.swift` and `MainActivity.kt`, update NitroUI, run `nitro-ui prepare` again, and ship a new native build.
@@ -120,11 +142,21 @@ function AppShell() {
 const versionLabel = `MyApp v2.0${formatOtaVersionSuffix(getOta().getState())}`;
 ```
 
+### Downloads
+
+`onDownloadProgress` in `useOtaUpdates` and `createOtaUpdater` gets `{ downloadedBytes, totalBytes }` while an update downloads. The total grows when a patch doesn't work and the phone needs the whole update after all.
+
+`getState().lastInstall` tells how the last download went, also after a restart: `outcome` (`staged` or `failed`), `method` (`patch`, `full` or `assets`), `downloadedBytes`, `durationMs`, `error`, and `afterCrash` when the native check did it. It is handy in the `ota_boot` event.
+
+A download that isn't the signed file is skipped for 24 hours, so a broken file in the bucket doesn't cost every phone a download per check.
+
 For full manual control, call `ota.markReady()`, `ota.getState()`, `ota.check()`, `ota.download(sha256)`, `ota.stageRevertToEmbedded()`, and `ota.reload()` directly.
 
 ### Errors at startup
 
 The first time an update runs, any uncaught error up to half a second after `markReady()` rolls it back right away. It doesn't matter if it comes from a screen, an effect or a timer. A rejected promise doesn't count, so a failed request is fine. The phone won't try that update again, so fix the error and publish a new one.
+
+An error while the app is in the background is different, because an app can't do everything there. The update gets one more chance when the app is visible again.
 
 Errors that an error boundary catches only count if you pass them on from there:
 

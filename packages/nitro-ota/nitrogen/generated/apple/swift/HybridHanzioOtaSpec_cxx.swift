@@ -170,9 +170,9 @@ public final class HybridHanzioOtaSpec_cxx {
     }
   }
 
-  public final func downloadRelease(sha256: String, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
+  public final func downloadRelease(sha256: String, onProgress: UnsafeRawPointer, __outResult: UnsafeMutableRawPointer) -> bridge.Result_void {
     do {
-      let value = try __implementation.downloadRelease(sha256: sha256)
+      let value = try __implementation.downloadRelease(sha256: sha256, onProgress: onProgress.load(as: margelo.nitro.hanzio.ota.swift_bridge.Callback_void_double_double.self))
       __outResult.initializeMemory(as: margelo.nitro.hanzio.ota.swift_bridge.Promise_bool.self, repeating: value.toCpp(), count: 1)
       return bridge.Result_void.withValue()
     } catch {

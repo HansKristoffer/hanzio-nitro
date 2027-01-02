@@ -183,3 +183,18 @@ export function assetPublicUrl(
 ): string {
   return `${baseUrl.replace(/\/+$/, '')}/${assetKey(app, platform, channel, sha256)}`;
 }
+
+/** Named after its own hash, so a patch never changes behind a URL that phones and caches keep. */
+export function patchKey(app: string, platform: OtaPlatform, channel: string, sha256: string): string {
+  return `${app}/${platform}/${channel}/patches/${sha256}`;
+}
+
+export function patchPublicUrl(
+  baseUrl: string,
+  app: string,
+  platform: OtaPlatform,
+  channel: string,
+  sha256: string,
+): string {
+  return `${baseUrl.replace(/\/+$/, '')}/${patchKey(app, platform, channel, sha256)}`;
+}

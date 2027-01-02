@@ -145,7 +145,7 @@ describe('OTA bitmap & font asset delivery', () => {
       await reserveMajorCommand({ root: appDir, platform: 'android' }, runtime);
       const pub1 = await publishCommand({ root: appDir, platform: 'android', message: 'v1.1' }, runtime);
       expect(pub1.release.assets).toHaveLength(2);
-      const assetKeysBefore = await storage.listObjects('demo/android/production/assets/');
+      const assetKeysBefore = (await storage.listObjects('demo/android/production/assets/')).map((object) => object.key);
       expect(assetKeysBefore).toHaveLength(2);
 
       // Updating bitmap + font keeps the SAME native fingerprint (ships as Minor OTA 1.2!).
@@ -162,7 +162,7 @@ describe('OTA bitmap & font asset delivery', () => {
 
       // Prune removes unreferenced asset objects when no track references them.
       await storage.putObject('demo/android/production/assets/' + 'f'.repeat(64), 'orphan');
-      const pruned = await pruneCommand({ root: appDir, platform: 'android' }, runtime);
+      const pruned = await pruneCommand({ root: appDir, platform: 'android', minAgeHours: 0 }, runtime);
       expect(pruned.deletedKeys).toContain('demo/android/production/assets/' + 'f'.repeat(64));
       expect(pruned.deletedKeys).not.toContain(assetKeysBefore[0]!);
     } finally {

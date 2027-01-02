@@ -1,6 +1,7 @@
 import {
   OTA_EMBEDDED_TARGET,
   type OtaClient,
+  type OtaDownloadProgress,
   type OtaState,
 } from './core/types';
 
@@ -53,7 +54,10 @@ export function reportOtaBootError(error: unknown, ota: OtaClient): void {
  * Runs one OTA check and downloads/stages any eligible update.
  * Mandatory updates reload immediately; optional ones resolve to `update-ready`.
  */
-export async function checkForOtaUpdate(ota: OtaClient): Promise<OtaCheckOutcome> {
+export async function checkForOtaUpdate(
+  ota: OtaClient,
+  onProgress?: (progress: OtaDownloadProgress) => void,
+): Promise<OtaCheckOutcome> {
   const result = await ota.check();
   switch (result.status) {
     case 'store-update-required':
@@ -64,7 +68,7 @@ export async function checkForOtaUpdate(ota: OtaClient): Promise<OtaCheckOutcome
       };
     case 'ota-available': {
       if (!result.release.alreadyStaged) {
-        const downloaded = await ota.download(result.release.sha256);
+        const downloaded = await ota.download(result.release.sha256, onProgress);
         if (!downloaded) return { kind: 'none' };
       }
       if (result.release.mandatory) {
@@ -108,6 +112,8 @@ export interface OtaUpdaterOptions {
   onUpdateReady?: (reload: () => void, update: OtaPendingUpdate) => void;
   /** Called whenever a forced store update requirement appears or clears. */
   onStoreUpdateChange?: (requirement: OtaStoreUpdateRequirement | null) => void;
+  /** Called while an update downloads, at most about a hundred times. */
+  onDownloadProgress?: (progress: OtaDownloadProgress) => void;
   /** Called when a check or download fails (network/verification error). */
   onError?: (error: unknown) => void;
   /** Clock override for tests. */
@@ -168,7 +174,7 @@ export function createOtaUpdater(options: OtaUpdaterOptions): OtaUpdater {
       inFlight = true;
       lastCheckAt = timestamp;
       try {
-        const outcome = await checkForOtaUpdate(options.ota);
+        const outcome = await checkForOtaUpdate(options.ota, options.onDownloadProgress);
         if (outcome.kind === 'store-update-required') {
           setStoreUpdate({
             minMajor: outcome.minMajor,

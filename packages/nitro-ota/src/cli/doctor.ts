@@ -67,7 +67,7 @@ export async function doctorCommand(options: DoctorOptions): Promise<DoctorResul
     });
   } else {
     try {
-      const appJson = JSON.parse(readFileSync(appJsonPath, 'utf8')) as { modules?: unknown };
+      const appJson = JSON.parse(readFileSync(appJsonPath, 'utf8')) as { modules?: unknown; ota?: { enabled?: unknown } };
       const modules = Array.isArray(appJson.modules) ? appJson.modules : [];
       const hasOta = modules.some(
         (m) => typeof m === 'string' && m.includes('@hanskristoffer/nitro-ota'),
@@ -84,6 +84,16 @@ export async function doctorCommand(options: DoctorOptions): Promise<DoctorResul
           status: 'error',
           message: 'app.json is missing "node_modules/@hanskristoffer/nitro-ota" in "modules"',
           hint: 'Add "node_modules/@hanskristoffer/nitro-ota" to app.json modules and run `bun run nitro-ui prepare`.',
+        });
+      }
+      if (appJson.ota?.enabled === true) {
+        checks.push({ id: 'small-updates', status: 'ok', message: 'Updates leave out React and NitroUI' });
+      } else {
+        checks.push({
+          id: 'small-updates',
+          status: 'warn',
+          message: 'Every update carries all of React and NitroUI, and has no source map',
+          hint: 'Set "ota": { "enabled": true } in app.json. It needs a new store build (a new Major).',
         });
       }
     } catch (err) {
