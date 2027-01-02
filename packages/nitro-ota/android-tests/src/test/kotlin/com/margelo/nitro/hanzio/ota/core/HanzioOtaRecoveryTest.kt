@@ -285,7 +285,7 @@ class HanzioOtaRecoveryTest {
     installAndConfirm(release("1.1"))
     val next = release("1.2", assets = listOf(image("logo")))
     val bundle = files.remove(next.url)!!
-    time = System.currentTimeMillis()
+    time = System.currentTimeMillis() + 60_000 // after the files were written
     val first = open()
     val client = HanzioOtaUpdateClient(first) { url, timeout, onBytes ->
       if (url == next.url) waitFor { first.assetFile(next.assets[0].sha256).exists() }
