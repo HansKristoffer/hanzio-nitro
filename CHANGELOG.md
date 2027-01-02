@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.10.0...v0.11.0) (2027-01-02)
+
+
+### Features
+
+* **ota:** fix apps stuck in a crash loop, and make updates 4x faster ([#33](https://github.com/HansKristoffer/hanzio-nitro/issues/33)) ([7c7cdca](https://github.com/HansKristoffer/hanzio-nitro/commit/7c7cdca6746626d50df7192735d85d96bd3b6164))
+
 ## [0.10.0](https://github.com/HansKristoffer/hanzio-nitro/compare/v0.9.0...v0.10.0) (2026-12-30)
 
 
