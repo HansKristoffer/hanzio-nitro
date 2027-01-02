@@ -406,14 +406,11 @@ private object HanzioOtaHttp : HanzioOtaFetch {
       readTimeout = readTimeoutMs
       useCaches = false
     }
-    // Reading a response to its end keeps the connection for the next request, which saves most of
-    // the wait for a small update. Only a broken one is closed.
-    var isReusable = false
     try {
       val status = conn.responseCode
       if (status != 200) {
+        // Android keeps a connection for the next request only after everything was read.
         conn.errorStream?.use { it.copyTo(ByteArrayOutputStream()) }
-        isReusable = true
         return HanzioOtaResponse(status, null)
       }
       val out = ByteArrayOutputStream()
@@ -426,10 +423,9 @@ private object HanzioOtaHttp : HanzioOtaFetch {
           onBytes(count)
         }
       }
-      isReusable = true
       return HanzioOtaResponse(status, out.toByteArray())
     } finally {
-      if (!isReusable) conn.disconnect()
+      conn.disconnect()
     }
   }
 }

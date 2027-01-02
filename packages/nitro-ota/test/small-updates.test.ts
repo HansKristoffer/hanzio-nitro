@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { deflateSync, inflateSync } from 'node:zlib';
 import {
   fingerprintCommand,
   initCommand,
@@ -14,6 +15,7 @@ import {
 } from '../src/cli/commands';
 import { bundleKey, patchKey, trackKey } from '../src/cli/config';
 import type { BundleRunner } from '../src/cli/fingerprint';
+import { withoutEmptyRecords } from '../src/cli/patches';
 import { sha256Hex } from '../src/core/crypto';
 import type { OtaTrackPayload } from '../src/core/types';
 import { files, selection } from './generate-parity';
@@ -110,6 +112,21 @@ describe('small updates', () => {
       runtime.patchMaker = () => new Uint8Array(1);
       await publish('4', { channel: 'pr-1', preview: true });
       expect((await publish('5', { channel: 'pr-1', preview: true })).release.patches).toBeUndefined();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test('one failed patch does not cost the others', async () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await publish('1');
+      const makePatch = runtime.patchMaker!;
+      runtime.patchMaker = (from, to) => {
+        if (sha256Hex(from) === sha256Hex(code('1'))) throw new Error('no luck');
+        return makePatch(from, to);
+      };
+      expect((await publish('2')).release.patches?.map((patch) => patch.fromSha256)).toEqual([sha256Hex(code('store'))]);
     } finally {
       warn.mockRestore();
     }
@@ -222,6 +239,24 @@ describe('small updates', () => {
     await publish('2');
     expect(clock - bucket.modified.get(key)!.getTime()).toBeLessThan(HOUR);
   });
+});
+
+test('a patch keeps no records that do nothing', () => {
+  const pack = (records: number[][]) => {
+    const control = deflateSync(Buffer.from(Int32Array.from(records.flat()).buffer));
+    const header = Buffer.alloc(32);
+    header.write('NOTAPAT1');
+    header.writeUInt32LE(control.length, 16);
+    return Buffer.concat([header, control, Buffer.from('the rest')]);
+  };
+  const tidy = (records: number[][]) => {
+    const patch = Buffer.from(withoutEmptyRecords(pack(records)));
+    const end = 32 + patch.readUInt32LE(16);
+    expect(patch.subarray(end).toString()).toBe('the rest');
+    return [...new Int32Array(new Uint8Array(inflateSync(patch.subarray(32, end))).buffer)];
+  };
+  expect(tidy([[5, 0, 3], [0, 0, 7], [0, 0, -2], [1, 2, 0]])).toEqual([5, 0, 8, 1, 2, 0]);
+  expect(tidy([[0, 0, 0], [0, 0, 4], [0, 0, 1], [1, 0, 0]])).toEqual([0, 0, 5, 1, 0, 0]);
 });
 
 test('parity.json has what TypeScript does, for the Swift and Kotlin tests', () => {
