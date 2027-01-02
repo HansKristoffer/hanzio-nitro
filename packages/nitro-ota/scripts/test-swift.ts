@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 /**
- * Stages `ios-core/*.swift` and `swift-tests/HanzioOtaCoreTests.swift` into a clean
+ * Stages `ios-core/*.swift` and `swift-tests/*.swift` into a clean
  * standalone SwiftPM package (avoiding SwiftPM's out-of-package path restriction) and
- * executes `swift test` against `test/vectors.json`. Run on macOS CI (`macos-15`).
+ * executes `swift test` against `test/vectors.json` and `test/parity.json`. Run on macOS CI (`macos-15`).
  */
 const pkgRoot = resolve(import.meta.dir, '..');
 const stageDir = mkdtempSync(join(tmpdir(), 'hanzio-ota-swift-test-'));
@@ -18,7 +18,7 @@ try {
   mkdirSync(testDir, { recursive: true });
 
   cpSync(join(pkgRoot, 'ios-core'), srcDir, { recursive: true });
-  cpSync(join(pkgRoot, 'swift-tests/HanzioOtaCoreTests.swift'), join(testDir, 'HanzioOtaCoreTests.swift'));
+  cpSync(join(pkgRoot, 'swift-tests'), testDir, { recursive: true });
 
   const packageSwift = `// swift-tools-version: 6.0
 import PackageDescription

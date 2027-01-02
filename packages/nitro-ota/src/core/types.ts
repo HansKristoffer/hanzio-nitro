@@ -53,6 +53,11 @@ export interface OtaStampedConfig {
   buildId: string;
   /** Newest release on this channel whose commit this build already contains, as in `releaseId`. */
   includedRelease?: string;
+  /**
+   * Names of the images and fonts inside this build. NitroUI names them after their content and uses
+   * these before the ones of an update, so a phone never has to download them.
+   */
+  embeddedAssets: string[];
   /** True only on staging/internal builds (--allow-dev-menu); hard-refused on productionChannel. */
   allowDevMenu: boolean;
   /** Production/staging trusted public keys. */
@@ -80,6 +85,8 @@ export interface OtaMajorRecord {
   fingerprint: string;
   nativeGitSha: string;
   reservedAt: string;
+  /** The bundle of the commit that reserved it, which the store build contains. Patches start from it. */
+  bundleSha256: string;
   /** Per-source native fingerprint hashes stored once so pr-report diffs changed inputs without re-bundling base. */
   fingerprintSources: Record<string, string>;
 }
@@ -118,10 +125,22 @@ export interface OtaReleaseAsset {
   sha256: string;
   /** Exact uncompressed byte length. */
   size: number;
-  /** Absolute HTTPS URL to the immutable content-addressed asset object. */
-  url: string;
 }
 
+export interface OtaReleasePatch {
+  /** SHA-256 of the bundle this patch applies to. */
+  fromSha256: string;
+  /** SHA-256 of the patch itself, in NitroUI's `NOTAPAT1` format. */
+  sha256: string;
+  size: number;
+  /** The patch itself in base64, when it is so small that a second request isn't worth it. */
+  data?: string;
+}
+
+/**
+ * Names its files only by hash. Phones find them below `baseUrl`, in the folder of the channel, with
+ * the key functions of `cli/config.ts`.
+ */
 export interface OtaRelease {
   /** Display version: "<major>.<minor>" on release channels or "<major>.<channel>.<minor>" on previews. */
   version: string;
@@ -133,8 +152,6 @@ export interface OtaRelease {
   sha256: string;
   /** Exact byte length of the .hbc file. The download is smaller, because it is stored with gzip. */
   size: number;
-  /** Absolute HTTPS URL to the immutable .hbc blob. */
-  url: string;
   /** Optional percentage of devices eligible (integer 0..100, default 100). */
   rollout?: number;
   /** If true, app downloads and reloads immediately instead of waiting for next cold start. */
@@ -145,7 +162,12 @@ export interface OtaRelease {
   publishedAt: string;
   /** Optional OTA bitmap images & fonts served via NitroUI's OTAAssetRegistry. */
   assets?: OtaReleaseAsset[];
+  /** Small downloads for phones on a recent update or on the store build. The others need the bundle. */
+  patches?: OtaReleasePatch[];
 }
+
+/** A release in the signed file: `assets` are positions in the list of the track. */
+export type OtaTrackRelease = Omit<OtaRelease, 'assets'> & { assets?: number[] };
 
 export interface OtaTrackPayload {
   schema: 1;
@@ -161,7 +183,9 @@ export interface OtaTrackPayload {
   /** Strictly increasing positive integer: max(prev + 1, epochSeconds). */
   revision: number;
   /** Ordered newest-first, capped at max 10 entries. Empty array means embedded "<major>.0" only. */
-  releases: OtaRelease[];
+  releases: OtaTrackRelease[];
+  /** Every image and font of `releases` once, because most of them are in all ten. */
+  assets?: OtaReleaseAsset[];
   /** When true and `releases` is empty, clients revert to the embedded bundle and reload immediately. */
   revertMandatory?: boolean;
 }
@@ -196,6 +220,27 @@ export type OtaPayload =
   | OtaTrackPayload
   | OtaDevIndexPayload;
 
+/** How the last download of an update went. An update that was on the phone already has no report. */
+export interface OtaInstallReport {
+  sha256: string;
+  version: string;
+  outcome: 'staged' | 'failed';
+  /** `assets` when only images and fonts were missing. */
+  method: 'patch' | 'full' | 'assets';
+  /** Installed by the check that runs without JavaScript after a crash. */
+  afterCrash: boolean;
+  downloadedBytes: number;
+  durationMs: number;
+  finishedAtMs: number;
+  error?: string;
+}
+
+export interface OtaDownloadProgress {
+  downloadedBytes: number;
+  /** Grows when a patch doesn't work and the whole bundle is needed after all. */
+  totalBytes: number;
+}
+
 export interface OtaState {
   /** Running display version: e.g. "2.0" (embedded), "2.1" (OTA), or "2.pr-102.1" (PR preview). */
   version: string;
@@ -212,6 +257,7 @@ export interface OtaState {
   rolledBackVersion: string | null;
   rolledBackReason: string | null;
   stagedTargetSha256: string | typeof OTA_EMBEDDED_TARGET | null;
+  lastInstall: OtaInstallReport | null;
 }
 
 export interface OtaAvailableRelease {
@@ -247,7 +293,7 @@ export interface OtaClient {
   markReady(): void;
   reportBootError(reason: string): void;
   check(): Promise<OtaCheckResult>;
-  download(sha256: string): Promise<boolean>;
+  download(sha256: string, onProgress?: (progress: OtaDownloadProgress) => void): Promise<boolean>;
   stageRevertToEmbedded(): void;
   reload(): void;
   listDevTargets(): Promise<OtaDevTrackOption[]>;

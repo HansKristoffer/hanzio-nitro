@@ -14,6 +14,7 @@ import {
   pruneCommand,
   publishCommand,
   reserveMajorCommand,
+  stampCommand,
 } from '../src/cli/commands';
 import { readOtaConfig } from '../src/cli/config';
 import { memoryBucket } from './memory-bucket';
@@ -97,7 +98,7 @@ describe('OTA bitmap & font asset delivery', () => {
     const appDir = join(root, 'app');
     const keysDir = join(root, 'keys');
     const prebuiltDir = join(root, 'prebuilt');
-    mkdirSync(appDir, { recursive: true });
+    mkdirSync(join(appDir, 'android'), { recursive: true });
     initGitRepo(appDir);
 
     const initRes = initCommand({
@@ -126,10 +127,12 @@ describe('OTA bitmap & font asset delivery', () => {
       writeFileSync(join(assetsDir, 'font/nitro_font_inter.ttf'), fontContent);
       writeFileSync(join(assetsDir, 'svg/nitro_image_mark.svg'), svgContent);
       writeFileSync(outputFile, bundleContent);
+      return { frameworkId: 'framework' };
     };
 
     const storage = memoryBucket();
-    const runtime = { storage, bundleRunner, env };
+    const patchMaker = (_from: Uint8Array, to: Uint8Array) => to;
+    const runtime = { storage, bundleRunner, env, patchMaker };
 
     try {
       const fp1 = await computeFingerprint({ root: appDir, platform: 'android', config, keepBundle: true, bundleRunner });
@@ -145,8 +148,12 @@ describe('OTA bitmap & font asset delivery', () => {
       await reserveMajorCommand({ root: appDir, platform: 'android' }, runtime);
       const pub1 = await publishCommand({ root: appDir, platform: 'android', message: 'v1.1' }, runtime);
       expect(pub1.release.assets).toHaveLength(2);
-      const assetKeysBefore = await storage.listObjects('demo/android/production/assets/');
+      const assetKeysBefore = (await storage.listObjects('demo/android/production/assets/')).map((object) => object.key);
       expect(assetKeysBefore).toHaveLength(2);
+
+      // The store build of this commit has both, so its phones don't download them.
+      const { stamped } = await stampCommand({ root: appDir, platform: 'android', major: 1 }, runtime);
+      expect(stamped.embeddedAssets).toEqual(['nitro_font_inter', 'nitro_image_hero']);
 
       // Updating bitmap + font keeps the SAME native fingerprint (ships as Minor OTA 1.2!).
       bitmapContent = 'png-v2';
@@ -161,9 +168,9 @@ describe('OTA bitmap & font asset delivery', () => {
       expect(fp3.fingerprint).not.toBe(fp1.fingerprint);
 
       // Prune removes unreferenced asset objects when no track references them.
-      await storage.putObject('demo/android/production/assets/' + 'f'.repeat(64), 'orphan');
-      const pruned = await pruneCommand({ root: appDir, platform: 'android' }, runtime);
-      expect(pruned.deletedKeys).toContain('demo/android/production/assets/' + 'f'.repeat(64));
+      await storage.putObject(`demo/android/production/assets/${'f'.repeat(64)}.bin`, 'orphan');
+      const pruned = await pruneCommand({ root: appDir, platform: 'android', minAgeHours: 0 }, runtime);
+      expect(pruned.deletedKeys).toContain(`demo/android/production/assets/${'f'.repeat(64)}.bin`);
       expect(pruned.deletedKeys).not.toContain(assetKeysBefore[0]!);
     } finally {
       rmSync(root, { recursive: true, force: true });

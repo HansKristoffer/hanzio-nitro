@@ -70,7 +70,10 @@ data class NativeOtaState(
   val cachedStoreUrl: String,
   @DoNotStrip
   @Keep
-  val includedRelease: String
+  val includedRelease: String,
+  @DoNotStrip
+  @Keep
+  val lastInstallJson: String
 ) {
   override fun equals(other: Any?): Boolean {
     if (this === other) return true
@@ -93,6 +96,7 @@ data class NativeOtaState(
       && this.cachedMinMajor.toBits() == other.cachedMinMajor.toBits()
       && this.cachedStoreUrl == other.cachedStoreUrl
       && this.includedRelease == other.includedRelease
+      && this.lastInstallJson == other.lastInstallJson
   }
 
   override fun hashCode(): Int {
@@ -114,6 +118,7 @@ data class NativeOtaState(
     result = 31 * result + this.cachedMinMajor.hashCode()
     result = 31 * result + this.cachedStoreUrl.hashCode()
     result = 31 * result + this.includedRelease.hashCode()
+    result = 31 * result + this.lastInstallJson.hashCode()
     return result
   }
 
@@ -125,8 +130,8 @@ data class NativeOtaState(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(activeSha256: String, activeVersion: String, major: Double, fingerprint: String, channel: String, defaultChannel: String, allowDevMenu: Boolean, pinnedSha256: String, installId: String, launchStatus: String, rolledBackSha256: String, rolledBackVersion: String, rolledBackReason: String, stagedTargetSha256: String, blacklistedSha256sJson: String, cachedMinMajor: Double, cachedStoreUrl: String, includedRelease: String): NativeOtaState {
-      return NativeOtaState(activeSha256, activeVersion, major, fingerprint, channel, defaultChannel, allowDevMenu, pinnedSha256, installId, launchStatus, rolledBackSha256, rolledBackVersion, rolledBackReason, stagedTargetSha256, blacklistedSha256sJson, cachedMinMajor, cachedStoreUrl, includedRelease)
+    private fun fromCpp(activeSha256: String, activeVersion: String, major: Double, fingerprint: String, channel: String, defaultChannel: String, allowDevMenu: Boolean, pinnedSha256: String, installId: String, launchStatus: String, rolledBackSha256: String, rolledBackVersion: String, rolledBackReason: String, stagedTargetSha256: String, blacklistedSha256sJson: String, cachedMinMajor: Double, cachedStoreUrl: String, includedRelease: String, lastInstallJson: String): NativeOtaState {
+      return NativeOtaState(activeSha256, activeVersion, major, fingerprint, channel, defaultChannel, allowDevMenu, pinnedSha256, installId, launchStatus, rolledBackSha256, rolledBackVersion, rolledBackReason, stagedTargetSha256, blacklistedSha256sJson, cachedMinMajor, cachedStoreUrl, includedRelease, lastInstallJson)
     }
   }
 }

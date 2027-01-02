@@ -14,6 +14,8 @@
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 #include <NitroModules/JNIConverter+String.hpp>
 #include <NitroModules/JSIConverter+JString.hpp>
+#include <HanzioOta/private/JCallback_void_double_double.hpp>
+#include <NitroModules/JNIConverter+Callback.hpp>
 #include <memory>
 #include <NitroModules/JNIConverter+HybridObject.hpp>
 
@@ -101,9 +103,9 @@ namespace margelo::nitro::hanzio::ota {
     auto __result = __method(_javaPart, CxxPart::getClass());
     return __result;
   }
-  jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> JHybridHanzioOtaSpec::downloadRelease(const jni::local_ref<jni::JString>& sha256) {
-    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>>(jni::alias_ref<jni::JString> /* sha256 */)>("downloadRelease");
-    auto __result = __method(_javaPart, CxxPart::getClass(), sha256);
+  jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> JHybridHanzioOtaSpec::downloadRelease(const jni::local_ref<jni::JString>& sha256, const jni::local_ref<JCallback<margelo::nitro::hanzio::ota::JCallback_void_double_double::JavaPart>>& onProgress) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>>(jni::alias_ref<jni::JString> /* sha256 */, jni::alias_ref<JCallback<margelo::nitro::hanzio::ota::JCallback_void_double_double::JavaPart>> /* onProgress */)>("downloadRelease");
+    auto __result = __method(_javaPart, CxxPart::getClass(), sha256, onProgress);
     return __result;
   }
   void JHybridHanzioOtaSpec::stageRevertToEmbedded() {

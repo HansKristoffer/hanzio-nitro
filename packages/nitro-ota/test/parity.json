@@ -1,0 +1,1533 @@
+{
+ "selection": [
+  {
+   "name": "installs the newest",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b"
+  },
+  {
+   "name": "stays on the newest",
+   "major": 1,
+   "activeSha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "none"
+  },
+  {
+   "name": "skips a blocked one",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [
+    "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b"
+   ],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440"
+  },
+  {
+   "name": "stays when the newer one is blocked",
+   "major": 1,
+   "activeSha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [
+    "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b"
+   ],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "none"
+  },
+  {
+   "name": "goes back after a rollback",
+   "major": 1,
+   "activeSha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440"
+  },
+  {
+   "name": "goes back to the store build",
+   "major": 1,
+   "activeSha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": []
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "revert"
+  },
+  {
+   "name": "has nothing to go back from",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": []
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "none"
+  },
+  {
+   "name": "waits for a store update",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 2,
+   "installId": "device-001",
+   "expected": "none"
+  },
+  {
+   "name": "ignores a met minMajor",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 1,
+   "installId": "device-001",
+   "expected": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b"
+  },
+  {
+   "name": "ignores another major",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 2,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "none"
+  },
+  {
+   "name": "has no track",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": null,
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "none"
+  },
+  {
+   "name": "is not in a 0% rollout",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z",
+      "rollout": 0
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440"
+  },
+  {
+   "name": "keeps an update after its rollout is lowered",
+   "major": 1,
+   "activeSha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z",
+      "rollout": 0
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "none"
+  },
+  {
+   "name": "store build contains the newest",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": "3:3333333333333333333333333333333333333333:bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "none"
+  },
+  {
+   "name": "store build contains an older one",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": "2:2222222222222222222222222222222222222222:0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b"
+  },
+  {
+   "name": "store build beats the update it contains",
+   "major": 1,
+   "activeSha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": "3:3333333333333333333333333333333333333333:bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "revert"
+  },
+  {
+   "name": "store build stops counting after a rollback",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": "2:2222222222222222222222222222222222222222:0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440"
+  },
+  {
+   "name": "pinned",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+   "allowDevMenu": true,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c"
+  },
+  {
+   "name": "pinned and running",
+   "major": 1,
+   "activeSha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+   "pinnedSha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+   "allowDevMenu": true,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "none"
+  },
+  {
+   "name": "pinned to the store build",
+   "major": 1,
+   "activeSha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+   "pinnedSha256": "__embedded__",
+   "allowDevMenu": true,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "revert"
+  },
+  {
+   "name": "pin that is gone",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": "f8ca96e9eb6e49b8655f1ab6b4e35d2686552017f70b0142a608b8fd44125344",
+   "allowDevMenu": true,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b"
+  },
+  {
+   "name": "pin without the developer menu",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     },
+     {
+      "version": "1.1",
+      "major": 1,
+      "minor": 1,
+      "gitSha": "1111111111111111111111111111111111111111",
+      "sha256": "10f6403ad988d096ad172d1bf7243edf98ec68db91f6c3be4d7ed5a741290e0c",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-001",
+   "expected": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b"
+  },
+  {
+   "name": "half rollout on device 0",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z",
+      "rollout": 50
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-0",
+   "expected": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440"
+  },
+  {
+   "name": "half rollout on device 1",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z",
+      "rollout": 50
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-1",
+   "expected": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440"
+  },
+  {
+   "name": "half rollout on device 2",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z",
+      "rollout": 50
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-2",
+   "expected": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b"
+  },
+  {
+   "name": "half rollout on device 3",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z",
+      "rollout": 50
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-3",
+   "expected": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440"
+  },
+  {
+   "name": "half rollout on device 4",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z",
+      "rollout": 50
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-4",
+   "expected": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440"
+  },
+  {
+   "name": "half rollout on device 5",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z",
+      "rollout": 50
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-5",
+   "expected": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440"
+  },
+  {
+   "name": "half rollout on device 6",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z",
+      "rollout": 50
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-6",
+   "expected": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440"
+  },
+  {
+   "name": "half rollout on device 7",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z",
+      "rollout": 50
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-7",
+   "expected": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440"
+  },
+  {
+   "name": "half rollout on device 8",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z",
+      "rollout": 50
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-8",
+   "expected": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b"
+  },
+  {
+   "name": "half rollout on device 9",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z",
+      "rollout": 50
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-9",
+   "expected": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440"
+  },
+  {
+   "name": "half rollout on device 10",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z",
+      "rollout": 50
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-10",
+   "expected": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440"
+  },
+  {
+   "name": "half rollout on device 11",
+   "major": 1,
+   "activeSha256": null,
+   "pinnedSha256": null,
+   "allowDevMenu": false,
+   "includedRelease": null,
+   "track": {
+    "major": 1,
+    "lastMinor": 3,
+    "releases": [
+     {
+      "version": "1.3",
+      "major": 1,
+      "minor": 3,
+      "gitSha": "3333333333333333333333333333333333333333",
+      "sha256": "bc01e0a316257901cc8f8fd979c0610b599da97dcd2534b8a14390a0cf3d6c5b",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z",
+      "rollout": 50
+     },
+     {
+      "version": "1.2",
+      "major": 1,
+      "minor": 2,
+      "gitSha": "2222222222222222222222222222222222222222",
+      "sha256": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440",
+      "size": 100,
+      "mandatory": false,
+      "publishedAt": "2027-01-01T00:00:00Z"
+     }
+    ]
+   },
+   "blocked": [],
+   "minMajor": 0,
+   "installId": "device-11",
+   "expected": "0aec6fc5debb959ed67c3a6e2c56720d1f4f09c87f6c42106e731ead5c921440"
+  }
+ ],
+ "files": {
+  "baseUrl": "https://ota.example.com/",
+  "embeddedAssets": [
+   "icon"
+  ],
+  "track": {
+   "app": "demo",
+   "platform": "ios",
+   "channel": "pr-7",
+   "assets": [
+    {
+     "kind": "image",
+     "name": "logo",
+     "scale": 2,
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "size": 10
+    },
+    {
+     "kind": "font",
+     "name": "inter",
+     "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "size": 20
+    },
+    {
+     "kind": "image",
+     "name": "icon",
+     "scale": 1,
+     "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "size": 5
+    }
+   ],
+   "releases": [
+    {
+     "version": "1.2",
+     "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+     "size": 200,
+     "assets": [
+      1,
+      2,
+      0
+     ],
+     "patches": [
+      {
+       "fromSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+       "size": 3,
+       "data": "AQID"
+      },
+      {
+       "fromSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+       "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+       "size": 30
+      }
+     ]
+    },
+    {
+     "version": "1.1",
+     "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+     "size": 100,
+     "assets": [
+      0
+     ]
+    },
+    {
+     "version": "1.0",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "size": 50
+    }
+   ]
+  },
+  "expected": [
+   {
+    "version": "1.2",
+    "url": "https://ota.example.com/demo/ios/pr-7/bundles/2222222222222222222222222222222222222222222222222222222222222222.bin",
+    "assets": [
+     "https://ota.example.com/demo/ios/pr-7/assets/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.bin",
+     "https://ota.example.com/demo/ios/pr-7/assets/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bin"
+    ],
+    "patches": [
+     {
+      "url": "https://ota.example.com/demo/ios/pr-7/patches/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.bin",
+      "data": "AQID"
+     },
+     {
+      "url": "https://ota.example.com/demo/ios/pr-7/patches/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.bin"
+     }
+    ]
+   },
+   {
+    "version": "1.1",
+    "url": "https://ota.example.com/demo/ios/pr-7/bundles/1111111111111111111111111111111111111111111111111111111111111111.bin",
+    "assets": [
+     "https://ota.example.com/demo/ios/pr-7/assets/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bin"
+    ],
+    "patches": []
+   },
+   {
+    "version": "1.0",
+    "url": "https://ota.example.com/demo/ios/pr-7/bundles/0000000000000000000000000000000000000000000000000000000000000000.bin",
+    "assets": [],
+    "patches": []
+   }
+  ]
+ },
+ "patches": [
+  {
+   "name": "changed bytes",
+   "old": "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",
+   "target": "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",
+   "patch": "Tk9UQVBBVDG4CwAAAAAAABQAAAAjAAAACQAAAAEAAAB42tvOzcDAyMDA8P3r//8AEtkErnja7dABDQAACAMgu5nORNZzM8YHEZh6XQDEWAUAaQ6QBgGEeNrTBwAAMAAw"
+  },
+  {
+   "name": "inserted and removed",
+   "old": "u3cz76tmIt6aVhHNiUUBvHg08KxnI9+bVxLOikYCvXk18a1oJOCcWBPPi0cDvno28q5pJeGdWRTQjEgEv3s3869qJuKeWhbRjUkFwXw49LBsJ+OfWxfSjkoGwn059bFtKOSgXBjTj0sHw3469rJuKeWhXRnUkEwIxH8797NvKuaiXhrVkU0JxYA8+LRwLOejXxvXkk4KxoI9+bVxLeikYBzYk08Lx4M++rZyLumlYR3ZlFAMyIQ/+7dzL+qmYh7alVENyYVA/Lh0MOunYx/bllIOyoZC/bl1Me2oZCDcmFMPy4dD/rp2Mu6pZSHdmVQQzIhE/7t3M++qZiLemlURzYlFALx4NPCrZyPfm1YSzopGAb15NfGsaCTgnFgTz4tHA756NvKuaSXhnVkU0IxIBL97N/OvaibinloV0Y1JBcB8OPSwayfjn1sW0o5KBsF9OfWxbCjkoFwX049LB8J+OvaybinloV0Z1JBMCMR/O/ezbyrmol4a1ZFNCcWAPPi0cCvno18b1pJOCsaBPfm1cSzopGAc15NPC8eCPvq2ci3ppWEd2ZRQDMiEP/u3cy/qpmIe2pVRDcmFQPy4dDDrp2Mf25ZSDsqGQf25dTHsqGQg3JdTD8uHQv66djLtqWUh3ZhUEMyIQ/+7dzPvqmYi3ppVEc2JRQC8eDTwq2cj35tWEs6KRgG9eTXxrGgk4JxXE8+LRwK+ejbyrWkl4Z1YFNCMSAO/ezfzrmom4p5ZFdGNSQXAfDj0sGsn459bFtKOSgbBfTn1sWwo5KBcF9OPSwfCfjr2sm0p5aFdGNSQTAjDfzv3s24q5qJeGdWRTQnEgDz4tG8r56NfG9aSTgrGgT35tXEs6KRgHNeTTwvHgj76tnIt6aVhHdiUUAzIgz/7t3Mu6qZiHtmVUQ3JhED8uHQv66djH9qWUg7KhUH9uXUx7KhkINyXUw/Lh0L+unYy7allId2YVBDMiEP/u3cz7qpmIt6ZVRHNiUQAvHg076tnI9+aVhLOikUBvXk18KxoJOCcVxPPi0cCvno28q1pJeGdWBTQjEgDv3s3865qJuKeWRXRjUkEwHw49K9rJ+OfWhbSjkoFwX059bBsKOSgWxfTj0sGwn469rJtKeWhXRjUkEwIw38797NuKuaiXhnVkU0JxIA8+LRvK+ejXxrWkk4KxYE9+bVwLOikYBvXk08LxoI++rZxLemlYRzYlFAMyIM/+7dzLuqmYh7ZlVENyYRA/Lh0L+unYx/allIOyoVB/bl1MOyoZCDbl1MPy4ZC/rp2Me2pZSHcmFQQzIdD/7t3Mu6qZiLemVURzYlEALx4NO+rZyPfmlYSzopFAb15NfCsaCTgm1cTz4tGAr56NvGtaSXhnFgU0IxHA797N/KuaibinVkV0Y1IBMB8OPSvayfjn1oW0o5KBcF9OfWwbCjkoFsX049LBsJ+OvaxbSnloVwY1JBMB8N/O/eybirmol0Z1ZFNCMSAPPizbyvno18a1pJOCsWBPfm1cCzopGAb15NPC8aCPvq2cS3ppWEc2JRQDMeDP/u3ci7qpmId2ZVRDciEQPy4cy/rp2Me2pZSDsmFQf25dTDsqGQg25dTD8uGQv66djHtqWUh3JhUEMyHQ/+7dzLuqmYi3ZlVEc2IRAC8eDPvq2cj3ppWEs6JRQG9eTTwrGgk35tXE8+LRgK+ejbxrWkl4ZxYFNCMRwO/ezfyrmom4p1ZFdGNSATAfDjzr2sn455aFtKOSQXBfTn0sGwo5J9bF9OPSgbCfjr1sW0p5aFcGNSQTAfDfzv3sm4q5qJdGdWRTQjEgDz4s28r56NeGtaSTgnFgT35tHAs6KRfG9eTTwrGgj76tXEt6aVgHNiUUAvHgz/7t3Iu6qZiHdmVUQ3IhED8uHMv66djHtqWUg7JhUH9uXQw7KhkH9uXUw/KhkL+unUx7allINyYVBDLh0P/u3Yy7qpmIt2ZVRHNiEQAvHgz76tnI96aVhLOiUUBvXk08KxoJN+bVxPPikYCvno18a1pJeCcWBTQi0cDv3s28q5qJuGdWRXRjEgEwHw4869rJ+OeWhbSjkkFwX059LBsKOSfWxfTj0oGwn469bFtKeWgXBjUkEsHw3879rJuKuahXRnVkUwIxIA897NvK+eiXhrWkk4JxYE9+bRwLOikXxvXk08KxoI++rVxLemlYBzYlFALx4M/+7ZyLuqmYR3ZlVEMyIRA/LdzL+unYh7allINyYVB/bh0MOyoZB/bl1MPyoZC/rp1Me2pZSDcmFQQy4dD/7t2Mu6qZiHdmVURzIhEALx3M++rZyLemlYSzYlFAb14NPCsaCPfm1cTzopGAr56NfGtaSXgnFgU0ItHA797NvKuaibhnVkV0YxIBMB8N/OvayfinloW0o1JBcF9OPSwbCjjn1sX045KBsJ+OfWxbSnloFwY1JBLB8N/O/aybirmoV0Z1ZFMCMSAPPezbyvnol4a1pJNCcWBPfi0cCzoo18b15NOCsaCPvm1cS3ppGAc2JRPC8eDP/u2ci7qpmEd2ZVRDMiEQPy3cy/rp2Ie2pZSDcmFQf24dDDsqGMf25dTDsqGQv65dTHtqWQg3JhUD8uHQ/+6djLuqmUh3ZlVEcyIRAC8dzPvq2ci3ppWEs2JRQG9eDTwrGgj35tXE86KRgK+eTXxrWkk4JxYFM+LRwO/ejbyrmol4Z1ZFdCMSATAezfzr2sn4p5aFtKNSQXBfTj0sGwo459bF9OOSgbCfjn1sW0p5KBcGNSPSwfDfzr2sm4q5aFdGdWQTAjEgDv3s28r5qJeGtaRTQnFgT34tHAs6KNfG9eTTgrGgj75tXEt6aRgHNiUTwvHgz/6tnIu6qVhHdmVUAzIhED7t3Mv66ZiHtqWUQ3JhUH8uHQw7KhjH9uXUw7KhkL+uXUx7alkINyYVA/Lh0P/unYy7qplId2ZVRDMiEQAu3cz76tmIt6aVhHNiUUBvHg08KxnI9+bVxLOikYCvnk18a1pJOCcWBTPi0cDv3o28q5qJeGdWRXQjEgEwHs3869rJuKeWhbRjUkFwXw49LBsJ+OfWxfSjkoGwn059bFtKOSgXBjUj0sHw3869rJuKuWhXRnVkEwIxIA797NvK+aiXhrWkU0JxYE8+LRwLOejXxvXkk4KxoI9+bVxLeikYBzYk08Lx4M++rZyLuqlYR3ZlVAMyIRA+7dzL+umYh7allENyYVB/Lh0MOynYx/bl1IOyoZC/bl1Me2oZCDcmFMPy4dD/rp2Mu6pZSHdmVQQzIhEALt3M++rZiLemlYRzYlFAbx4NPCsZyPfm1cSzopGAr15NfGtaCTgnFgTz4tHA756NvKuaSXhnVkU0IxIBL97N/OvaybinloW0Y1JBcF8OPSwbCfjn1sX0o5KBsJ9OfWxbSjkoFwY049LB8N+OvaybinloV0Z1JBMCMR/O/ezbyrmol4a1ZFNCcWBPPi0cCzno18b15JOCsaCPfm1cS3opGAc2JNPC8eDPvq2ci7ppWEd2ZRQDMiEP/u3cy/qpmIe2pVRDcmFQPy4dDDrp2Mf25dSDsqGQv25dTHtqGQg3JhTD8uHQ/66djLuqWUh3ZlUEMyIRP+7dzPvqmYi3ppVEc2JRQC8eDTwq2cj35tWEs6KRgG9eTXxrWgk4JxYE8+LRwO+ejbyrmkl4Z1ZFNCMSAS/ezfzr2om4p5aFdGNSQXAfDj0sGsn459bFtKOSgbBfTn1sWwo5KBcF9OPSwfDfjr2sm4p5aFdGdSQTAjEfzv3s28q5qJeGtWRTQnFgDz4tHAr56NfG9aSTgrGgT35tXEs6KRgHNeTTwvHgj76tnIu6aVhHdmUUAzIhD/7t3Mv6qZiHtqVUQ3JhUD8uHQw66djH9uWUg7KhkH9uXUx7KhkINyXUw/Lh0L+unYy7allId2YVBDMiET/u3cz76pmIt6aVRHNiUUAvHg08KtnI9+bVhLOikYBvXk18axoJOCcVxPPi0cCvno28q1pJeGdWBTQ",
+   "target": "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",
+   "patch": "Tk9UQVBBVDGsDQAAAAAAACkAAAAjAAAACgAAAAEAAAB42mNggIAUIPZhgbBnsjIwaDEyMDAB2YI//v834YCIn/n+/z8AZtUIhHja7cyhEQAACMSwZ/+l0XgwXCIqmwBsq5lvGwCAcw1vvwAMeNp7txIAAocBmA=="
+  },
+  {
+   "name": "moved around",
+   "old": "u3cz76tmIt6aVhHNiUUBvHg08KxnI9+bVxLOikYCvXk18a1oJOCcWBPPi0cDvno28q5pJeGdWRTQjEgEv3s3869qJuKeWhbRjUkFwXw49LBsJ+OfWxfSjkoGwn059bFtKOSgXBjTj0sHw3469rJuKeWhXRnUkEwIxH8797NvKuaiXhrVkU0JxYA8+LRwLOejXxvXkk4KxoI9+bVxLeikYBzYk08Lx4M++rZyLumlYR3ZlFAMyIQ/+7dzL+qmYh7alVENyYVA/Lh0MOunYx/bllIOyoZC/bl1Me2oZCDcmFMPy4dD/rp2Mu6pZSHdmVQQzIhE/7t3M++qZiLemlURzYlFALx4NPCrZyPfm1YSzopGAb15NfGsaCTgnFgTz4tHA756NvKuaSXhnVkU0IxIBL97N/OvaibinloV0Y1JBcB8OPSwayfjn1sW0o5KBsF9OfWxbCjkoFwX049LB8J+OvaybinloV0Z1JBMCMR/O/ezbyrmol4a1ZFNCcWAPPi0cCvno18b1pJOCsaBPfm1cSzopGAc15NPC8eCPvq2ci3ppWEd2ZRQDMiEP/u3cy/qpmIe2pVRDcmFQPy4dDDrp2Mf25ZSDsqGQf25dTHsqGQg3JdTD8uHQv66djLtqWUh3ZhUEMyIQ/+7dzPvqmYi3ppVEc2JRQC8eDTwq2cj35tWEs6KRgG9eTXxrGgk4JxXE8+LRwK+ejbyrWkl4Z1YFNCMSAO/ezfzrmom4p5ZFdGNSQXAfDj0sGsn459bFtKOSgbBfTn1sWwo5KBcF9OPSwfCfjr2sm0p5aFdGNSQTAjDfzv3s24q5qJeGdWRTQnEgDz4tG8r56NfG9aSTgrGgT35tXEs6KRgHNeTTwvHgj76tnIt6aVhHdiUUAzIgz/7t3Mu6qZiHtmVUQ3JhED8uHQv66djH9qWUg7KhUH9uXUx7KhkINyXUw/Lh0L+unYy7allId2YVBDMiEP/u3cz7qpmIt6ZVRHNiUQAvHg076tnI9+aVhLOikUBvXk18KxoJOCcVxPPi0cCvno28q1pJeGdWBTQjEgDv3s3865qJuKeWRXRjUkEwHw49K9rJ+OfWhbSjkoFwX059bBsKOSgWxfTj0sGwn469rJtKeWhXRjUkEwIw38797NuKuaiXhnVkU0JxIA8+LRvK+ejXxrWkk4KxYE9+bVwLOikYBvXk08LxoI++rZxLemlYRzYlFAMyIM/+7dzLuqmYh7ZlVENyYRA/Lh0L+unYx/allIOyoVB/bl1MOyoZCDbl1MPy4ZC/rp2Me2pZSHcmFQQzIdD/7t3Mu6qZiLemVURzYlEALx4NO+rZyPfmlYSzopFAb15NfCsaCTgm1cTz4tGAr56NvGtaSXhnFgU0IxHA797N/KuaibinVkV0Y1IBMB8OPSvayfjn1oW0o5KBcF9OfWwbCjkoFsX049LBsJ+OvaxbSnloVwY1JBMB8N/O/eybirmol0Z1ZFNCMSAPPizbyvno18a1pJOCsWBPfm1cCzopGAb15NPC8aCPvq2cS3ppWEc2JRQDMeDP/u3ci7qpmId2ZVRDciEQPy4cy/rp2Me2pZSDsmFQf25dTDsqGQg25dTD8uGQv66djHtqWUh3JhUEMyHQ/+7dzLuqmYi3ZlVEc2IRAC8eDPvq2cj3ppWEs6JRQG9eTTwrGgk35tXE8+LRgK+ejbxrWkl4ZxYFNCMRwO/ezfyrmom4p1ZFdGNSATAfDjzr2sn455aFtKOSQXBfTn0sGwo5J9bF9OPSgbCfjr1sW0p5aFcGNSQTAfDfzv3sm4q5qJdGdWRTQjEgDz4s28r56NeGtaSTgnFgT35tHAs6KRfG9eTTwrGgj76tXEt6aVgHNiUUAvHgz/7t3Iu6qZiHdmVUQ3IhED8uHMv66djHtqWUg7JhUH9uXQw7KhkH9uXUw/KhkL+unUx7allINyYVBDLh0P/u3Yy7qpmIt2ZVRHNiEQAvHgz76tnI96aVhLOiUUBvXk08KxoJN+bVxPPikYCvno18a1pJeCcWBTQi0cDv3s28q5qJuGdWRXRjEgEwHw4869rJ+OeWhbSjkkFwX059LBsKOSfWxfTj0oGwn469bFtKeWgXBjUkEsHw3879rJuKuahXRnVkUwIxIA897NvK+eiXhrWkk4JxYE9+bRwLOikXxvXk08KxoI++rVxLemlYBzYlFALx4M/+7ZyLuqmYR3ZlVEMyIRA/LdzL+unYh7allINyYVB/bh0MOyoZB/bl1MPyoZC/rp1Me2pZSDcmFQQy4dD/7t2Mu6qZiHdmVURzIhEALx3M++rZyLemlYSzYlFAb14NPCsaCPfm1cTzopGAr56NfGtaSXgnFgU0ItHA797NvKuaibhnVkV0YxIBMB8N/OvayfinloW0o1JBcF9OPSwbCjjn1sX045KBsJ+OfWxbSnloFwY1JBLB8N/O/aybirmoV0Z1ZFMCMSAPPezbyvnol4a1pJNCcWBPfi0cCzoo18b15NOCsaCPvm1cS3ppGAc2JRPC8eDP/u2ci7qpmEd2ZVRDMiEQPy3cy/rp2Ie2pZSDcmFQf24dDDsqGMf25dTDsqGQv65dTHtqWQg3JhUD8uHQ/+6djLuqmUh3ZlVEcyIRAC8dzPvq2ci3ppWEs2JRQG9eDTwrGgj35tXE86KRgK+eTXxrWkk4JxYFM+LRwO/ejbyrmol4Z1ZFdCMSATAezfzr2sn4p5aFtKNSQXBfTj0sGwo459bF9OOSgbCfjn1sW0p5KBcGNSPSwfDfzr2sm4q5aFdGdWQTAjEgDv3s28r5qJeGtaRTQnFgT34tHAs6KNfG9eTTgrGgj75tXEt6aRgHNiUTwvHgz/6tnIu6qVhHdmVUAzIhED7t3Mv66ZiHtqWUQ3JhUH8uHQw7KhjH9uXUw7KhkL+uXUx7alkINyYVA/Lh0P/unYy7qplId2ZVRDMiEQAu3cz76tmIt6aVhHNiUUBvHg08KxnI9+bVxLOikYCvnk18a1pJOCcWBTPi0cDv3o28q5qJeGdWRXQjEgEwHs3869rJuKeWhbRjUkFwXw49LBsJ+OfWxfSjkoGwn059bFtKOSgXBjUj0sHw3869rJuKuWhXRnVkEwIxIA797NvK+aiXhrWkU0JxYE8+LRwLOejXxvXkk4KxoI9+bVxLeikYBzYk08Lx4M++rZyLuqlYR3ZlVAMyIRA+7dzL+umYh7allENyYVB/Lh0MOynYx/bl1IOyoZC/bl1Me2oZCDcmFMPy4dD/rp2Mu6pZSHdmVQQzIhEALt3M++rZiLemlYRzYlFAbx4NPCsZyPfm1cSzopGAr15NfGtaCTgnFgTz4tHA756NvKuaSXhnVkU0IxIBL97N/OvaybinloW0Y1JBcF8OPSwbCfjn1sX0o5KBsJ9OfWxbSjkoFwY049LB8N+OvaybinloV0Z1JBMCMR/O/ezbyrmol4a1ZFNCcWBPPi0cCzno18b15JOCsaCPfm1cS3opGAc2JNPC8eDPvq2ci7ppWEd2ZRQDMiEP/u3cy/qpmIe2pVRDcmFQPy4dDDrp2Mf25dSDsqGQv25dTHtqGQg3JhTD8uHQ/66djLuqWUh3ZlUEMyIRP+7dzPvqmYi3ppVEc2JRQC8eDTwq2cj35tWEs6KRgG9eTXxrWgk4JxYE8+LRwO+ejbyrmkl4Z1ZFNCMSAS/ezfzr2om4p5aFdGNSQXAfDj0sGsn459bFtKOSgbBfTn1sWwo5KBcF9OPSwfDfjr2sm4p5aFdGdSQTAjEfzv3s28q5qJeGtWRTQnFgDz4tHAr56NfG9aSTgrGgT35tXEs6KRgHNeTTwvHgj76tnIu6aVhHdmUUAzIhD/7t3Mv6qZiHtqVUQ3JhUD8uHQw66djH9uWUg7KhkH9uXUx7KhkINyXUw/Lh0L+unYy7allId2YVBDMiET/u3cz76pmIt6aVRHNiUUAvHg08KtnI9+bVhLOikYBvXk18axoJOCcVxPPi0cCvno28q1pJeGdWBTQ",
+   "target": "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",
+   "patch": "Tk9UQVBBVDHQBwAAAAAAAB4AAAAXAAAACAAAAAEAAAB42mNggIAL7AwML5ghbI8v///D2BJ//v8HAGypCPp42mNgGAWjYBSMglEwCkbBUAcAB9AAAXjaAwAAAAAB"
+  },
+  {
+   "name": "nothing in common",
+   "old": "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",
+   "target": "llIOyoVB/bl1MOyoZCDcl1MPy4dC/rp2Mu2pZSHdmFQQzIhD/7t3M+6qZiLemVURzYlEALx4NO+rZyPfmlYSzopFAb15NfCsaCTgm1cTz4tGAr56NvKtaSXhnVgU0IxIA797N/OuaibinlkV0Y1JBMB8OPSvayfjn1oW0o5KBcF9OfWwbCjkoFsX049LBsJ+OvaxbSnloVwY1JBMCMN/O/ezbirmol4Z1ZFNCcSAPPi0byvno18a1pJOCsWBPfm1cCzopGAb15NPC8aCPvq2cS3ppWEc2JRQDMeDP/u3ci7qpmIe2ZVRDcmEQPy4dC/rp2Mf2pZSDsqFQf25dTDsqGQg25dTD8uGQv66djHtqWUh3JhUEMyHQ/+7dzLuqmYi3ZlVEc2JRAC8eDTvq2cj35pWEs6KRQG9eTXwrGgk4JtXE8+LRgK+ejbxrWkl4ZxYFNCMRwO/ezfyrmom4p1ZFdGNSATAfDjzr2sn459aFtKOSgXBfTn1sGwo5KBbF9OPSwbCfjr2sW0p5aFcGNSQTAfDfzv3sm4q5qJdGdWRTQjEgDz4s28r56NeGtaSTgnFgT35tXAs6KRgG9eTTwvGgj76tnEt6aVhHNiUUAzHgz/7t3Iu6qZiHdmVUQ3IhED8uHMv66djHtqWUg7JhUH9uXQw7Kg=",
+   "patch": "Tk9UQVBBVDH0AQAAAAAAABgAAAAaAAAACAAAAAEAAAB42mNggIDVzAwMXxgh7Jv///8HAB/OBXp42mNgQAaMeAmiAa2NYaCzMYzDyxgAKtQAKXjaAwAAAAAB"
+  },
+  {
+   "name": "the same",
+   "old": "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",
+   "target": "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",
+   "patch": "Tk9UQVBBVDG4CwAAAAAAABEAAAAaAAAACAAAAAEAAAB42tvBzQAGHl/+/wcAEB4D/nja7cExAQAAAMKg9U9tDQ+gAACAdwMLuAABeNoDAAAAAAE="
+  }
+ ]
+}

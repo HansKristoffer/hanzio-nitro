@@ -5,6 +5,7 @@ import {
   type OtaPolicyPayload,
   type OtaRelease,
   type OtaTrackPayload,
+  type OtaTrackRelease,
 } from './types';
 
 export const OTA_MAX_TRACK_RELEASES = 10;
@@ -163,13 +164,11 @@ export function selectOtaAction(input: SelectionInput): OtaCheckResult {
     (release, index) =>
       releaseId(release) === input.includedRelease && index === lastMinor - release.minor,
   );
-  const selected = releases.find(
-    (release) =>
-      release === included ||
-      (!blacklisted.has(release.sha256) &&
-        (release.sha256 === input.activeSha256 ||
-          isReleaseEligibleForRollout(input.installId, release, input.sha256Hex))),
-  );
+  const isForThisPhone = (release: OtaTrackRelease) =>
+    !blacklisted.has(release.sha256) &&
+    (release.sha256 === input.activeSha256 ||
+      isReleaseEligibleForRollout(input.installId, release, input.sha256Hex));
+  const selected = releases.find((release) => release === included || isForThisPhone(release));
 
   if (selected && selected.sha256 === input.activeSha256) {
     return { status: 'up-to-date' };
@@ -183,9 +182,18 @@ export function selectOtaAction(input: SelectionInput): OtaCheckResult {
     return { status: 'revert-to-embedded', mandatory: Boolean(input.track.revertMandatory) };
   }
 
+  // A phone that skips a mandatory update still has to reload for the one that replaced it.
+  const current = releases.findIndex((release) =>
+    input.activeSha256 === null ? release === included : release.sha256 === input.activeSha256,
+  );
+  const missed = input.activeSha256 === null && current === -1 ? releases : releases.slice(0, Math.max(current, 0));
+  const mandatory =
+    selected.mandatory ||
+    missed.slice(releases.indexOf(selected)).some((release) => release.mandatory && isForThisPhone(release));
+
   return {
     status: 'ota-available',
-    release: toAvailableRelease(selected, input.stagedTargetSha256),
+    release: toAvailableRelease({ ...selected, mandatory }, input.stagedTargetSha256),
   };
 }
 
@@ -211,7 +219,7 @@ export function isStagedTargetObsolete(
 }
 
 function toAvailableRelease(
-  release: OtaRelease,
+  release: OtaTrackRelease,
   stagedTargetSha256: string | typeof OTA_EMBEDDED_TARGET | null,
 ) {
   return {

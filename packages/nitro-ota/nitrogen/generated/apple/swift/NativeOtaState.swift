@@ -28,8 +28,9 @@ public struct NativeOtaState: Equatable, Hashable, Sendable {
   public let cachedMinMajor: Double
   public let cachedStoreUrl: String
   public let includedRelease: String
+  public let lastInstallJson: String
 
-  public init(activeSha256: String, activeVersion: String, major: Double, fingerprint: String, channel: String, defaultChannel: String, allowDevMenu: Bool, pinnedSha256: String, installId: String, launchStatus: String, rolledBackSha256: String, rolledBackVersion: String, rolledBackReason: String, stagedTargetSha256: String, blacklistedSha256sJson: String, cachedMinMajor: Double, cachedStoreUrl: String, includedRelease: String) {
+  public init(activeSha256: String, activeVersion: String, major: Double, fingerprint: String, channel: String, defaultChannel: String, allowDevMenu: Bool, pinnedSha256: String, installId: String, launchStatus: String, rolledBackSha256: String, rolledBackVersion: String, rolledBackReason: String, stagedTargetSha256: String, blacklistedSha256sJson: String, cachedMinMajor: Double, cachedStoreUrl: String, includedRelease: String, lastInstallJson: String) {
     self.activeSha256 = activeSha256
     self.activeVersion = activeVersion
     self.major = major
@@ -48,11 +49,12 @@ public struct NativeOtaState: Equatable, Hashable, Sendable {
     self.cachedMinMajor = cachedMinMajor
     self.cachedStoreUrl = cachedStoreUrl
     self.includedRelease = includedRelease
+    self.lastInstallJson = lastInstallJson
   }
 
   @_spi(NitroCxx)
-  public static func init_cxx(_ activeSha256: String, _ activeVersion: String, _ major: Double, _ fingerprint: String, _ channel: String, _ defaultChannel: String, _ allowDevMenu: Bool, _ pinnedSha256: String, _ installId: String, _ launchStatus: String, _ rolledBackSha256: String, _ rolledBackVersion: String, _ rolledBackReason: String, _ stagedTargetSha256: String, _ blacklistedSha256sJson: String, _ cachedMinMajor: Double, _ cachedStoreUrl: String, _ includedRelease: String) -> Self {
-    return Self(activeSha256: activeSha256, activeVersion: activeVersion, major: major, fingerprint: fingerprint, channel: channel, defaultChannel: defaultChannel, allowDevMenu: allowDevMenu, pinnedSha256: pinnedSha256, installId: installId, launchStatus: launchStatus, rolledBackSha256: rolledBackSha256, rolledBackVersion: rolledBackVersion, rolledBackReason: rolledBackReason, stagedTargetSha256: stagedTargetSha256, blacklistedSha256sJson: blacklistedSha256sJson, cachedMinMajor: cachedMinMajor, cachedStoreUrl: cachedStoreUrl, includedRelease: includedRelease)
+  public static func init_cxx(_ activeSha256: String, _ activeVersion: String, _ major: Double, _ fingerprint: String, _ channel: String, _ defaultChannel: String, _ allowDevMenu: Bool, _ pinnedSha256: String, _ installId: String, _ launchStatus: String, _ rolledBackSha256: String, _ rolledBackVersion: String, _ rolledBackReason: String, _ stagedTargetSha256: String, _ blacklistedSha256sJson: String, _ cachedMinMajor: Double, _ cachedStoreUrl: String, _ includedRelease: String, _ lastInstallJson: String) -> Self {
+    return Self(activeSha256: activeSha256, activeVersion: activeVersion, major: major, fingerprint: fingerprint, channel: channel, defaultChannel: defaultChannel, allowDevMenu: allowDevMenu, pinnedSha256: pinnedSha256, installId: installId, launchStatus: launchStatus, rolledBackSha256: rolledBackSha256, rolledBackVersion: rolledBackVersion, rolledBackReason: rolledBackReason, stagedTargetSha256: stagedTargetSha256, blacklistedSha256sJson: blacklistedSha256sJson, cachedMinMajor: cachedMinMajor, cachedStoreUrl: cachedStoreUrl, includedRelease: includedRelease, lastInstallJson: lastInstallJson)
   }
 
   @_spi(NitroCxx)
@@ -143,5 +145,10 @@ public struct NativeOtaState: Equatable, Hashable, Sendable {
   @_spi(NitroCxx)
   public borrowing func getIncludedRelease_cxx() -> String {
     return self.includedRelease
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getLastInstallJson_cxx() -> String {
+    return self.lastInstallJson
   }
 }

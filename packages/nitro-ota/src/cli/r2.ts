@@ -16,6 +16,17 @@ export interface S3GetResult {
   contentType: string | null;
 }
 
+export interface S3HeadResult {
+  etag: string | null;
+  contentLength: number;
+  lastModified: Date | null;
+}
+
+export interface S3ListedObject {
+  key: string;
+  lastModified: Date | null;
+}
+
 export interface S3PutOptions {
   contentType?: string;
   contentEncoding?: string;
@@ -38,10 +49,10 @@ export class S3PreconditionFailedError extends Error {
 
 export interface OtaStorage {
   getObject(key: string): Promise<S3GetResult | null>;
-  headObject(key: string): Promise<{ etag: string | null; contentLength: number } | null>;
+  headObject(key: string): Promise<S3HeadResult | null>;
   putObject(key: string, body: Uint8Array | string, options?: S3PutOptions): Promise<S3PutResult>;
   deleteObject(key: string): Promise<void>;
-  listObjects(prefix: string): Promise<string[]>;
+  listObjects(prefix: string): Promise<S3ListedObject[]>;
 }
 
 function sha256Hex(data: Uint8Array | string): string {
@@ -184,7 +195,7 @@ export class SigV4S3Client implements OtaStorage {
     };
   }
 
-  async headObject(key: string): Promise<{ etag: string | null; contentLength: number } | null> {
+  async headObject(key: string): Promise<S3HeadResult | null> {
     const res = await this.signedFetch('HEAD', key);
     if (res.status === 404) return null;
     if (!res.ok) {
@@ -194,6 +205,7 @@ export class SigV4S3Client implements OtaStorage {
     return {
       etag: res.headers.get('etag'),
       contentLength: Number.isFinite(len) ? len : 0,
+      lastModified: parseDate(res.headers.get('last-modified')),
     };
   }
 
@@ -228,8 +240,8 @@ export class SigV4S3Client implements OtaStorage {
     }
   }
 
-  async listObjects(prefix: string): Promise<string[]> {
-    const keys: string[] = [];
+  async listObjects(prefix: string): Promise<S3ListedObject[]> {
+    const objects: S3ListedObject[] = [];
     let continuationToken: string | undefined;
 
     while (true) {
@@ -242,13 +254,15 @@ export class SigV4S3Client implements OtaStorage {
       }
 
       const res = await this.signedFetch('GET', '', query);
-      if (res.status === 404) return keys;
+      if (res.status === 404) return objects;
       if (!res.ok) {
         throw new Error(`S3 ListObjectsV2 (${prefix}) failed (${res.status}): ${await res.text()}`);
       }
       const xml = await res.text();
-      for (const match of xml.matchAll(/<Key>([^<]+)<\/Key>/g)) {
-        keys.push(decodeXmlEntities(match[1]!));
+      for (const [, entry] of xml.matchAll(/<Contents>(.*?)<\/Contents>/gs)) {
+        const key = entry!.match(/<Key>([^<]+)<\/Key>/)?.[1];
+        const modified = entry!.match(/<LastModified>([^<]+)<\/LastModified>/)?.[1];
+        if (key) objects.push({ key: decodeXmlEntities(key), lastModified: parseDate(modified) });
       }
       const truncated = /<IsTruncated>true<\/IsTruncated>/.test(xml);
       const nextToken = xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/)?.[1];
@@ -256,7 +270,7 @@ export class SigV4S3Client implements OtaStorage {
       continuationToken = decodeXmlEntities(nextToken);
     }
 
-    return keys;
+    return objects;
   }
 }
 
@@ -299,6 +313,11 @@ export class PublicReadStorage implements OtaStorage {
   }
 }
 
+function parseDate(value: string | null | undefined): Date | null {
+  const date = new Date(value ?? Number.NaN);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 function decodeXmlEntities(value: string): string {
   return value
     .replace(/&amp;/g, '&')
@@ -306,6 +325,15 @@ function decodeXmlEntities(value: string): string {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'");
+}
+
+/** Runs `work` for every item, a few at a time. */
+export async function inParallel<T>(items: readonly T[], work: (item: T) => Promise<void>, limit = 8): Promise<void> {
+  const queue = items.values();
+  const worker = async () => {
+    for (const item of queue) await work(item);
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }
 
 /** Retry an optimistic-concurrency read-modify-write operation on S3 412 conflicts. */

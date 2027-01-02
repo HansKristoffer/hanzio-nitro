@@ -5,7 +5,6 @@ import {
   generateKeyPair,
   sha256Hex,
   signEnvelope,
-  verifyEnvelope,
 } from '../core/crypto';
 import {
   formatReleaseVersion,
@@ -21,18 +20,18 @@ import type {
   OtaPolicyPayload,
   OtaRelease,
   OtaReleaseAsset,
+  OtaReleasePatch,
   OtaStampedConfig,
-  OtaTrackPayload,
 } from '../core/types';
 import {
   assetKey,
-  assetPublicUrl,
   bundleKey,
-  bundlePublicUrl,
   majorsKey,
+  patchKey,
   policyKey,
   readOtaConfig,
   resolveSigningKeys,
+  storeBundleKey,
   trackKey,
 } from './config';
 import { computeFingerprint, readPrebuilt, type FingerprintResult } from './fingerprint';
@@ -41,15 +40,17 @@ import {
   getNow,
   getReadStorage,
   getStorage,
-  parseEnvelopeJson,
   readVerifiedMajors,
   readVerifiedPolicy,
   readVerifiedTrack,
   regenerateDevIndexNonFatal,
-  trustedTrackKeysForChannel,
+  verifyTrack,
+  writeTrack,
   type CommandRuntime,
+  type OtaTrack,
 } from './manifests';
-import { withOptimisticRetry } from './r2';
+import { loadPatchMaker, patchBases, publishPatches } from './patches';
+import { inParallel, withOptimisticRetry, type S3ListedObject, type S3PutOptions } from './r2';
 
 export interface KeygenResult {
   keyId: string;
@@ -152,6 +153,7 @@ export async function stampCommand(
     root,
     platform: options.platform,
     config,
+    keepBundle: true,
     bundleRunner: runtime?.bundleRunner,
   });
 
@@ -170,6 +172,7 @@ export async function stampCommand(
     fingerprint: fp.fingerprint,
     buildId: `${gitSha}:${now.toISOString()}`,
     ...(included ? { includedRelease: releaseId(included) } : {}),
+    embeddedAssets: [...new Set(fp.otaAssets?.map((asset) => asset.name))],
     allowDevMenu,
     publicKeys: config.publicKeys,
     ...(allowDevMenu && config.previewPublicKeys
@@ -183,6 +186,9 @@ export async function stampCommand(
   writeFileSync(outPath, `${JSON.stringify(stamped, null, 2)}\n`, 'utf8');
   return { path: outPath, stamped };
 }
+
+/** iOS and Android unpack gzip while they download, and it halves the size. */
+const BUNDLE_OPTIONS: S3PutOptions = { contentType: 'application/octet-stream', contentEncoding: 'gzip' };
 
 export interface ReserveMajorResult {
   major: number;
@@ -209,8 +215,10 @@ export async function reserveMajorCommand(
     root,
     platform: options.platform,
     config,
+    keepBundle: true,
     bundleRunner: runtime?.bundleRunner,
   });
+  const bundle = fp.bundleBytes!;
 
   return withOptimisticRetry(async () => {
     const existing = await readVerifiedMajors(storage, config, options.platform);
@@ -233,6 +241,7 @@ export async function reserveMajorCommand(
       fingerprint: fp.fingerprint,
       nativeGitSha: gitSha,
       reservedAt: now.toISOString(),
+      bundleSha256: sha256Hex(bundle),
       fingerprintSources: fp.sources,
     };
 
@@ -249,6 +258,11 @@ export async function reserveMajorCommand(
       },
     };
 
+    await storage.putObject(
+      storeBundleKey(config.app, options.platform, fp.fingerprint),
+      gzipSync(bundle, { level: 9 }),
+      BUNDLE_OPTIONS,
+    );
     const envelope = signEnvelope(nextPayload, signingKeys);
     await storage.putObject(
       majorsKey(config.app, options.platform),
@@ -284,6 +298,8 @@ export interface PublishOptions {
   gitSha?: string;
   /** Folder written by `pr-report --out-dir`. Publishes that bundle instead of building one. */
   prebuilt?: string;
+  /** Folder for the source map of this update, which reads its stack traces. It is never uploaded. */
+  sourceMapDir?: string;
 }
 
 export interface PublishResult {
@@ -292,6 +308,7 @@ export interface PublishResult {
   channel: string;
   deduplicated: boolean;
   dryRun: boolean;
+  sourceMapPath?: string;
 }
 
 function assertFastForwardAncestry(
@@ -335,11 +352,11 @@ interface ReleaseTarget {
   gitSha: string;
   bundleSha: string;
   bundleSize: number;
-  url: string;
   rollout: number;
   mandatory: boolean;
   message?: string;
   assets?: OtaReleaseAsset[];
+  patches?: OtaReleasePatch[];
   now: Date;
 }
 
@@ -347,7 +364,7 @@ interface ReleaseTarget {
  * The release a publish adds to the head of `prevTrack`. Republishing the live build keeps its
  * version and minor, so changing only rollout or mandatory does not bump the version.
  */
-function buildRelease(prevTrack: OtaTrackPayload | undefined, target: ReleaseTarget): OtaRelease {
+function buildRelease(prevTrack: OtaTrack | undefined, target: ReleaseTarget): OtaRelease {
   const live = prevTrack?.releases[0];
   const sameBuild = live !== undefined && live.gitSha === target.gitSha && live.sha256 === target.bundleSha;
   const minor = sameBuild ? live.minor : (prevTrack?.lastMinor ?? 0) + 1;
@@ -360,13 +377,36 @@ function buildRelease(prevTrack: OtaTrackPayload | undefined, target: ReleaseTar
     gitSha: target.gitSha,
     sha256: target.bundleSha,
     size: target.bundleSize,
-    url: target.url,
     rollout: target.rollout,
     mandatory: target.mandatory,
     ...(message !== undefined ? { message } : {}),
     ...(target.assets && target.assets.length > 0 ? { assets: target.assets } : {}),
+    ...(target.patches && target.patches.length > 0 ? { patches: target.patches } : {}),
     publishedAt: target.now.toISOString(),
   };
+}
+
+/** Only the newest release is worth the space. Patches for the others are files as well. */
+function withoutPatchData(release: OtaRelease): OtaRelease {
+  if (!release.patches) return release;
+  return { ...release, patches: release.patches.map(({ data: _, ...patch }) => patch) };
+}
+
+function writeSourceMap(
+  dir: string | undefined,
+  platform: OtaPlatform,
+  release: OtaRelease,
+  sourceMap: Uint8Array | undefined,
+): { sourceMapPath?: string } {
+  if (!dir) return {};
+  if (!sourceMap) {
+    console.warn('[nitro-ota] Warning: this bundle has no source map.');
+    return {};
+  }
+  mkdirSync(dir, { recursive: true });
+  const sourceMapPath = join(dir, `${platform}-${release.version}-${release.sha256.slice(0, 12)}.hbc.map`);
+  writeFileSync(sourceMapPath, sourceMap);
+  return { sourceMapPath };
 }
 
 export async function publishCommand(
@@ -397,7 +437,7 @@ export async function publishCommand(
   const signingKeys = resolveSigningKeys(config, isPreview, runtime?.env);
   const gitSha = options.gitSha ?? getHeadGitSha(root);
 
-  const fp = options.prebuilt
+  const fp: Omit<FingerprintResult, 'sources' | 'assetsHash'> = options.prebuilt
     ? readPrebuilt(options.prebuilt, options.platform)
     : await computeFingerprint({
         root,
@@ -443,7 +483,6 @@ export async function publishCommand(
   const bundleBytes = fp.bundleBytes;
   const bundleSha = sha256Hex(bundleBytes);
   const bundleObjKey = bundleKey(config.app, options.platform, channel, bundleSha);
-  const publicUrl = bundlePublicUrl(config.baseUrl, config.app, options.platform, channel, bundleSha);
   const extractedAssets = fp.otaAssets ?? [];
   const releaseAssets: OtaReleaseAsset[] = extractedAssets.map((asset) => ({
     kind: asset.kind,
@@ -451,7 +490,6 @@ export async function publishCommand(
     ...(asset.scale !== undefined ? { scale: asset.scale } : {}),
     sha256: asset.sha256,
     size: asset.size,
-    url: assetPublicUrl(config.baseUrl, config.app, options.platform, channel, asset.sha256),
   }));
   const releaseTarget: ReleaseTarget = {
     major: majorRecord.major,
@@ -460,7 +498,6 @@ export async function publishCommand(
     gitSha,
     bundleSha,
     bundleSize: bundleBytes.byteLength,
-    url: publicUrl,
     rollout,
     mandatory,
     message: options.message,
@@ -478,6 +515,7 @@ export async function publishCommand(
       channel,
       deduplicated: true,
       dryRun: Boolean(options.dryRun),
+      ...writeSourceMap(options.sourceMapDir, options.platform, preLive, fp.sourceMap),
     };
   }
 
@@ -495,31 +533,43 @@ export async function publishCommand(
     };
   }
 
-  // Upload immutable content-addressed `.hbc` bundle if not already present. iOS and Android unpack
-  // gzip while they download, and it halves the size.
-  const existingBundle = await storage.headObject(bundleObjKey);
-  if (!existingBundle) {
-    await storage.putObject(bundleObjKey, gzipSync(bundleBytes, { level: 9 }), {
-      contentType: 'application/octet-stream',
-      contentEncoding: 'gzip',
-      cacheControl: 'public, max-age=31536000, immutable',
-    });
-  }
+  // A file that a live update uses is safe. Any other one is uploaded again even if it exists, because
+  // that makes it new, and `prune` leaves new files alone until the track below names them.
+  const previous = preTrack?.payload.releases ?? [];
+  const usedShas = new Set(previous.flatMap((rel) => [rel.sha256, ...(rel.assets ?? []).map((asset) => asset.sha256)]));
+  const upload = async (key: string, sha256: string, body: () => Uint8Array, putOptions: S3PutOptions) => {
+    if (usedShas.has(sha256) && (await storage.headObject(key))) return;
+    await storage.putObject(key, body(), { ...putOptions, cacheControl: 'public, max-age=31536000, immutable' });
+  };
 
-  // Upload immutable content-addressed bitmap images & fonts deduplicated by SHA-256.
-  const uploadedAssetShas = new Set<string>();
-  for (const asset of extractedAssets) {
-    if (uploadedAssetShas.has(asset.sha256)) continue;
-    uploadedAssetShas.add(asset.sha256);
-    const key = assetKey(config.app, options.platform, channel, asset.sha256);
-    const existingAsset = await storage.headObject(key);
-    if (!existingAsset) {
-      await storage.putObject(key, asset.bytes, {
-        contentType: asset.contentType,
-        cacheControl: 'public, max-age=31536000, immutable',
-      });
-    }
+  const assets = new Map(extractedAssets.map((asset) => [asset.sha256, asset]));
+  const store = majorRecord.bundleSha256;
+  const bases = patchBases(config, options.platform, channel, previous.filter((rel) => rel.sha256 !== bundleSha));
+  if (!bases.some((base) => base.sha256 === store)) {
+    bases.push({ sha256: store, key: storeBundleKey(config.app, options.platform, fp.fingerprint) });
   }
+  const [patches] = await Promise.all([
+    // Previews change all the time and few people open them. Their bundle also comes from a pull
+    // request, and the job that signs it runs as little as possible on that.
+    isPreview
+      ? []
+      : publishPatches({
+          storage,
+          config,
+          platform: options.platform,
+          channel,
+          bundle: bundleBytes,
+          bases,
+          loadMaker: async () => runtime?.patchMaker ?? (await loadPatchMaker(root)),
+        }),
+    upload(bundleObjKey, bundleSha, () => gzipSync(bundleBytes, { level: 9 }), BUNDLE_OPTIONS),
+    inParallel([...assets.values()], (asset) =>
+      upload(assetKey(config.app, options.platform, channel, asset.sha256), asset.sha256, () => asset.bytes, {
+        contentType: asset.contentType,
+      }),
+    ),
+  ]);
+  releaseTarget.patches = patches;
 
   const published = await withOptimisticRetry(async () => {
     const cur = await readVerifiedTrack(storage, config, options.platform, channel, fp.fingerprint, isPreview);
@@ -538,10 +588,10 @@ export async function publishCommand(
     const nextLastMinor = Math.max(prevTrack?.lastMinor ?? 0, release.minor);
     const nextReleases = [
       release,
-      ...(prevTrack?.releases ?? []).filter((r) => r.sha256 !== bundleSha),
+      ...(prevTrack?.releases ?? []).filter((r) => r.sha256 !== bundleSha).map(withoutPatchData),
     ].slice(0, OTA_MAX_TRACK_RELEASES);
 
-    const nextTrack: OtaTrackPayload = {
+    const nextTrack: OtaTrack = {
       schema: 1,
       kind: 'track',
       app: config.app,
@@ -554,16 +604,7 @@ export async function publishCommand(
       releases: nextReleases,
     };
 
-    const envelope = signEnvelope(nextTrack, signingKeys);
-    await storage.putObject(
-      trackKey(config.app, options.platform, channel, fp.fingerprint),
-      JSON.stringify(envelope),
-      {
-        contentType: 'application/json',
-        cacheControl: 'public, max-age=60',
-        ...(cur?.etag ? { ifMatch: cur.etag } : { ifNoneMatch: '*' }),
-      },
-    );
+    await writeTrack(storage, nextTrack, signingKeys, cur?.etag ? { ifMatch: cur.etag } : { ifNoneMatch: '*' });
 
     return { release, deduplicated: false };
   });
@@ -576,6 +617,7 @@ export async function publishCommand(
     channel,
     deduplicated: published.deduplicated,
     dryRun: false,
+    ...writeSourceMap(options.sourceMapDir, options.platform, published.release, fp.sourceMap),
   };
 }
 
@@ -589,7 +631,7 @@ export async function rollbackCommand(
     mandatory?: boolean;
   },
   runtime?: CommandRuntime,
-): Promise<{ fingerprint: string; activeVersion: string | null; track: OtaTrackPayload }> {
+): Promise<{ fingerprint: string; activeVersion: string | null; track: OtaTrack }> {
   const root = resolve(options.root);
   const config = readOtaConfig(root);
   const channel = options.channel ?? config.channel;
@@ -607,28 +649,40 @@ export async function rollbackCommand(
       throw new Error(`No track found at ${trackKey(config.app, options.platform, channel, fingerprint)}`);
     }
 
-    let nextReleases: OtaRelease[];
+    const { releases } = cur.payload;
+    // Without `to`, only the newest release goes.
+    let removed = 1;
     if (options.to === 'embedded') {
-      nextReleases = [];
+      removed = releases.length;
     } else if (options.to) {
-      const idx = cur.payload.releases.findIndex(
-        (r) => r.version === options.to || r.sha256 === options.to,
-      );
-      if (idx === -1) {
-        throw new Error(`Target release "${options.to}" not found in track releases`);
-      }
-      nextReleases = cur.payload.releases.slice(idx).map((r, i) =>
-        i === 0 && options.mandatory ? { ...r, mandatory: true } : r,
-      );
-    } else {
-      // Default rollback drops current head release, exposing previous release (or embedded if none left).
-      nextReleases = cur.payload.releases.slice(1).map((r, i) =>
-        i === 0 && options.mandatory ? { ...r, mandatory: true } : r,
-      );
+      removed = releases.findIndex((r) => r.version === options.to || r.sha256 === options.to);
+      if (removed === -1) throw new Error(`Target release "${options.to}" not found in track releases`);
+    }
+    const nextReleases = releases.slice(removed);
+    const [target] = nextReleases;
+    if (target) {
+      // Phones no longer have the older bundle, and nobody wants to wait for a rollback.
+      const key = bundleKey(config.app, options.platform, channel, target.sha256);
+      const back = await publishPatches({
+        storage,
+        config,
+        platform: options.platform,
+        channel,
+        bundle: { sha256: target.sha256, key },
+        bases: patchBases(config, options.platform, channel, releases.slice(0, removed)),
+        loadMaker: async () => runtime?.patchMaker ?? (await loadPatchMaker(root)),
+      });
+      const kept = target.patches?.filter((patch) => !back.some((p) => p.fromSha256 === patch.fromSha256)) ?? [];
+      const patches = [...back, ...kept];
+      nextReleases[0] = {
+        ...target,
+        ...(patches.length > 0 ? { patches } : {}),
+        ...(options.mandatory ? { mandatory: true } : {}),
+      };
     }
 
     const now = getNow(runtime);
-    const nextTrack: OtaTrackPayload = {
+    const nextTrack: OtaTrack = {
       schema: 1,
       kind: 'track',
       app: cur.payload.app,
@@ -642,16 +696,7 @@ export async function rollbackCommand(
       ...(nextReleases.length === 0 && options.mandatory ? { revertMandatory: true } : {}),
     };
 
-    const envelope = signEnvelope(nextTrack, signingKeys);
-    await storage.putObject(
-      trackKey(config.app, options.platform, channel, fingerprint),
-      JSON.stringify(envelope),
-      {
-        contentType: 'application/json',
-        cacheControl: 'public, max-age=60',
-        ...(cur.etag ? { ifMatch: cur.etag } : {}),
-      },
-    );
+    await writeTrack(storage, nextTrack, signingKeys, cur.etag ? { ifMatch: cur.etag } : {});
     return nextTrack;
   });
 
@@ -704,6 +749,9 @@ export async function syncPolicyCommand(
   });
 }
 
+/** How old an unused file must be before `prune` deletes it, unless told otherwise. */
+const DEFAULT_MIN_AGE_HOURS = 24;
+
 export async function pruneCommand(
   options: {
     root: string;
@@ -711,6 +759,8 @@ export async function pruneCommand(
     channel?: string;
     deleteChannel?: boolean;
     keepTracks?: number;
+    /** Keeps unused files younger than this, because a publish uploads them before the track names them. */
+    minAgeHours?: number;
     dryRun?: boolean;
     preview?: boolean;
   },
@@ -726,13 +776,21 @@ export async function pruneCommand(
     throw new Error(`prune: --keep-tracks must be a positive integer >= 1 (got ${String(options.keepTracks)})`);
   }
 
+  const minAgeHours = options.minAgeHours ?? DEFAULT_MIN_AGE_HOURS;
+  if (!Number.isInteger(minAgeHours) || minAgeHours < 0) {
+    throw new Error(`prune: --min-age-hours must be an integer >= 0 (got ${String(options.minAgeHours)})`);
+  }
+  const newestToDelete = getNow(runtime).getTime() - minAgeHours * 60 * 60 * 1000;
+  // Without a date it could be new.
+  const isOldEnough = (lastModified: Date | null) =>
+    lastModified !== null && lastModified.getTime() <= newestToDelete;
+
   if (options.deleteChannel) {
     if (channel === config.productionChannel) {
       throw new Error(`Refusing --delete-channel on productionChannel "${config.productionChannel}"`);
     }
     const prefix = `${config.app}/${options.platform}/${channel}/`;
-    const keys = await storage.listObjects(prefix);
-    for (const key of keys) {
+    for (const { key } of await storage.listObjects(prefix)) {
       deletedKeys.push(key);
       if (!options.dryRun) {
         await storage.deleteObject(key);
@@ -743,25 +801,24 @@ export async function pruneCommand(
     const tracksPrefix = `${channelPrefix}tracks/`;
     const bundlesPrefix = `${channelPrefix}bundles/`;
     const assetsPrefix = `${channelPrefix}assets/`;
-    const allTrackKeys = await storage.listObjects(tracksPrefix);
+    const patchesPrefix = `${channelPrefix}patches/`;
+    // Before the tracks, so whatever a publish uploads from here on isn't in the list.
+    const storedFiles: S3ListedObject[] = [];
+    for (const prefix of [bundlesPrefix, assetsPrefix, patchesPrefix]) {
+      storedFiles.push(...(await storage.listObjects(prefix)));
+    }
+    const allTrackKeys = (await storage.listObjects(tracksPrefix)).map((object) => object.key);
     const policyRes = await readVerifiedPolicy(storage, config, options.platform, channel);
     const minMajor = policyRes?.payload.minMajor ?? 0;
-    const trustedKeys = trustedTrackKeysForChannel(config, channel, true);
 
-    const loadedTracks: Array<{ key: string; payload: OtaTrackPayload }> = [];
+    const loadedTracks: Array<{ key: string; payload: OtaTrack }> = [];
     const unverifiedTrackKeys: string[] = [];
 
     for (const key of allTrackKeys) {
       const obj = await storage.getObject(key);
       if (!obj) continue;
       try {
-        const payload = verifyEnvelope<OtaTrackPayload>(parseEnvelopeJson(obj.body), {
-          expectedKind: 'track',
-          trustedPublicKeys: trustedKeys,
-          expectedApp: config.app,
-          expectedPlatform: options.platform,
-          expectedChannel: channel,
-        });
+        const payload = verifyTrack(obj.body, config, options.platform, channel, { allowPreviewKeys: true });
         loadedTracks.push({ key, payload });
       } catch {
         unverifiedTrackKeys.push(key);
@@ -770,49 +827,48 @@ export async function pruneCommand(
 
     loadedTracks.sort((a, b) => b.payload.major - a.payload.major);
     const keepLimit = options.keepTracks ?? Infinity;
-    const referencedShas = new Set<string>();
-    const referencedAssetShas = new Set<string>();
+    const usedKeys = new Set<string>();
+    const unusedKeys: string[] = [];
+    const retiredTrackKeys: string[] = [];
 
     loadedTracks.forEach((entry, index) => {
       const retired = minMajor > 0 && entry.payload.major < minMajor;
       const exceedsKeep = index >= keepLimit;
       if (retired || exceedsKeep) {
-        deletedKeys.push(entry.key);
+        retiredTrackKeys.push(entry.key);
         return;
       }
       for (const rel of entry.payload.releases) {
-        referencedShas.add(rel.sha256);
-        for (const asset of rel.assets ?? []) {
-          referencedAssetShas.add(asset.sha256);
-        }
+        usedKeys.add(bundleKey(config.app, options.platform, channel, rel.sha256));
+        for (const asset of rel.assets ?? []) usedKeys.add(assetKey(config.app, options.platform, channel, asset.sha256));
+        for (const patch of rel.patches ?? []) usedKeys.add(patchKey(config.app, options.platform, channel, patch.sha256));
       }
     });
+
+    for (const key of retiredTrackKeys) {
+      if (!options.dryRun) await storage.deleteObject(key);
+      deletedKeys.push(key);
+    }
 
     if (unverifiedTrackKeys.length > 0) {
       console.warn(
         `[nitro-ota] Warning: skipping bundle pruning on "${channel}" because ${unverifiedTrackKeys.length} track(s) could not be verified (${unverifiedTrackKeys.join(', ')}).`,
       );
     } else {
-      const allBundleKeys = await storage.listObjects(bundlesPrefix);
-      for (const key of allBundleKeys) {
-        const match = key.match(/\/bundles\/([0-9a-f]+)\.hbc$/);
-        if (match && !referencedShas.has(match[1]!)) {
-          deletedKeys.push(key);
-        }
-      }
-      const allAssetKeys = await storage.listObjects(assetsPrefix);
-      for (const key of allAssetKeys) {
-        const match = key.match(/\/assets\/([0-9a-f]+)$/);
-        if (match && !referencedAssetShas.has(match[1]!)) {
-          deletedKeys.push(key);
-        }
+      for (const { key, lastModified } of storedFiles) {
+        const isOurs = /\/(?:bundles|assets|patches)\/[0-9a-f]+\.bin$/.test(key);
+        if (isOurs && !usedKeys.has(key) && isOldEnough(lastModified)) unusedKeys.push(key);
       }
     }
 
-    if (!options.dryRun) {
-      for (const key of deletedKeys) {
+    for (const key of unusedKeys) {
+      if (!options.dryRun) {
+        // A publish may have uploaded it again in the meantime.
+        const current = await storage.headObject(key);
+        if (!current || !isOldEnough(current.lastModified)) continue;
         await storage.deleteObject(key);
       }
+      deletedKeys.push(key);
     }
   }
 

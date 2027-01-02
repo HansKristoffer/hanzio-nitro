@@ -569,6 +569,7 @@ class HanzioOtaCoreTest {
         "allowDevMenu":false,"publicKeys":{"k1":"pub"},"bootWatchdogMs":10000}""",
     )
     assertEquals("abc", config(""""includedRelease":"abc",""")?.includedRelease)
+    assertEquals(setOf("logo"), config(""""embeddedAssets":["logo"],""")?.embeddedAssets)
 
     // The first build of a major has nothing to include.
     val first = config("")
@@ -611,8 +612,7 @@ class HanzioOtaCoreTest {
 
       val bundle1 = "bundle-1.1".toByteArray()
       val shaB1 = HanzioOtaCrypto.sha256Hex(bundle1)
-      store.writeAssetIndex(shaB1, assets)
-      store.stageDownloadedBundle(shaB1, "1.1", bundle1.size, bundle1)
+      store.stageDownloadedBundle(shaB1, "1.1", bundle1.size, bundle1, assets)
       assertEquals(shaB1, store.selectBundleForLaunch().activeSha256)
 
       val index = store.assetIndex(shaB1)!!
@@ -626,7 +626,8 @@ class HanzioOtaCoreTest {
       store.clearStagedTarget()
 
       assertTrue(store.triggerRollback(onlyIfUnconfirmed = true, reason = "  Render exploded  "))
-      val reopened = HanzioOtaStore(dir, cfg)
+      // Two days later, when nobody waits for these files anymore.
+      val reopened = HanzioOtaStore(dir, cfg, now = { System.currentTimeMillis() + 2 * 24 * 60 * 60 * 1000L })
       assertEquals("Render exploded", reopened.currentSnapshot().state.rolledBackReason)
 
       val bundle2 = "bundle-1.2".toByteArray()

@@ -1,6 +1,7 @@
 import {
   OTA_EMBEDDED_TARGET,
   type OtaClient,
+  type OtaDownloadProgress,
   type OtaState,
 } from './core/types';
 
@@ -53,7 +54,10 @@ export function reportOtaBootError(error: unknown, ota: OtaClient): void {
  * Runs one OTA check and downloads/stages any eligible update.
  * Mandatory updates reload immediately; optional ones resolve to `update-ready`.
  */
-export async function checkForOtaUpdate(ota: OtaClient): Promise<OtaCheckOutcome> {
+export async function checkForOtaUpdate(
+  ota: OtaClient,
+  onProgress?: (progress: OtaDownloadProgress) => void,
+): Promise<OtaCheckOutcome> {
   const result = await ota.check();
   switch (result.status) {
     case 'store-update-required':
@@ -64,7 +68,7 @@ export async function checkForOtaUpdate(ota: OtaClient): Promise<OtaCheckOutcome
       };
     case 'ota-available': {
       if (!result.release.alreadyStaged) {
-        const downloaded = await ota.download(result.release.sha256);
+        const downloaded = await ota.download(result.release.sha256, onProgress);
         if (!downloaded) return { kind: 'none' };
       }
       if (result.release.mandatory) {
@@ -108,6 +112,8 @@ export interface OtaUpdaterOptions {
   onUpdateReady?: (reload: () => void, update: OtaPendingUpdate) => void;
   /** Called whenever a forced store update requirement appears or clears. */
   onStoreUpdateChange?: (requirement: OtaStoreUpdateRequirement | null) => void;
+  /** Called while an update downloads, at most about a hundred times. */
+  onDownloadProgress?: (progress: OtaDownloadProgress) => void;
   /** Called when a check or download fails (network/verification error). */
   onError?: (error: unknown) => void;
   /** Clock override for tests. */
@@ -115,7 +121,10 @@ export interface OtaUpdaterOptions {
 }
 
 export interface OtaUpdater {
-  /** Trigger an OTA check (`force = true` bypasses `recheckIntervalMs`). */
+  /**
+   * Trigger an OTA check (`force = true` bypasses `recheckIntervalMs`). While one is running, every
+   * caller gets the outcome of that one.
+   */
   check(force?: boolean): Promise<OtaCheckOutcome | null>;
   /** Apply the staged update and reload immediately. */
   reload(): void;
@@ -137,7 +146,7 @@ export function createOtaUpdater(options: OtaUpdaterOptions): OtaUpdater {
   const recheckIntervalMs = options.recheckIntervalMs ?? 30_000;
   const now = options.now ?? (() => Date.now());
 
-  let inFlight = false;
+  let inFlight: Promise<OtaCheckOutcome | null> | null = null;
   let lastCheckAt = -Infinity;
   let promptedKey: string | null = null;
   let storeUpdate: OtaStoreUpdateRequirement | null = null;
@@ -152,48 +161,52 @@ export function createOtaUpdater(options: OtaUpdaterOptions): OtaUpdater {
     options.onStoreUpdateChange?.(next);
   };
 
+  const run = async (): Promise<OtaCheckOutcome | null> => {
+    try {
+      const outcome = await checkForOtaUpdate(options.ota, options.onDownloadProgress);
+      if (outcome.kind === 'store-update-required') {
+        setStoreUpdate({ minMajor: outcome.minMajor, storeUrl: outcome.storeUrl });
+        return outcome;
+      }
+      setStoreUpdate(null);
+      if (outcome.kind === 'update-ready') {
+        pendingUpdate = outcome.update;
+        const key = pendingUpdateKey(outcome.update);
+        if (promptedKey !== key) {
+          promptedKey = key;
+          options.onUpdateReady?.(() => options.ota.reload(), outcome.update);
+        }
+      } else if (pendingUpdate && options.ota.getState().stagedTargetSha256 !== pendingUpdateKey(pendingUpdate)) {
+        // Withdrawn. Without a connection it is still staged, and stays ready.
+        pendingUpdate = null;
+        promptedKey = null;
+      }
+      return outcome;
+    } catch (error) {
+      // The next time the app is opened may have a better connection, so that one doesn't wait.
+      lastCheckAt = -Infinity;
+      options.onError?.(error);
+      return null;
+    } finally {
+      inFlight = null;
+    }
+  };
+
   return {
     async check(force = false): Promise<OtaCheckOutcome | null> {
       const state = options.ota.getState();
       if (state.launchStatus === 'disabled' || state.major <= 0) {
         return { kind: 'none' };
       }
+      if (inFlight) return inFlight;
 
       const timestamp = now();
       if (!force && timestamp - lastCheckAt < recheckIntervalMs) {
         return null;
       }
-      if (inFlight) return null;
-
-      inFlight = true;
       lastCheckAt = timestamp;
-      try {
-        const outcome = await checkForOtaUpdate(options.ota);
-        if (outcome.kind === 'store-update-required') {
-          setStoreUpdate({
-            minMajor: outcome.minMajor,
-            storeUrl: outcome.storeUrl,
-          });
-          return outcome;
-        }
-        setStoreUpdate(null);
-        if (outcome.kind === 'update-ready') {
-          pendingUpdate = outcome.update;
-          const key = pendingUpdateKey(outcome.update);
-          if (promptedKey !== key) {
-            promptedKey = key;
-            options.onUpdateReady?.(() => options.ota.reload(), outcome.update);
-          }
-        } else if (outcome.kind === 'none') {
-          pendingUpdate = null;
-        }
-        return outcome;
-      } catch (error) {
-        options.onError?.(error);
-        return null;
-      } finally {
-        inFlight = false;
-      }
+      inFlight = run();
+      return inFlight;
     },
 
     reload() {

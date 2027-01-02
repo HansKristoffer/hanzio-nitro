@@ -15,6 +15,7 @@ namespace HanzioOta { class NativeOtaState; }
 // Forward declaration of `NativeVerifiedFetch` to properly resolve imports.
 namespace HanzioOta { class NativeVerifiedFetch; }
 #include <NitroModules/Promise.hpp>
+#include <NitroModules/Callback.hpp>
 #include <NitroModules/Result.hpp>
 #include <NitroModules/HybridObject.hpp>
 // Forward declaration of `HybridHanzioOtaSpecSwift` to properly resolve imports.
@@ -42,8 +43,12 @@ namespace margelo::nitro::hanzio::ota::swift_bridge {
   void listenRejected_Promise_swift__String(const Promise_swift__String& promise, std::function<void(const std::exception_ptr&)> listener);
   void resolve_Promise_swift__String(const Promise_swift__String& promise, const void* NON_NULL value);
   void listen_Promise_swift__String(const Promise_swift__String& promise, std::function<void(const void* NON_NULL)> listener);
+  using Promise_void = Promise<void>;
   // Distinct specializations prevent duplicate Swift metadata across module headers.
   struct ResultTag {};
   using Result_void = Result<void, margelo::nitro::hanzio::ota::swift_bridge::ResultTag>;
+  using Callback_void_double_double = Callback<void(double, double)>;
+  Result<void, margelo::nitro::hanzio::ota::swift_bridge::ResultTag> callSync_Callback_void_double_double(const Callback_void_double_double& callback, double param0, double param1) noexcept;
+  Callback_void_double_double create_Callback_void_double_double(std::function<Result<void, margelo::nitro::hanzio::ota::swift_bridge::ResultTag>(double param0, double param1)> closure);
   using Result_void_ = Result<void*, margelo::nitro::hanzio::ota::swift_bridge::ResultTag>;
 } // namespace margelo::nitro::hanzio::ota::swift_bridge

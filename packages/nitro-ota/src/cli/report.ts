@@ -6,7 +6,6 @@ import type {
   OtaPolicyPayload,
   OtaPrPlatformReport,
   OtaPrReport,
-  OtaTrackPayload,
 } from '../core/types';
 import { readOtaConfig } from './config';
 import {
@@ -23,6 +22,7 @@ import {
   readVerifiedPolicy,
   readVerifiedTrack,
   type CommandRuntime,
+  type OtaTrack,
 } from './manifests';
 
 export interface DecideOptions {
@@ -314,7 +314,7 @@ export async function inspectCommand(
 ): Promise<{
   majors: OtaMajorsPayload | null;
   policy: OtaPolicyPayload | null;
-  track: OtaTrackPayload | null;
+  track: OtaTrack | null;
 }> {
   const root = resolve(options.root);
   const config = readOtaConfig(root);
@@ -326,7 +326,7 @@ export async function inspectCommand(
     readVerifiedPolicy(storage, config, options.platform, channel),
   ]);
 
-  let track: OtaTrackPayload | null = null;
+  let track: OtaTrack | null = null;
   if (options.fingerprint) {
     const trackRes = await readVerifiedTrack(
       storage,

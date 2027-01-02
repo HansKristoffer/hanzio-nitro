@@ -5,6 +5,7 @@ import {
   type OtaClient,
   type OtaDevIndexPayload,
   type OtaDevTrackOption,
+  type OtaInstallReport,
   type OtaLaunchStatus,
   type OtaPolicyPayload,
   type OtaState,
@@ -41,6 +42,7 @@ export interface NativeOtaState {
   cachedMinMajor: number;
   cachedStoreUrl: string;
   includedRelease: string;
+  lastInstallJson: string;
 }
 
 export interface NativeVerifiedFetch {
@@ -55,7 +57,10 @@ export interface HanzioOtaNative {
   markReady(): void;
   reportBootError(reason: string): void;
   fetchVerifiedManifests(): Promise<NativeVerifiedFetch>;
-  downloadRelease(sha256: string): Promise<boolean>;
+  downloadRelease(
+    sha256: string,
+    onProgress: (downloadedBytes: number, totalBytes: number) => void,
+  ): Promise<boolean>;
   stageRevertToEmbedded(): void;
   clearStagedTarget(): void;
   applyStagedAndReload(): void;
@@ -100,7 +105,9 @@ export type {
   OtaDevIndexEntry,
   OtaDevIndexPayload,
   OtaDevIndexReleaseSummary,
+  OtaDownloadProgress,
   OtaEnvelopeKind,
+  OtaInstallReport,
   OtaMajorRecord,
   OtaMajorsPayload,
   OtaPayload,
@@ -112,6 +119,7 @@ export type {
   OtaPrReport,
   OtaRelease,
   OtaReleaseAsset,
+  OtaReleasePatch,
   OtaSignature,
   OtaSignedEnvelope,
   OtaStampedConfig,
@@ -160,7 +168,16 @@ function mapNativeState(raw: NativeOtaState): OtaState {
     rolledBackVersion: raw.rolledBackVersion.length > 0 ? raw.rolledBackVersion : null,
     rolledBackReason: raw.rolledBackReason && raw.rolledBackReason.length > 0 ? raw.rolledBackReason : null,
     stagedTargetSha256,
+    lastInstall: parseInstallReport(raw.lastInstallJson),
   };
+}
+
+function parseInstallReport(json: string): OtaInstallReport | null {
+  try {
+    return JSON.parse(json) as OtaInstallReport;
+  } catch {
+    return null; // nothing downloaded yet
+  }
 }
 
 function parseBlacklisted(json: string): string[] {
@@ -244,8 +261,10 @@ export function wrapNativeOta(native: HanzioOtaNative): OtaClient {
       return result;
     },
 
-    async download(sha256: string): Promise<boolean> {
-      return native.downloadRelease(sha256);
+    async download(sha256, onProgress): Promise<boolean> {
+      return native.downloadRelease(sha256, (downloadedBytes, totalBytes) =>
+        onProgress?.({ downloadedBytes, totalBytes }),
+      );
     },
 
     stageRevertToEmbedded() {
@@ -303,6 +322,7 @@ export function createMockOta(overrides: Partial<OtaClient> = {}): OtaClient {
     rolledBackVersion: null,
     rolledBackReason: null,
     stagedTargetSha256: null,
+    lastInstall: null,
   };
 
   return {

@@ -11,6 +11,59 @@ const val HANZIO_OTA_EMBEDDED_TARGET = "__embedded__"
 /** Launches in a row that a bundle which used to work may fail before it is rolled back. */
 private const val MAX_FAILED_LAUNCHES = 5
 
+/** How long an update is skipped after a download that wasn't the file the signed track names. */
+private const val REJECTED_DOWNLOAD_MS = 24 * 60 * 60 * 1000L
+
+/** How long an image or font that no update uses stays, so a broken download can go on where it was. */
+private const val UNUSED_ASSET_MS = 24 * 60 * 60 * 1000L
+
+/** A download isn't the file that the signed track names. */
+class HanzioOtaIntegrityException(message: String) : IllegalArgumentException(message)
+
+/** How the last download of an update went. */
+data class HanzioOtaInstallReport(
+  val sha256: String,
+  val version: String,
+  /** "staged" or "failed". */
+  val outcome: String,
+  /** "patch", "full", or "assets" when only images and fonts were missing. */
+  val method: String,
+  val afterCrash: Boolean,
+  val downloadedBytes: Long,
+  val durationMs: Long,
+  val finishedAtMs: Long,
+  val error: String?,
+) {
+  fun toJson(): JSONObject {
+    val obj = JSONObject()
+    obj.put("sha256", sha256)
+    obj.put("version", version)
+    obj.put("outcome", outcome)
+    obj.put("method", method)
+    obj.put("afterCrash", afterCrash)
+    obj.put("downloadedBytes", downloadedBytes)
+    obj.put("durationMs", durationMs)
+    obj.put("finishedAtMs", finishedAtMs)
+    if (error != null) obj.put("error", error)
+    return obj
+  }
+
+  companion object {
+    fun fromJson(obj: JSONObject): HanzioOtaInstallReport =
+      HanzioOtaInstallReport(
+        sha256 = obj.optString("sha256"),
+        version = obj.optString("version"),
+        outcome = obj.optString("outcome"),
+        method = obj.optString("method"),
+        afterCrash = obj.optBoolean("afterCrash"),
+        downloadedBytes = obj.optLong("downloadedBytes"),
+        durationMs = obj.optLong("durationMs"),
+        finishedAtMs = obj.optLong("finishedAtMs"),
+        error = if (obj.isNull("error")) null else obj.optString("error"),
+      )
+  }
+}
+
 data class HanzioOtaStampedConfig(
   val schema: Int = 1,
   val app: String,
@@ -26,6 +79,8 @@ data class HanzioOtaStampedConfig(
   val bootWatchdogMs: Int = 10_000,
   /** The release that is already in this build. */
   val includedRelease: String? = null,
+  /** Names of the images and fonts inside this build, which NitroUI uses before those of an update. */
+  val embeddedAssets: Set<String> = emptySet(),
 ) {
   companion object {
     fun fromJson(json: String): HanzioOtaStampedConfig? {
@@ -72,6 +127,9 @@ data class HanzioOtaStampedConfig(
           previewPublicKeys = previewKeys,
           bootWatchdogMs = obj.optInt("bootWatchdogMs", 10_000),
           includedRelease = obj.optString("includedRelease", "").ifEmpty { null },
+          embeddedAssets = obj.optJSONArray("embeddedAssets")
+            ?.let { names -> (0 until names.length()).mapTo(mutableSetOf()) { names.getString(it) } }
+            ?: emptySet(),
         )
       } catch (_: Exception) {
         null
@@ -105,6 +163,13 @@ data class HanzioOtaPersistedState(
   var cachedStoreUrl: String? = null,
   var channelOverride: String? = null,
   var pinnedSha256: String? = null,
+  /** The app is starting, or has been on screen for less than half a minute. */
+  var sessionOpen: Boolean = false,
+  /** Processes in a row that died while `sessionOpen`. */
+  var earlyCrashes: Int = 0,
+  /** When each update was rejected, in ms since 1970. */
+  var rejectedDownloads: Map<String, Long> = emptyMap(),
+  var lastInstall: HanzioOtaInstallReport? = null,
 ) {
   fun toJsonString(): String {
     val obj = JSONObject()
@@ -131,6 +196,10 @@ data class HanzioOtaPersistedState(
     putNullable(obj, "cachedStoreUrl", cachedStoreUrl)
     putNullable(obj, "channelOverride", channelOverride)
     putNullable(obj, "pinnedSha256", pinnedSha256)
+    obj.put("sessionOpen", sessionOpen)
+    obj.put("earlyCrashes", earlyCrashes)
+    obj.put("rejectedDownloads", JSONObject(rejectedDownloads))
+    lastInstall?.let { obj.put("lastInstall", it.toJson()) }
     return obj.toString()
   }
 
@@ -161,6 +230,7 @@ data class HanzioOtaPersistedState(
           if (item.isNotEmpty()) bl.add(item)
         }
       }
+      val rejected = obj.optJSONObject("rejectedDownloads")
       return HanzioOtaPersistedState(
         installId = obj.getString("installId"),
         storedFingerprint = obj.optString("storedFingerprint", ""),
@@ -185,6 +255,10 @@ data class HanzioOtaPersistedState(
         cachedStoreUrl = optNullableString(obj, "cachedStoreUrl"),
         channelOverride = optNullableString(obj, "channelOverride"),
         pinnedSha256 = optNullableString(obj, "pinnedSha256"),
+        sessionOpen = obj.optBoolean("sessionOpen", false),
+        earlyCrashes = obj.optInt("earlyCrashes", 0),
+        rejectedDownloads = rejected?.keys()?.asSequence()?.associateWith { rejected.optLong(it) } ?: emptyMap(),
+        lastInstall = obj.optJSONObject("lastInstall")?.let { HanzioOtaInstallReport.fromJson(it) },
       )
     }
   }
@@ -247,12 +321,23 @@ class HanzioOtaAssetIndex(
   fun resolveFont(name: String): File? = fonts[name]
 }
 
+/** Turns the bundle `fromSha256` into the one of the release. */
+data class HanzioOtaPatchRecord(
+  val fromSha256: String,
+  val sha256: String,
+  val size: Int,
+  val url: String,
+  /** The patch itself, when the signed track already has it. */
+  val data: ByteArray? = null,
+)
+
 data class HanzioOtaVerifiedReleaseRecord(
   val sha256: String,
   val version: String,
   val size: Int,
   val url: String,
   val assets: List<HanzioOtaVerifiedAssetRecord> = emptyList(),
+  val patches: List<HanzioOtaPatchRecord> = emptyList(),
 )
 
 data class HanzioOtaSnapshot(
@@ -264,6 +349,7 @@ data class HanzioOtaSnapshot(
 class HanzioOtaStore(
   val baseDirectory: File,
   val config: HanzioOtaStampedConfig?,
+  private val now: () -> Long = System::currentTimeMillis,
 ) {
   private val lock = Any()
   private var state: HanzioOtaPersistedState =
@@ -274,7 +360,13 @@ class HanzioOtaStore(
   /** The active bundle waits for a reload. Until then, reports come from the one before it. */
   private var reloadPending = false
   private var pendingRollbackLaunch = false
+  private var heldSha256: String? = null
+  /** Updates that are downloading. Nothing on disk names their files yet, so cleaning up asks here. */
+  private val downloads = mutableListOf<HanzioOtaVerifiedReleaseRecord>()
   private val verifiedReleasesBySha = mutableMapOf<String, HanzioOtaVerifiedReleaseRecord>()
+
+  /** Reads the bundle inside the app, which patches can start from too. */
+  @Volatile var embeddedBundle: (() -> ByteArray)? = null
 
   val stateFile: File = File(baseDirectory, "state.json")
   val assetsDirectory: File = File(baseDirectory, "assets")
@@ -313,6 +405,11 @@ class HanzioOtaStore(
             persistLocked()
           }
           launchStatus = if (state.activeSha256 == null) "embedded" else "ok"
+          if (state.sessionOpen) {
+            state.sessionOpen = false
+            state.earlyCrashes += 1
+            persistLocked()
+          }
           reconcileBinaryIdentityLocked(config)
         }
       } else {
@@ -364,7 +461,50 @@ class HanzioOtaStore(
     )
   }
 
-  fun selectBundleForLaunch(): HanzioOtaLaunchSelection = synchronized(lock) {
+  /**
+   * How many processes in a row died soon after they started, when going back to an older update
+   * doesn't solve it. The update was fine before, or it is the store build itself, so only a newer
+   * update can help.
+   */
+  val crashesToRecoverFrom: Int
+    get() = synchronized(lock) {
+      if (config == null || stateLoadUnreadable || !state.confirmed || state.stagedTargetSha256 != null) 0
+      else state.earlyCrashes
+    }
+
+  /** With `opensSession`, a process that dies before `endSession()` counts as an early crash. */
+  fun selectBundleForLaunch(opensSession: Boolean = false): HanzioOtaLaunchSelection = synchronized(lock) {
+    val wasOpen = state.sessionOpen
+    if (opensSession && config != null && !stateLoadUnreadable) state.sessionOpen = true
+    val selection = selectBundleLocked()
+    // Every other launch is saved already.
+    if (state.sessionOpen != wasOpen && selection.activeSha256 == null) persistLocked()
+    return selection
+  }
+
+  /** The app runs for a while, or the user left it, so this process didn't crash early. */
+  fun endSession(): Unit = synchronized(lock) {
+    if (config == null || stateLoadUnreadable || (!state.sessionOpen && state.earlyCrashes == 0)) return
+    state.sessionOpen = false
+    state.earlyCrashes = 0
+    persistLocked()
+  }
+
+  /**
+   * The running version broke in the background, where nobody sees it and an app can't do everything.
+   * That says little about the update, so it may start again once the app is visible, but only once.
+   */
+  fun holdForReload(): Boolean = synchronized(lock) {
+    if (config == null || stateLoadUnreadable || reloadPending) return false
+    if (state.activeSha256 == null || state.confirmed || state.activeSha256 == heldSha256) return false
+    heldSha256 = state.activeSha256
+    reloadPending = true
+    state.evaluatingInProgress = false
+    persistLocked()
+    return true
+  }
+
+  private fun selectBundleLocked(): HanzioOtaLaunchSelection {
     val cfg = config
     if (cfg == null) {
       launchStatus = "disabled"
@@ -466,6 +606,7 @@ class HanzioOtaStore(
 
   /** The user left a running app, so this launch did not crash even if `markReady` never came. */
   fun markLeftForeground(): Unit = synchronized(lock) {
+    endSession()
     if (config == null || stateLoadUnreadable || state.failedLaunches == 0) return
     state.failedLaunches = 0
     persistLocked()
@@ -501,44 +642,106 @@ class HanzioOtaStore(
 
   fun recordVerifiedPolicy(revision: Int, minMajor: Int?, storeUrl: String?): Unit = synchronized(lock) {
     if (config == null || stateLoadUnreadable) return
-    if (revision > state.lastVerifiedPolicyRevision) {
-      state.lastVerifiedPolicyRevision = revision
-    }
+    val before = state.copy()
+    state.lastVerifiedPolicyRevision = maxOf(revision, state.lastVerifiedPolicyRevision)
     state.cachedMinMajor = minMajor ?: 0
     state.cachedStoreUrl = storeUrl
-    persistLocked()
+    // Most checks find nothing new, and a write makes the app wait.
+    if (state != before) persistLocked()
   }
 
   fun recordVerifiedTrack(revision: Int, releases: List<HanzioOtaVerifiedReleaseRecord>): Unit = synchronized(lock) {
     if (config == null || stateLoadUnreadable) return
-    if (revision > state.lastVerifiedTrackRevision) {
-      state.lastVerifiedTrackRevision = revision
-    }
     verifiedReleasesBySha.clear()
     for (rel in releases) {
       verifiedReleasesBySha[rel.sha256] = rel
     }
-    persistLocked()
+    if (revision > state.lastVerifiedTrackRevision) {
+      state.lastVerifiedTrackRevision = revision
+      persistLocked()
+    }
   }
 
   fun verifiedRelease(sha256: String): HanzioOtaVerifiedReleaseRecord? = synchronized(lock) {
     verifiedReleasesBySha[sha256]
   }
 
-  fun stageDownloadedBundle(sha256: String, version: String, expectedSize: Int, data: ByteArray) {
-    if (data.size != expectedSize || expectedSize <= 0) {
-      throw IllegalArgumentException("Downloaded bundle size mismatch")
-    }
-    val actualSha = HanzioOtaCrypto.sha256Hex(data)
-    if (actualSha != sha256) {
-      throw IllegalArgumentException("Downloaded bundle SHA-256 mismatch")
-    }
+  /** Keeps the files of this update until `releaseDownload`, also while the running one cleans up. */
+  fun protectDownload(release: HanzioOtaVerifiedReleaseRecord): Unit = synchronized(lock) {
+    downloads.add(release)
+  }
 
+  fun releaseDownload(release: HanzioOtaVerifiedReleaseRecord): Unit = synchronized(lock) {
+    downloads.remove(release)
+  }
+
+  /** Skips this update for a day, because its download wasn't the signed file. */
+  fun rejectRelease(sha256: String): Unit = synchronized(lock) {
+    if (config == null || stateLoadUnreadable) return
+    state.rejectedDownloads = activeRejectionsLocked() + (sha256 to now())
+    persistLocked()
+  }
+
+  /** The updates this phone must not install: they crashed, or their download was wrong today. */
+  fun blockedSha256s(): List<String> = synchronized(lock) {
+    (state.blacklistedSha256s + activeRejectionsLocked().keys).distinct()
+  }
+
+  private fun activeRejectionsLocked(): Map<String, Long> =
+    state.rejectedDownloads.filterValues { now() - it in 0 until REJECTED_DOWNLOAD_MS }
+
+  fun recordInstall(report: HanzioOtaInstallReport): Unit = synchronized(lock) {
+    if (config == null || stateLoadUnreadable) return
+    state.lastInstall = report
+    persistLocked()
+  }
+
+  /** The bytes of a bundle on this phone, or `null` when it isn't there or is damaged. */
+  fun readBundle(sha256: String): ByteArray? = synchronized(lock) {
+    val cfg = config ?: return null
+    val file = bundleFile(cfg.fingerprint, sha256)
+    if (!file.isFile) return null
+    return file.readBytes().takeIf { HanzioOtaCrypto.sha256Hex(it) == sha256 }
+  }
+
+  /** The smallest patch for a bundle that this phone has, with the bytes it applies to. */
+  fun findPatchBase(release: HanzioOtaVerifiedReleaseRecord): Pair<HanzioOtaPatchRecord, ByteArray>? {
+    val patches = release.patches.filter { it.size < release.size }.sortedBy { it.size }
+    if (patches.isEmpty()) return null
+    val embedded = try { embeddedBundle?.invoke() } catch (_: Exception) { null }
+    val embeddedSha256 = embedded?.let { HanzioOtaCrypto.sha256Hex(it) }
+    for (patch in patches) {
+      val base = if (patch.fromSha256 == embeddedSha256) embedded else readBundle(patch.fromSha256)
+      if (base != null) return patch to base
+    }
+    return null
+  }
+
+  fun verifyBundle(sha256: String, expectedSize: Int, data: ByteArray) {
+    if (data.size != expectedSize || expectedSize <= 0) {
+      throw HanzioOtaIntegrityException("Downloaded bundle size mismatch")
+    }
+    if (HanzioOtaCrypto.sha256Hex(data) != sha256) {
+      throw HanzioOtaIntegrityException("Downloaded bundle SHA-256 mismatch")
+    }
+  }
+
+  /** Saves a bundle whose images and fonts are already here, and stages it for the next launch. */
+  fun stageDownloadedBundle(
+    sha256: String,
+    version: String,
+    expectedSize: Int,
+    data: ByteArray,
+    assets: List<HanzioOtaVerifiedAssetRecord> = emptyList(),
+  ) {
+    verifyBundle(sha256, expectedSize, data)
     synchronized(lock) {
       val cfg = config ?: return
       if (stateLoadUnreadable) return
+      check(assets.all { assetFile(it.sha256).length() == it.size.toLong() }) { "Files of this OTA update are missing" }
       val dir = bundlesDirectory(cfg.fingerprint)
       dir.mkdirs()
+      writeAssetIndexLocked(cfg.fingerprint, sha256, assets)
       val tmp = File(dir, ".tmp-${UUID.randomUUID()}.hbc")
       val dst = bundleFile(cfg.fingerprint, sha256)
       try {
@@ -566,36 +769,29 @@ class HanzioOtaStore(
   /** Verifies size & SHA-256 of downloaded OTA asset bytes and writes them atomically to `<baseDir>/assets/<sha256>`. */
   fun saveDownloadedAsset(sha256: String, expectedSize: Int, data: ByteArray) {
     if (data.size != expectedSize || expectedSize <= 0) {
-      throw IllegalArgumentException("Downloaded OTA asset size mismatch")
+      throw HanzioOtaIntegrityException("Downloaded OTA asset size mismatch")
     }
     if (HanzioOtaCrypto.sha256Hex(data) != sha256) {
-      throw IllegalArgumentException("Downloaded OTA asset SHA-256 mismatch")
+      throw HanzioOtaIntegrityException("Downloaded OTA asset SHA-256 mismatch")
     }
-    synchronized(lock) {
-      if (config == null || stateLoadUnreadable) return
-      assetsDirectory.mkdirs()
-      val tmp = File(assetsDirectory, ".tmp-${UUID.randomUUID()}")
-      val dst = assetFile(sha256)
-      try {
-        FileOutputStream(tmp).use { fos ->
-          fos.write(data)
-          fos.fd.sync()
-        }
-        if (dst.exists()) dst.delete()
-        check(tmp.renameTo(dst)) { "Failed to move downloaded OTA asset into place" }
-      } finally {
-        tmp.delete()
+    if (config == null || synchronized(lock) { stateLoadUnreadable }) return
+    assetsDirectory.mkdirs()
+    val tmp = File(assetsDirectory, ".tmp-${UUID.randomUUID()}")
+    try {
+      // Writing takes a while, and the app needs the lock too.
+      FileOutputStream(tmp).use { fos ->
+        fos.write(data)
+        fos.fd.sync()
       }
+      synchronized(lock) {
+        check(tmp.renameTo(assetFile(sha256))) { "Failed to move downloaded OTA asset into place" }
+      }
+    } finally {
+      tmp.delete()
     }
   }
 
   /** Writes the asset index for a bundle atomically so NitroUI can resolve its bitmap images and fonts on boot. */
-  fun writeAssetIndex(bundleSha256: String, assets: List<HanzioOtaVerifiedAssetRecord>) = synchronized(lock) {
-    val cfg = config ?: return
-    if (stateLoadUnreadable) return
-    writeAssetIndexLocked(cfg.fingerprint, bundleSha256, assets)
-  }
-
   private fun writeAssetIndexLocked(
     fingerprint: String,
     bundleSha256: String,
@@ -737,6 +933,7 @@ class HanzioOtaStore(
       state.lastKnownGoodSha256 = null
       state.lastKnownGoodVersion = null
       state.blacklistedSha256s.clear()
+      state.rejectedDownloads = emptyMap()
       state.lastVerifiedTrackRevision = 0
       state.lastVerifiedPolicyRevision = 0
       state.channelOverride = if (channel == cfg.channel) null else channel
@@ -789,6 +986,7 @@ class HanzioOtaStore(
     state.lastKnownGoodSha256 = null
     state.lastKnownGoodVersion = null
     state.blacklistedSha256s.clear()
+    state.rejectedDownloads = emptyMap()
     state.rolledBackSha256 = null
     state.rolledBackVersion = null
     state.rolledBackReason = null
@@ -805,9 +1003,11 @@ class HanzioOtaStore(
     state.unconfirmedForegroundBoots = 0
     state.evaluatingInProgress = false
     state.failedLaunches = 0
+    state.earlyCrashes = 0
   }
 
   private fun stageLocked(sha256: String, version: String) {
+    state.rejectedDownloads = state.rejectedDownloads - sha256
     state.stagedTargetSha256 = sha256
     state.stagedVersion = version
     if (!persistLocked()) {
@@ -863,7 +1063,7 @@ class HanzioOtaStore(
   private fun pruneBundlesLocked(fingerprint: String) {
     val dir = bundlesDirectory(fingerprint)
     val keep = mutableSetOf<String>()
-    for (sha in listOfNotNull(state.activeSha256, state.lastKnownGoodSha256, state.stagedTargetSha256)) {
+    for (sha in listOfNotNull(state.activeSha256, state.lastKnownGoodSha256, state.stagedTargetSha256) + downloads.map { it.sha256 }) {
       if (sha != HANZIO_OTA_EMBEDDED_TARGET) {
         keep.add("$sha.hbc")
         keep.add("$sha.assets.json")
@@ -878,7 +1078,7 @@ class HanzioOtaStore(
   private fun pruneUnreferencedAssetsLocked() {
     val files = assetsDirectory.listFiles() ?: return
     if (files.isEmpty()) return
-    val referenced = mutableSetOf<String>()
+    val referenced = downloads.flatMap { it.assets }.mapTo(mutableSetOf()) { it.sha256 }
     val bundlesRoot = File(baseDirectory, "bundles")
     bundlesRoot.listFiles()?.forEach { fpDir ->
       fpDir.listFiles()?.forEach { f ->
@@ -890,7 +1090,8 @@ class HanzioOtaStore(
       }
     }
     for (file in files) {
-      if (!referenced.contains(file.name)) file.delete()
+      val isRecent = now() - file.lastModified() in 0 until UNUSED_ASSET_MS
+      if (!referenced.contains(file.name) && !isRecent) file.delete()
     }
   }
 

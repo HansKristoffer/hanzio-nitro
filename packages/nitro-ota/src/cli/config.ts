@@ -146,23 +146,16 @@ export function trackKey(
   return `${app}/${platform}/${channel}/tracks/${fingerprint}.json`;
 }
 
+// Cloudflare caches .bin files by itself. Other names would need a cache rule, and without one every
+// phone downloads from the bucket instead of from a server nearby.
+
 export function bundleKey(
   app: string,
   platform: OtaPlatform,
   channel: string,
   sha256: string,
 ): string {
-  return `${app}/${platform}/${channel}/bundles/${sha256}.hbc`;
-}
-
-export function bundlePublicUrl(
-  baseUrl: string,
-  app: string,
-  platform: OtaPlatform,
-  channel: string,
-  sha256: string,
-): string {
-  return `${baseUrl.replace(/\/+$/, '')}/${bundleKey(app, platform, channel, sha256)}`;
+  return `${app}/${platform}/${channel}/bundles/${sha256}.bin`;
 }
 
 export function assetKey(
@@ -171,15 +164,15 @@ export function assetKey(
   channel: string,
   sha256: string,
 ): string {
-  return `${app}/${platform}/${channel}/assets/${sha256}`;
+  return `${app}/${platform}/${channel}/assets/${sha256}.bin`;
 }
 
-export function assetPublicUrl(
-  baseUrl: string,
-  app: string,
-  platform: OtaPlatform,
-  channel: string,
-  sha256: string,
-): string {
-  return `${baseUrl.replace(/\/+$/, '')}/${assetKey(app, platform, channel, sha256)}`;
+/** Named after its own hash, so a patch never changes behind a URL that phones and caches keep. */
+export function patchKey(app: string, platform: OtaPlatform, channel: string, sha256: string): string {
+  return `${app}/${platform}/${channel}/patches/${sha256}.bin`;
+}
+
+/** The bundle inside a store build. Only `publish` reads it, to make patches. */
+export function storeBundleKey(app: string, platform: OtaPlatform, fingerprint: string): string {
+  return `${app}/${platform}/store-bundles/${fingerprint}.bin`;
 }

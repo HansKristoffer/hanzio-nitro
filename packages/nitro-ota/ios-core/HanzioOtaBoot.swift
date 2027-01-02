@@ -9,6 +9,11 @@ public enum HanzioOtaBoot {
   private static var watchdogTimer: DispatchSourceTimer?
   private static var watchdogRemainingMs: Int = 0
   private static var watchdogStartedAt: Date?
+  private static var recoveryStarted = false
+
+  /// From this many early crashes in a row, the app waits for the fix before it starts again.
+  private static let crashesBeforeWaiting = 3
+  private static let recoveryWaitSeconds = 4.0
 
   public static var store: HanzioOtaStore {
     lock.lock()
@@ -24,6 +29,8 @@ public enum HanzioOtaBoot {
     _store = created
     return created
   }
+
+  public static let client = HanzioOtaUpdateClient(store: store)
 
   /// The host restarts NitroUI's runtime with this.
   public static func setReloader(_ handler: @escaping () -> Void) {
@@ -48,6 +55,26 @@ public enum HanzioOtaBoot {
     lock.unlock()
     guard let handler else { return }
     DispatchQueue.main.async(execute: handler)
+  }
+
+  /// An app that crashes right after it starts may never get to its own update check, so this one
+  /// runs next to it. If that isn't fast enough either, the app waits a moment for the fix.
+  public static func recoverAfterCrash() {
+    let store = store
+    let crashes = store.crashesToRecoverFrom
+    lock.lock()
+    let isNeeded = crashes > 0 && !recoveryStarted
+    if isNeeded { recoveryStarted = true }
+    lock.unlock()
+    guard isNeeded else { return }
+
+    let done = DispatchSemaphore(value: 0)
+    Task.detached(priority: .userInitiated) {
+      // When this fails, the next launch tries again.
+      try? await client.recover()
+      done.signal()
+    }
+    if crashes >= crashesBeforeWaiting { _ = done.wait(timeout: .now() + recoveryWaitSeconds) }
   }
 
   /// Goes back to the version before this one, unless the app already called `markReady`.

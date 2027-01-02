@@ -47,6 +47,13 @@ private final class HanzioOtaAssetProviderAdapter: OTAAssetProvider {
 @MainActor
 private final class HanzioOtaBundleProvider: OTABundleProvider {
   private static var isInstalled = false
+  private static var reloadWhenVisible = false
+  /// Whether this start of the runtime still has to open a session, which waits for a screen.
+  private static var needsSession = false
+  private static var endSession: DispatchWorkItem?
+
+  /// After this long on screen, a crash no longer counts as one while starting.
+  private static let sessionSettlesSeconds = 30.0
 
   static func install() {
     // Debug builds, and builds without a stamped hanzio-ota.json, always run their own bundle.
@@ -65,15 +72,46 @@ private final class HanzioOtaBundleProvider: OTABundleProvider {
     }
     center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
       HanzioOtaBoot.resumeWatchdog()
+      MainActor.assumeIsolated { _ = reloadIfHeld() }
     }
+    // Without a queue these run before NitroUI shows the first screen, so a crash there counts too.
+    for name in [UIScene.willConnectNotification, UIScene.willEnterForegroundNotification] {
+      center.addObserver(forName: name, object: nil, queue: nil) { notification in
+        let isVisible = notification.name == UIScene.willEnterForegroundNotification
+        guard Thread.isMainThread else { return }
+        MainActor.assumeIsolated { openSessionIfNeeded(isVisible: isVisible) }
+      }
+    }
+  }
+
+  private static var isPrewarm: Bool {
+    // iOS starts some apps ahead of time and may kill them at any point, which is not a crash.
+    ProcessInfo.processInfo.environment["ActivePrewarm"] == "1"
+  }
+
+  private static func openSessionIfNeeded(isVisible: Bool = false) {
+    guard needsSession, !isPrewarm, isVisible || UIApplication.shared.applicationState != .background else { return }
+    needsSession = false
+    // By the time JavaScript asks for updates, the answer is here.
+    HanzioOtaBoot.client.checkEarly()
+    HanzioOtaBoot.store.openSession()
+  }
+
+  private static func reloadIfHeld() -> Bool {
+    guard reloadWhenVisible else { return false }
+    reloadWhenVisible = false
+    HanzioOtaBoot.requestReload()
+    return true
   }
 
   func resolveBundle(embeddedFileURL: URL) -> OTABundleDescriptor? {
     HanzioOtaBoot.cancelWatchdog()
     let store = HanzioOtaBoot.store
-    // iOS starts some apps ahead of time and may kill them at any point, which is not a crash.
-    let isPrewarm = ProcessInfo.processInfo.environment["ActivePrewarm"] == "1"
-    let selection = store.selectBundleForLaunch(detectsCrashes: !isPrewarm)
+    store.setEmbeddedBundle(embeddedFileURL)
+    if !Self.isPrewarm { HanzioOtaBoot.recoverAfterCrash() }
+    Self.needsSession = true
+    Self.openSessionIfNeeded()
+    let selection = store.selectBundleForLaunch(detectsCrashes: !Self.isPrewarm)
     updateAssetProvider(for: selection.activeSha256)
     DispatchQueue.main.async { Self.expectBackgroundLaunch() }
     return descriptor(for: selection)
@@ -104,7 +142,13 @@ private final class HanzioOtaBundleProvider: OTABundleProvider {
   }
 
   func notifyForegroundLaunch(bundle: OTABundleDescriptor) {
+    if Self.reloadIfHeld() { return }
     let store = HanzioOtaBoot.store
+    Self.openSessionIfNeeded(isVisible: true)
+    Self.endSession?.cancel()
+    let endSession = DispatchWorkItem { HanzioOtaBoot.store.endSession() }
+    Self.endSession = endSession
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.sessionSettlesSeconds, execute: endSession)
     // When an app starts, it gets active after its first render, so that didn't take it down either.
     store.markEvaluationSucceeded()
     if bundle.isOTA && store.recordForegroundMount() {
@@ -116,9 +160,13 @@ private final class HanzioOtaBundleProvider: OTABundleProvider {
   func reportUncaughtError(source: String, message: String) {
     // Nitro's words for a callback from JavaScript that is gone, so from the version before a reload.
     // A window that was still closing is enough for that.
-    if !message.contains("has already been destroyed") {
-      HanzioOtaBoot.rollBackUnlessReady(reason: "uncaught_error(\(source)): \(message)")
+    if message.contains("has already been destroyed") { return }
+    if UIApplication.shared.applicationState == .background, HanzioOtaBoot.store.holdForReload() {
+      HanzioOtaBoot.cancelWatchdog()
+      Self.reloadWhenVisible = true
+      return
     }
+    HanzioOtaBoot.rollBackUnlessReady(reason: "uncaught_error(\(source)): \(message)")
   }
 
   private func updateAssetProvider(for activeSha256: String?) {

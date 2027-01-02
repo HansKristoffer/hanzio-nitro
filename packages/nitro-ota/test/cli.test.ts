@@ -117,7 +117,7 @@ function startFakeS3Server(accessKey = 'test-access', secretKey = 'test-secret')
         const slice = matching.slice(token, token + listPageSize);
         const nextIndex = token + slice.length;
         const truncated = nextIndex < matching.length;
-        const contents = slice.map((k) => `<Contents><Key>${k}</Key></Contents>`).join('');
+        const contents = slice.map((k) => `<Contents><Key>${k}</Key><LastModified>2025-01-02T03:04:05.000Z</LastModified></Contents>`).join('');
         const nextXml = truncated ? `<NextContinuationToken>${nextIndex}</NextContinuationToken>` : '';
         const xml = `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><IsTruncated>${truncated}</IsTruncated>${nextXml}${contents}</ListBucketResult>`;
         return new Response(xml, { headers: { 'content-type': 'application/xml' } });
@@ -131,6 +131,7 @@ function startFakeS3Server(accessKey = 'test-access', secretKey = 'test-secret')
           headers: {
             etag: obj.etag,
             'content-length': String(obj.body.byteLength),
+            'last-modified': 'Thu, 02 Jan 2025 03:04:05 GMT',
           },
         });
       }
@@ -243,12 +244,14 @@ describe('nitro-ota CLI & SigV4 R2 integration lifecycle', () => {
     mkdirSync(assetsDir, { recursive: true });
     writeFileSync(join(assetsDir, 'logo.txt'), assetSrc);
     writeFileSync(outputFile, `HBC:${jsSrc}`);
+    return { frameworkId: 'framework' };
   };
 
   function makeRuntime(extraEnv: Record<string, string> = {}): CommandRuntime {
     return {
       storage,
       bundleRunner: stubBundleRunner,
+      patchMaker: (_from, to) => to,
       now: () => new Date(++clockSec * 1000),
       env: {
         OTA_SIGNING_PRIVATE_KEY_K1: prodKey1.privateKeyPem,
@@ -574,6 +577,8 @@ describe('nitro-ota CLI & SigV4 R2 integration lifecycle', () => {
       fakeS3.setListPageSize(2);
       const paginated = await storage.listObjects('lasauna/ios/');
       expect(paginated.length).toBeGreaterThan(2);
+      expect(paginated[0]?.lastModified).toEqual(new Date('2025-01-02T03:04:05Z'));
+      expect((await storage.headObject(paginated[0]!.key))?.lastModified).toEqual(new Date('2025-01-02T03:04:05Z'));
       fakeS3.setListPageSize(1000);
 
       // 4. Set up isolated repo for rollout ramp, 412 ancestry race, mandatory embedded rollback, diverged preview, prune safety, and Modules/*

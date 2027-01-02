@@ -24,6 +24,7 @@ function makeState(overrides: Partial<OtaState> = {}): OtaState {
     rolledBackVersion: null,
     rolledBackReason: null,
     stagedTargetSha256: null,
+    lastInstall: null,
     ...overrides,
   };
 }
@@ -86,8 +87,9 @@ describe('OTA updater helpers', () => {
           alreadyStaged: false,
         },
       }),
-      download: async (sha) => {
+      download: async (sha, onProgress) => {
         downloaded.push(sha);
+        onProgress?.({ downloadedBytes: 1, totalBytes: 2 });
         return true;
       },
       reload: () => {
@@ -95,12 +97,14 @@ describe('OTA updater helpers', () => {
       },
     });
 
-    expect(await checkForOtaUpdate(optionalOta)).toEqual({
+    const progress: unknown[] = [];
+    expect(await checkForOtaUpdate(optionalOta, (step) => progress.push(step))).toEqual({
       kind: 'update-ready',
       update: { kind: 'ota', version: '2.1', sha256: 'b'.repeat(64) },
       alreadyStaged: false,
     });
     expect(downloaded).toEqual(['b'.repeat(64)]);
+    expect(progress).toEqual([{ downloadedBytes: 1, totalBytes: 2 }]);
     expect(reloaded).toBe(0);
 
     const mandatoryStaged = createMockOta({
@@ -208,5 +212,72 @@ describe('OTA updater helpers', () => {
     expect(updater.getStoreUpdate()).toBeNull();
     expect(updater.getPendingUpdate()).toBeNull();
     expect(storeUpdates).toEqual([3, null]);
+  });
+
+  const available = { version: '2.1', major: 2, minor: 1, gitSha: 'a', sha256: 'sha21', size: 1, mandatory: false, alreadyStaged: false };
+
+  test('checks at the same time share one outcome', async () => {
+    let calls = 0;
+    const updater = createOtaUpdater({
+      ota: createMockOta({
+        getState: () => makeState(),
+        check: async () => {
+          calls += 1;
+          return { status: 'ota-available', release: available };
+        },
+        download: async () => true,
+      }),
+    });
+    const [first, second] = await Promise.all([updater.check(true), updater.check(true)]);
+    expect(first?.kind).toBe('update-ready');
+    expect(second).toEqual(first);
+    expect(calls).toBe(1);
+  });
+
+  test('tries again right away after an error', async () => {
+    let calls = 0;
+    const errors: unknown[] = [];
+    const updater = createOtaUpdater({
+      ota: createMockOta({
+        getState: () => makeState(),
+        check: async () => {
+          calls += 1;
+          throw new Error('no connection');
+        },
+      }),
+      onError: (error) => errors.push(error),
+    });
+    await updater.check();
+    await updater.check();
+    expect(calls).toBe(2);
+    expect(errors).toHaveLength(2);
+  });
+
+  test('an update stays ready offline, and is offered again after it was withdrawn', async () => {
+    let online = true;
+    let staged: string | null = null;
+    let prompts = 0;
+    const updater = createOtaUpdater({
+      ota: createMockOta({
+        getState: () => makeState({ stagedTargetSha256: staged }),
+        check: async () => (online ? { status: 'ota-available', release: available } : { status: 'up-to-date' }),
+        download: async (sha256) => {
+          staged = sha256;
+          return true;
+        },
+      }),
+      onUpdateReady: () => (prompts += 1),
+    });
+    await updater.check(true);
+    online = false;
+    await updater.check(true);
+    expect(updater.getPendingUpdate()).toMatchObject({ sha256: 'sha21' });
+
+    staged = null;
+    await updater.check(true);
+    expect(updater.getPendingUpdate()).toBeNull();
+    online = true;
+    await updater.check(true);
+    expect(prompts).toBe(2);
   });
 });

@@ -31,7 +31,7 @@ export interface NativeOtaState {
   rolledBackReason: string;
   /** Staged next-launch target: bundle sha256, '__embedded__', or empty string. */
   stagedTargetSha256: string;
-  /** Blacklisted bundle sha256 hashes (JSON string array). */
+  /** Bundle sha256 hashes this phone skips (JSON string array): rolled back, or a wrong download today. */
   blacklistedSha256sJson: string;
   /** Offline-cached minMajor (0 when none). */
   cachedMinMajor: number;
@@ -39,6 +39,8 @@ export interface NativeOtaState {
   cachedStoreUrl: string;
   /** Release this build already contains, from hanzio-ota.json (empty string when none). */
   includedRelease: string;
+  /** OtaInstallReport JSON of the last download, or an empty string. */
+  lastInstallJson: string;
 }
 
 export interface NativeVerifiedFetch {
@@ -60,7 +62,11 @@ export declare class HanzioOta extends HybridObject {
   markReady(): void;
   reportBootError(reason: string): void;
   fetchVerifiedManifests(): Promise<NativeVerifiedFetch>;
-  downloadRelease(sha256: string): Promise<boolean>;
+  /** `onProgress` gets bytes, not a percentage. The total can grow when a patch doesn't work. */
+  downloadRelease(
+    sha256: string,
+    onProgress: (downloadedBytes: number, totalBytes: number) => void,
+  ): Promise<boolean>;
   stageRevertToEmbedded(): void;
   /** Forgets the bundle that would start next, so the active one stays. */
   clearStagedTarget(): void;

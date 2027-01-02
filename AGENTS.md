@@ -11,7 +11,8 @@ Shared NitroUI native modules and `@nucss/nitro-ui` utilities. Thin layer over N
 5. **Commit generated Nitrogen bindings.** Published NitroUI modules ship `nitrogen/generated` in the npm tarball (matching `nitro-ui-glass` and `nitro-mmkv`). Run `bun run codegen` after changing any `.nitro.ts` spec.
 6. **Call JS from the main thread in Kotlin.** `callOnUI` (import it from `com.margelo.nitro.core`) calls straight into JS. When Android calls you on another thread, as `ConnectivityManager` and `@JavascriptInterface` do, post to the main looper first. Swift's `callAndForget` works from any thread.
 7. **Missing features speak up.** A function that can't work on a platform rejects its promise or logs a warning, and is listed under "What Android doesn't have yet" in the README.
-8. **The OTA store exists twice.** Change `HanzioOtaStore.kt` and `HanzioOtaStore.swift` together, each with its test in `android-tests` and `swift-tests`.
+8. **The OTA store exists twice.** Change `HanzioOtaStore.kt` and `HanzioOtaStore.swift` together, each with its test in `android-tests` and `swift-tests`. The same goes for `HanzioOtaUpdateClient`, `HanzioOtaPatch` and `HanzioOtaSelection`.
+9. **The OTA selection and file names exist three times.** `HanzioOtaSelection` (Kotlin, Swift) repeats `selectOtaAction` from `src/core/selection.ts`, and `parseReleases` repeats the keys from `src/cli/config.ts`. After a change, run `bun test/generate-parity.ts` in `packages/nitro-ota`. All three languages test against the `test/parity.json` it writes.
 
 ## Commands
 
